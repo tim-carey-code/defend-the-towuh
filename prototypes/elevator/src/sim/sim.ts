@@ -1,0 +1,256 @@
+// Game rules only: no Phaser, no randomness, fixed time step.
+import * as C from './config.ts';
+import type { EnemyKind, FloorKind, Side } from './config.ts';
+
+export interface Floor {
+  id: number;
+  kind: FloorKind;
+  charge: number; // 0..1
+  cooldown: number;
+}
+export interface Enemy {
+  id: number;
+  kind: EnemyKind;
+  side: Side;
+  dist: number; // to the tower wall; 0 means it reached the door
+  hp: number;
+}
+export type Phase = 'build' | 'fight' | 'won' | 'lost';
+
+export type SimEvent =
+  | { type: 'shot'; floor: number; kind: FloorKind; targets: Point[]; overcharged: boolean }
+  | { type: 'kill'; kind: EnemyKind; at: Point; bounty: number }
+  | { type: 'leak'; kind: EnemyKind; side: Side; damage: number }
+  | { type: 'arrive'; floor: number; charge: number } // charge left on that floor
+  | { type: 'drained'; floor: number } // the Super is on it and its charge just ran out
+  | { type: 'phase'; phase: Phase };
+export interface Point { side: Side; dist: number; air: boolean }
+
+export interface Stats {
+  fightTime: number;
+  rides: number;
+  firstRideAt: number | null; // seconds of fighting before the first ride
+  overchargeTime: number;
+  kills: number;
+  leaks: number;
+}
+
+export interface Run {
+  phase: Phase;
+  wave: number; // index into WAVES
+  waveTime: number;
+  gold: number;
+  hp: number;
+  floors: Floor[]; // 0 is the bottom
+  enemies: Enemy[];
+  spawnQueue: { at: number; kind: EnemyKind; side: Side }[];
+  elevator: { pos: number; target: number };
+  superEnabled: boolean; // off only for the "never rides" comparison
+  nextId: number;
+  stats: Stats;
+  events: SimEvent[]; // filled during play, emptied by whoever draws them
+}
+
+export function createRun(opts: { superEnabled?: boolean } = {}): Run {
+  return {
+    phase: 'build', wave: 0, waveTime: 0, gold: C.START_GOLD, hp: C.TOWER_HP,
+    floors: [], enemies: [], spawnQueue: [],
+    elevator: { pos: 0, target: 0 },
+    superEnabled: opts.superEnabled ?? true,
+    nextId: 1,
+    stats: { fightTime: 0, rides: 0, firstRideAt: null, overchargeTime: 0, kills: 0, leaks: 0 },
+    events: [],
+  };
+}
+
+// ---- Derived values -------------------------------------------------------
+
+export const floorRange = (kind: FloorKind, level: number) =>
+  C.FLOORS[kind].range + C.RANGE_PER_LEVEL * level;
+
+export const damageScale = (level: number) =>
+  C.DAMAGE_AT_GROUND - C.DAMAGE_LOSS_PER_LEVEL * level;
+
+/** The floor the Super is standing on, or -1 while travelling. */
+export function superFloor(run: Run): number {
+  const { pos, target } = run.elevator;
+  return run.superEnabled && pos === target && target < run.floors.length ? target : -1;
+}
+
+/** Enemies this floor can shoot, the one closest to leaking first. */
+export function targetsFor(run: Run, level: number): Enemy[] {
+  const floor = run.floors[level];
+  if (!floor) return [];
+  const air = C.FLOORS[floor.kind].hits === 'air';
+  const range = floorRange(floor.kind, level);
+  return run.enemies
+    .filter((e) => e.hp > 0 && C.ENEMIES[e.kind].air === air && e.dist <= range)
+    .sort((a, b) => a.dist - b.dist || a.id - b.id);
+}
+
+export function isOvercharged(run: Run, level: number): boolean {
+  return run.phase === 'fight' && superFloor(run) === level && (run.floors[level]?.charge ?? 0) > 0;
+}
+
+// ---- Player actions: each returns whether it did anything ------------------
+
+export function addFloor(run: Run, kind: FloorKind): boolean {
+  const { cost } = C.FLOORS[kind];
+  if (run.phase !== 'build' || run.floors.length >= C.MAX_FLOORS || run.gold < cost) return false;
+  run.gold -= cost;
+  run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0 });
+  return true;
+}
+
+/** Swap a floor with the one above it. Free, build phase only. */
+export function swapUp(run: Run, level: number): boolean {
+  const a = run.floors[level];
+  const b = run.floors[level + 1];
+  if (run.phase !== 'build' || !a || !b) return false;
+  run.floors[level] = b;
+  run.floors[level + 1] = a;
+  return true;
+}
+
+export function sendElevator(run: Run, level: number): boolean {
+  if (run.phase !== 'build' && run.phase !== 'fight') return false;
+  const target = Math.max(0, Math.min(run.floors.length - 1, level));
+  if (target === run.elevator.target) return false;
+  run.elevator.target = target;
+  if (run.phase === 'fight') {
+    run.stats.rides++;
+    run.stats.firstRideAt ??= run.stats.fightTime;
+  }
+  return true;
+}
+
+export function startWave(run: Run): boolean {
+  const wave = C.WAVES[run.wave];
+  if (run.phase !== 'build' || run.floors.length === 0 || !wave) return false;
+  run.spawnQueue = wave.groups
+    .flatMap((g) => Array.from({ length: g.count }, (_, i) => ({
+      at: g.at + i * g.spacing,
+      kind: g.kind,
+      side: (g.side || (i % 2 ? 1 : -1)) as Side,
+    })))
+    .sort((a, b) => a.at - b.at);
+  run.waveTime = 0;
+  for (const f of run.floors) { f.charge = 1; f.cooldown = 0; }
+  setPhase(run, 'fight');
+  return true;
+}
+
+// ---- Simulation -----------------------------------------------------------
+
+export function step(run: Run, dt: number = C.STEP): void {
+  if (run.phase !== 'build' && run.phase !== 'fight') return;
+  moveElevator(run, dt);
+  if (run.phase !== 'fight') return;
+
+  run.waveTime += dt;
+  run.stats.fightTime += dt;
+  while (run.spawnQueue[0] && run.spawnQueue[0].at <= run.waveTime) {
+    const s = run.spawnQueue.shift()!;
+    run.enemies.push({ id: run.nextId++, kind: s.kind, side: s.side, dist: C.SPAWN_DIST, hp: C.ENEMIES[s.kind].hp });
+  }
+  run.floors.forEach((_, level) => updateFloor(run, level, dt));
+  moveEnemies(run, dt);
+
+  if (run.hp <= 0) {
+    run.hp = 0;
+    setPhase(run, 'lost');
+  } else if (run.spawnQueue.length === 0 && run.enemies.length === 0) {
+    run.gold += C.WAVES[run.wave]!.clearBonus;
+    if (run.wave === C.WAVES.length - 1) setPhase(run, 'won');
+    else { run.wave++; setPhase(run, 'build'); }
+  }
+}
+
+function setPhase(run: Run, phase: Phase): void {
+  run.phase = phase;
+  run.events.push({ type: 'phase', phase });
+}
+
+function moveElevator(run: Run, dt: number): void {
+  const e = run.elevator;
+  if (e.pos === e.target) return;
+  const travel = dt / C.ELEVATOR_SECONDS_PER_FLOOR;
+  const gap = e.target - e.pos;
+  if (Math.abs(gap) <= travel + 1e-9) {
+    e.pos = e.target;
+    run.events.push({ type: 'arrive', floor: e.target, charge: run.floors[e.target]?.charge ?? 0 });
+  } else {
+    e.pos += Math.sign(gap) * travel;
+  }
+}
+
+function updateFloor(run: Run, level: number, dt: number): void {
+  const floor = run.floors[level]!;
+  const def = C.FLOORS[floor.kind];
+  const targets = targetsFor(run, level);
+  const over = isOvercharged(run, level) && targets.length > 0;
+
+  if (over) {
+    const before = floor.charge;
+    floor.charge = Math.max(0, floor.charge - dt / C.CHARGE_SECONDS);
+    if (before > 0 && floor.charge === 0) run.events.push({ type: 'drained', floor: level });
+    run.stats.overchargeTime += dt;
+  } else if (superFloor(run) !== level) {
+    floor.charge = Math.min(1, floor.charge + dt / C.REFILL_SECONDS);
+  }
+
+  floor.cooldown = Math.max(0, floor.cooldown - dt * (over ? C.OVERCHARGE_RATE : 1));
+  const first = targets[0];
+  if (floor.cooldown > 0 || !first) return;
+  floor.cooldown = 1 / def.rate;
+
+  const damage = def.damage * damageScale(level);
+  const hits: { enemy: Enemy; damage: number }[] = [{ enemy: first, damage }];
+  const reachable = run.enemies.filter(
+    (e) => e !== first && e.hp > 0 && e.side === first.side && C.ENEMIES[e.kind].air === C.ENEMIES[first.kind].air);
+  if (def.splash) {
+    const radius = def.splash;
+    for (const e of reachable) if (Math.abs(e.dist - first.dist) <= radius) hits.push({ enemy: e, damage });
+  }
+  if (def.chain) {
+    const { targets: max, reach, falloff } = def.chain;
+    let from = first;
+    let power = damage;
+    while (hits.length < max) {
+      const next = reachable
+        .filter((e) => !hits.some((h) => h.enemy === e) && Math.abs(e.dist - from.dist) <= reach)
+        .sort((a, b) => Math.abs(a.dist - from.dist) - Math.abs(b.dist - from.dist) || a.id - b.id)[0];
+      if (!next) break;
+      power *= falloff;
+      hits.push({ enemy: next, damage: power });
+      from = next;
+    }
+  }
+  run.events.push({ type: 'shot', floor: level, kind: floor.kind, overcharged: over, targets: hits.map((h) => point(h.enemy)) });
+  for (const h of hits) hurt(run, h.enemy, h.damage, def.ignoresArmor ?? false);
+  run.enemies = run.enemies.filter((e) => e.hp > 0);
+}
+
+function hurt(run: Run, enemy: Enemy, damage: number, ignoresArmor: boolean): void {
+  if (enemy.hp <= 0) return; // already dead: never pay twice
+  const def = C.ENEMIES[enemy.kind];
+  enemy.hp -= ignoresArmor ? damage : Math.max(1, damage - def.armor);
+  if (enemy.hp > 0) return;
+  run.gold += def.bounty;
+  run.stats.kills++;
+  run.events.push({ type: 'kill', kind: enemy.kind, at: point(enemy), bounty: def.bounty });
+}
+
+function moveEnemies(run: Run, dt: number): void {
+  for (const e of run.enemies) {
+    const def = C.ENEMIES[e.kind];
+    e.dist -= def.speed * dt;
+    if (e.dist > 0) continue;
+    run.hp -= def.doorDamage;
+    run.stats.leaks++;
+    run.events.push({ type: 'leak', kind: e.kind, side: e.side, damage: def.doorDamage });
+  }
+  run.enemies = run.enemies.filter((e) => e.dist > 0);
+}
+
+const point = (e: Enemy): Point => ({ side: e.side, dist: e.dist, air: C.ENEMIES[e.kind].air });

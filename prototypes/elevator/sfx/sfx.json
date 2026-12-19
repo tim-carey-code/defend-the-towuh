@@ -1,0 +1,44 @@
+{
+  "defaults": {
+    "candidates": 4
+  },
+  "sounds": {
+    "shot_pizza": {
+      "prompt": "A short wet thump of a small cannon firing with a sizzling pop, dry, close microphone, no reverb, no music",
+      "max_seconds": 0.8
+    },
+    "shot_laundry": {
+      "prompt": "A short crackling electric zap, bright and snappy like a static discharge arcing, dry, no reverb, no music",
+      "max_seconds": 0.7
+    },
+    "shot_bowling": {
+      "prompt": "A heavy bowling ball striking wooden pins with a sharp crack and a low thud, short, dry, no reverb, no music",
+      "max_seconds": 1.0
+    },
+    "shot_pigeon": {
+      "prompt": "A quick flutter of pigeon wings with a soft coo, short and light, dry, no reverb, no music",
+      "max_seconds": 0.8
+    },
+    "kill_pop": {
+      "prompt": "A small crisp cartoon pop with a tiny coin clink, bright and very short, dry, no reverb, no music",
+      "max_seconds": 0.5
+    },
+    "elevator_ding": {
+      "prompt": "A single bright bell ding of an old lift arriving at a floor, clean, gentle decay, no reverb, no music",
+      "max_seconds": 1.5
+    },
+    "overcharge_start": {
+      "prompt": "A rising electric whoosh with a bright crackle, like a machine charging up, dry, no music",
+      "max_seconds": 1.0
+    },
+    "door_hit": {
+      "prompt": "A heavy wooden door slammed by a hard impact, blunt with a low body, dry, no reverb, no music",
+      "gain_db": 1,
+      "max_seconds": 1.0
+    },
+    "empty_warning": {
+      "prompt": "Two quick low harsh buzzer beeps signalling an error, dry, no reverb, no music",
+      "max_seconds": 0.8
+    }
+  }
+}

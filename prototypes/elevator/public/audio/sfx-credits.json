@@ -1,0 +1,137 @@
+{
+  "door_hit": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A heavy wooden door slammed by a hard impact, blunt with a low body, dry, no reverb, no music",
+    "seed": 62280641,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "e73679a1d01de87f11df04810106be48782db09c1d3e3513b7c5b142a8df51e4",
+      "mp3": "cf18acad0ee895c3f59655b221c4822562574b84d7a2e2bb131746dd5c12f256"
+    }
+  },
+  "elevator_ding": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A single bright bell ding of an old lift arriving at a floor, clean, gentle decay, no reverb, no music",
+    "seed": 343553005,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "da994f491e3f20c52e27c3cb53f91f56ce1a75744304e773a0d3d652435dc1c3",
+      "mp3": "e68bb346cf96d9ca6ab44f335472e02c90d40778e1e5e28d1af39d8877561b80"
+    }
+  },
+  "empty_warning": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, Two quick low harsh buzzer beeps signalling an error, dry, no reverb, no music",
+    "seed": 88230173,
+    "steps": 8,
+    "take": 2,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "071e318ad02e086c2a9d8165e75f975c73b901165a0846c755ca01b58ac4b87c",
+      "mp3": "147ec706ef47055511fe0674765eb8acbbd361fba4bd3db49ef73f2d8d53a845"
+    }
+  },
+  "kill_pop": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A small crisp cartoon pop with a tiny coin clink, bright and very short, dry, no reverb, no music",
+    "seed": 658845516,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "8fb5db32f48903056bf2890254fa0a5b7ee005d0b62e7cc68d1c9d91c412dc7b",
+      "mp3": "5b5ba1a84a44849121bdf4e347aa9a21ecee1e7944d0f6c52664fd257bd98e44"
+    }
+  },
+  "overcharge_start": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A rising electric whoosh with a bright crackle, like a machine charging up, dry, no music",
+    "seed": 464911481,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "12a84dc511567b562d455abd40e2d3aba0ba56d76aad9e8b73e337e84dbb20d4",
+      "mp3": "19eccd8550f65c2e2115d5e68954bd46057d48e9dce78b4d15848d2c744da595"
+    }
+  },
+  "shot_bowling": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A heavy bowling ball striking wooden pins with a sharp crack and a low thud, short, dry, no reverb, no music",
+    "seed": 776155382,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "a98d5d14b838293f2386a7dbd82d5ec4650ed58aca8ac10129b8cd1a47b83da3",
+      "mp3": "41ab976e9f9075e7c185d76bcd4090cc87c94de49098e9ea70cdfd27873c654d"
+    }
+  },
+  "shot_laundry": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A short crackling electric zap, bright and snappy like a static discharge arcing, dry, no reverb, no music",
+    "seed": 1066818549,
+    "steps": 8,
+    "take": 2,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "9ee9670b534634558ba94c41818edfa239459c7405dd4729e7fd0f21a54c0d27",
+      "mp3": "6df394fece4ff7cf548ddbc34371db469dce6aaac58324108d97806010ec560b"
+    }
+  },
+  "shot_pigeon": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A quick flutter of pigeon wings with a soft coo, short and light, dry, no reverb, no music",
+    "seed": 1050505111,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "7e872cb0db4479aedd08afa5b11cd6188bdfcd808d1f9e85ed4bf641c69cb8dd",
+      "mp3": "2be6ee762ac22b2c7ae87262172f652ce42354c2b4780758ea99e36b0625ee8f"
+    }
+  },
+  "shot_pizza": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A short wet thump of a small cannon firing with a sizzling pop, dry, close microphone, no reverb, no music",
+    "seed": 184603389,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "467e7d4fc293687db3ce00f50c240c6d8db939f4d751da4088b792e327166761",
+      "mp3": "35939e7daa63fb30a8e8908dc53cfe1c20cb74c3278985d8836c199221176528"
+    }
+  }
+}
