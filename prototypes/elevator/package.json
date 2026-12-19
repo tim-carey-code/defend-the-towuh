@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
-    "playtest": "node scripts/playtest.mjs"
+    "playtest": "node scripts/playtest.mjs",
+    "playtest:mobile": "node scripts/mobile.mjs",
+    "smoke": "node scripts/smoke-build.mjs",
+    "deploy": "npm test && npm run build && npm run smoke && wrangler deploy"
   },
   "dependencies": {
     "phaser": "4.3"
@@ -17,6 +20,7 @@
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "4.176.0"
   }
 }

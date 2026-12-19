@@ -1,0 +1,6 @@
+{
+  // Static files only: Cloudflare serves dist/ as it is. `npm run deploy` tests, builds and uploads.
+  "name": "defend-the-towuh",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}
