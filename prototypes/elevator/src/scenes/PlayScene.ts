@@ -1,13 +1,25 @@
 import Phaser from 'phaser';
 import { ENEMIES, FLOORS, FLOOR_KINDS, MAX_FLOORS, STEP } from '../sim/config.ts';
-import type { Side } from '../sim/config.ts';
-import { addFloor, createRun, floorRange, isOvercharged, sendElevator, startWave, step, superFloor } from '../sim/sim.ts';
-import type { Point, Run, SimEvent } from '../sim/sim.ts';
+import type { EnemyKind, Side } from '../sim/config.ts';
+import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor } from '../sim/sim.ts';
+import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
 import { Sfx, SOUNDS } from './audio.ts';
-import { drawEnemy, drawFloorIcon } from './draw.ts';
-import { AIR_Y, enemyX, enemyY, FLOOR_H, floorY, FONT, GROUND, SHAFT_W, TOP_OF_TOWER, TOWER_L, TOWER_R, TOWER_W, W, wallX } from './layout.ts';
+import { animFrame, ART, artSprite, FLOOR_SLOTS, loadArt, pixelBolt, PX, snap } from '../art/index.ts';
+import type { ArtKey } from '../art/index.ts';
+import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, SHAFT_W, TOP_OF_TOWER, TOWER_L, TOWER_R, TOWER_W, W, wallX } from './layout.ts';
 
-interface Fx { life: number; max: number; draw: (g: Phaser.GameObjects.Graphics, t: number) => void }
+type Sprite = Phaser.GameObjects.Sprite;
+/** A short effect on the game's clock. `draw` gets 0 to 1; its objects are destroyed when it ends. */
+interface Fx { age: number; time: number; draw: (t: number) => void; objects: Phaser.GameObjects.GameObject[]; then?: () => void }
+/** What is on screen for one enemy. `enemy` stays readable after the sim drops it. */
+interface View { enemy: Enemy; sprite: Sprite; hp: number; hurtAt: number; lane: number }
+
+const FLIGHT = 0.18; // the sim hits at once; the picture of the shot takes this long to land
+const FLASH = 0.08;
+const STRIDE: Record<EnemyKind, number> = { goon: 8, scooter: 13, mover: 7, drone: 0 }; // pixels walked per frame
+const LANES = [0, 8, 4]; // pixels nearer to the camera, so a crowd does not merge into one shape
+// Draw order
+const D = { sky: 0, range: 5, lot: 6, floor: 10, meter: 11, car: 12, frame: 14, ground: 18, enemy: 20, shot: 40, top: 50, text: 60 };
 const HOLD_DELAY = 0.25; // holding a key keeps the elevator going after this long
 const SHAFT_X = TOWER_R - SHAFT_W / 2 - 4;
 
@@ -19,10 +31,21 @@ export class PlayScene extends Phaser.Scene {
   private bank = 0;
   private clock = 0;
   private fx: Fx[] = [];
-  private doorFlash = 0;
+  private views = new Map<Enemy, View>();
+  private doorFlash: Record<Side, number> = { [-1]: 0, 1: 0 };
   private hovered = -1;
   private held = { dir: 0, time: 0 };
-  private g!: Phaser.GameObjects.Graphics;
+  private range!: Phaser.GameObjects.Graphics; // under the tower
+  private meters!: Phaser.GameObjects.Graphics; // on the tower, under the elevator car
+  private top!: Phaser.GameObjects.Graphics; // health bars and lightning
+  private rooms: Sprite[] = [];
+  private scaffolds: Sprite[] = [];
+  private lot!: Sprite;
+  private roof!: Sprite;
+  private car!: Sprite;
+  private hero!: Sprite;
+  private glow!: Sprite;
+  private doors!: Record<Side, Sprite>;
   private labels: Phaser.GameObjects.Text[] = [];
   private up: Phaser.Input.Keyboard.Key[] = [];
   private down: Phaser.Input.Keyboard.Key[] = [];
@@ -30,14 +53,15 @@ export class PlayScene extends Phaser.Scene {
   constructor() { super('play'); }
 
   preload(): void {
+    loadArt(this);
     for (const name of SOUNDS) this.load.audio(name, [`audio/${name}.ogg`, `audio/${name}.mp3`]);
   }
 
   create(): void {
     this.sfx = new Sfx(this);
-    this.g = this.add.graphics();
+    this.createArt();
     for (let i = 0; i < MAX_FLOORS; i++) {
-      this.labels.push(this.add.text(TOWER_L + 52, floorY(i) - 12, '', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#ffffff' }));
+      this.labels.push(this.add.text(TOWER_L + FLOOR_SLOTS.label.x, floorY(i) - FLOOR_H / 2 + FLOOR_SLOTS.label.y, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setDepth(D.meter));
       this.add.zone(W / 2, floorY(i), TOWER_W, FLOOR_H).setInteractive()
         .on('pointerdown', () => { if (!this.paused && i < this.run.floors.length) sendElevator(this.run, i); })
         .on('pointerover', () => { this.hovered = i; })
@@ -55,10 +79,39 @@ export class PlayScene extends Phaser.Scene {
     kb.addKey(K.P).on('down', () => this.togglePause());
     kb.addKey(K.F).on('down', () => this.toggleSpeed());
     kb.addKey(K.M).on('down', () => this.sfx.toggleMute());
+    kb.addKey(K.B).on('down', () => this.sfx.cyclePigeonSet());
     [K.ONE, K.TWO, K.THREE, K.FOUR].forEach((code, i) =>
       kb.addKey(code).on('down', () => { if (!this.paused) addFloor(this.run, FLOOR_KINDS[i]!); }));
 
     this.scene.launch('hud');
+  }
+
+  private art(key: ArtKey, x: number, y: number, depth: number): Sprite {
+    return artSprite(this, key, x, y).setDepth(depth);
+  }
+
+  private createArt(): void {
+    this.art('bg_sky', 0, 0, D.sky);
+    this.art('bg_far', 0, GROUND - 120, D.sky + 1);
+    this.art('bg_near', 0, GROUND, D.sky + 2);
+    this.art('bg_street', 0, GROUND, D.sky + 3);
+    this.range = this.add.graphics().setDepth(D.range);
+    this.lot = this.art('lot', W / 2, GROUND, D.lot);
+    for (let i = 0; i < MAX_FLOORS; i++) {
+      const top = floorY(i) - FLOOR_H / 2;
+      this.scaffolds.push(this.art('scaffold', TOWER_L, top, D.lot).setAlpha(0.55));
+      this.rooms.push(this.art('floor_pizza', TOWER_L, top, D.floor));
+    }
+    this.roof = this.art('roof', W / 2, GROUND, D.floor);
+    this.meters = this.add.graphics().setDepth(D.meter);
+    this.car = this.art('elevator_car', SHAFT_X, 0, D.car);
+    this.hero = this.art('super', SHAFT_X, 0, D.car + 1);
+    this.glow = this.art('overcharge', W / 2, 0, D.frame);
+    this.doors = {
+      [-1]: this.art('door', TOWER_L, GROUND, D.floor).setFlipX(true).setOrigin(1, 1),
+      1: this.art('door', TOWER_R, GROUND, D.floor),
+    };
+    this.top = this.add.graphics().setDepth(D.top);
   }
 
   // ---- Actions, shared by keys and HUD buttons ----
@@ -66,12 +119,23 @@ export class PlayScene extends Phaser.Scene {
     this.run = createRun();
     this.paused = false;
     this.bank = 0;
+    for (const f of this.fx) for (const o of f.objects) o.destroy();
     this.fx = [];
-    this.doorFlash = 0;
+    for (const v of this.views.values()) v.sprite.destroy();
+    this.views.clear();
+    this.doorFlash = { [-1]: 0, 1: 0 };
+    this.cameras.main.resetFX();
   }
   startWave(): void { if (!this.paused) startWave(this.run); }
   togglePause(): void { if (this.run.phase === 'fight' || this.paused) this.paused = !this.paused; }
   toggleSpeed(): void { this.speed = this.speed === 1 ? 2 : 1; }
+  sell(level: number): void {
+    if (this.paused) return;
+    const value = sellValue(this.run, level);
+    if (!sellFloor(this.run, level)) return;
+    this.sfx.play('kill_pop'); // the sound that already goes with "+$" when an enemy drops gold
+    this.float(`+$${value}`, W / 2, floorY(level), 44, 1.1, 30, '#ffe66d');
+  }
   private ride(dir: number): void { if (!this.paused) sendElevator(this.run, this.run.elevator.target + dir); }
 
   update(_time: number, delta: number): void {
@@ -81,12 +145,16 @@ export class PlayScene extends Phaser.Scene {
       this.holdToRide(real);
       this.bank += real * this.speed;
       while (this.bank >= STEP) { step(this.run, STEP); this.bank -= STEP; }
-      this.clock += real * this.speed;
+      const dt = real * this.speed;
+      this.clock += dt;
+      this.ageFx(dt);
       for (const ev of this.run.events.splice(0)) this.show(ev);
-      for (const f of this.fx) f.life -= real;
-      this.fx = this.fx.filter((f) => f.life > 0);
-      this.doorFlash = Math.max(0, this.doorFlash - real * 3);
+      this.syncEnemies();
+      for (const side of [-1, 1] as Side[]) this.doorFlash[side] = Math.max(0, this.doorFlash[side] - dt);
     }
+    // HUD buttons swallow the pointer, so the tower can miss its "out" event.
+    const { x, y } = this.input.activePointer;
+    if (x < TOWER_L || x > TOWER_R || y < TOP_OF_TOWER || y > GROUND) this.hovered = -1;
     this.draw();
   }
 
@@ -98,41 +166,109 @@ export class PlayScene extends Phaser.Scene {
   }
 
   // ---- Effects ----
-  private addFx(max: number, draw: Fx['draw']): void { this.fx.push({ life: max, max, draw }); }
+  private addFx(time: number, draw: Fx['draw'], objects: Fx['objects'] = [], then?: Fx['then']): void {
+    this.fx.push({ age: 0, time, draw, objects, then });
+  }
+
+  private ageFx(dt: number): void {
+    const ended: Fx[] = [];
+    this.fx = this.fx.filter((f) => {
+      f.age += dt;
+      if (f.age >= f.time) ended.push(f);
+      return f.age < f.time;
+    });
+    for (const f of ended) {
+      for (const o of f.objects) o.destroy();
+      f.then?.();
+    }
+  }
+
+  /** Plays a sheet once. */
+  private once(key: ArtKey, x: number, y: number, time: number, depth = D.shot): void {
+    const s = this.art(key, x, y, depth);
+    this.addFx(time, (t) => s.setFrame(Math.min(ART[key].frames - 1, Math.floor(t * ART[key].frames))), [s]);
+  }
+
+  /** Text that rises and fades, with a coin beside it for money. */
+  private float(text: string, x: number, y: number, rise: number, time: number, size: number, color: string, coin = false): void {
+    const label = this.add.text(x, y, text, {
+      fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#14101f', strokeThickness: size > 20 ? 6 : 4,
+    }).setOrigin(0.5).setDepth(D.text);
+    const c = coin ? this.art('coin', x - label.width / 2 - 10, y, D.text) : undefined;
+    this.addFx(time, (t) => {
+      label.setY(y - rise * t).setAlpha(Math.min(1, 2 - 2 * t));
+      c?.setY(snap(y - rise * t)).setAlpha(label.alpha).setFrame(animFrame('coin', t * time));
+    }, c ? [label, c] : [label]);
+  }
+
+  private at(p: Point): { x: number; y: number } {
+    return { x: enemyX(p.side, p.dist), y: p.air ? AIR_Y : FEET_Y - 26 };
+  }
+
+  /** Follows the enemy nearest to where the sim hit. Its object keeps its last position after it dies. */
+  private aim(p: Point): () => { x: number; y: number } {
+    let best: Enemy | undefined;
+    for (const e of this.views.keys()) {
+      if (e.side !== p.side || ENEMIES[e.kind].air !== p.air || Math.abs(e.dist - p.dist) > 50) continue;
+      if (!best || Math.abs(e.dist - p.dist) < Math.abs(best.dist - p.dist)) best = e;
+    }
+    return () => this.at(best ? { ...p, dist: Math.max(0, best.dist) } : p);
+  }
+
+  private showShot(ev: Extract<SimEvent, { type: 'shot' }>): void {
+    const { side } = ev.targets[0]!;
+    const from = { x: wallX(side), y: floorY(ev.floor) };
+    const aims = ev.targets.map((p) => this.aim(p));
+    if (ev.kind === 'laundry') {
+      const sparks = aims.map(() => this.art('shot_zap', 0, 0, D.shot));
+      const seed = this.clock * 10;
+      const wide = ev.overcharged ? 2 : 1;
+      this.addFx(0.2, (t) => {
+        const step = Math.floor(t * 4);
+        let a = from;
+        aims.forEach((aim, i) => {
+          const b = aim();
+          sparks[i]!.setPosition(snap(b.x), snap(b.y)).setFrame((step + i) % 4);
+          const bolt = pixelBolt(a.x, a.y, b.x, b.y, seed + i + (step >> 1));
+          this.top.fillStyle(0x3fa7d6);
+          for (const p of bolt) this.top.fillRect(p.x - PX * wide, p.y, PX * (1 + 2 * wide), PX * (1 + wide));
+          this.top.fillStyle(0xeef1ea);
+          for (const p of bolt) this.top.fillRect(p.x, p.y, PX, PX);
+          a = b;
+        });
+      }, sparks);
+      return;
+    }
+    const aim = aims[0]!;
+    const key = `shot_${ev.kind}` as const;
+    const s = this.art(key, from.x, from.y, D.shot);
+    if (ev.kind === 'pigeon') s.setFlipX(side === -1);
+    const lift = ev.kind === 'pizza' ? 44 : ev.kind === 'bowling' ? 16 : -18;
+    this.addFx(FLIGHT, (t) => {
+      const to = aim();
+      s.setPosition(snap(from.x + (to.x - from.x) * t), snap(from.y + (to.y - from.y) * t - lift * 4 * t * (1 - t)));
+      s.setFrame(animFrame(key, t * FLIGHT * 1.6));
+    }, [s], () => {
+      const to = aim();
+      if (ev.kind === 'pizza') this.once('splat', to.x, GROUND + 8, 0.32, D.ground);
+      this.once('impact', to.x, to.y, 0.2);
+    });
+  }
 
   private show(ev: SimEvent): void {
-    const at = (p: Point) => ({ x: enemyX(p.side, p.dist), y: p.air ? AIR_Y : GROUND - 18 });
     if (ev.type === 'shot') {
       this.sfx.play(`shot_${ev.kind}`);
-      const first = ev.targets[0]!;
-      const { color, splash } = FLOORS[ev.kind];
-      const start = { x: wallX(first.side), y: floorY(ev.floor) };
-      const pts = ev.targets.map(at);
-      const width = ev.overcharged ? 6 : 3;
-      this.addFx(0.14, (g, t) => {
-        g.lineStyle(width, ev.overcharged ? 0xfff3b0 : color, t);
-        if (splash) {
-          g.lineBetween(start.x, start.y, pts[0]!.x, pts[0]!.y);
-          g.fillStyle(color, 0.45 * t).fillCircle(pts[0]!.x, pts[0]!.y, splash * (1.1 - 0.4 * t));
-        } else {
-          let from = start;
-          for (const p of pts) { g.lineBetween(from.x, from.y, p.x, p.y); from = p; }
-        }
-        g.fillStyle(0xffffff, t);
-        for (const p of pts) g.fillCircle(p.x, p.y, 7 * t);
-      });
+      this.showShot(ev);
     } else if (ev.type === 'kill') {
       this.sfx.play('kill_pop');
-      const p = at(ev.at);
-      this.addFx(0.3, (g, t) => g.lineStyle(4, ENEMIES[ev.kind].color, t).strokeCircle(p.x, p.y, 30 * (1 - t) + 6));
-      const label = this.add.text(p.x, p.y - 34, `+$${ev.bounty}`, { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#ffe66d' }).setOrigin(0.5);
-      this.tweens.add({ targets: label, y: p.y - 62, alpha: 0, duration: 600, onComplete: () => label.destroy() });
+      const { x, y } = this.at(ev.at);
+      this.addFx(FLIGHT, () => {}, [], () => this.float(`+$${ev.bounty}`, x + 8, y - 44, 28, 0.7, 15, '#ffe66d', true));
     } else if (ev.type === 'leak') {
       this.sfx.play('door_hit');
-      this.doorFlash = 1;
+      this.doorFlash[ev.side] = 0.25;
       this.cameras.main.shake(140, 0.003 + ev.damage * 0.001);
-      const label = this.add.text(wallX(ev.side) + ev.side * 34, GROUND - 60, `-${ev.damage}`, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#ff5d5d' }).setOrigin(0.5);
-      this.tweens.add({ targets: label, y: GROUND - 110, alpha: 0, duration: 800, onComplete: () => label.destroy() });
+      this.once('impact', wallX(ev.side) + ev.side * 20, GROUND - 26, 0.25);
+      this.float(`-${ev.damage}`, wallX(ev.side) + ev.side * 34, GROUND - 60, 50, 0.8, 26, '#ff6b6b');
     } else if (ev.type === 'drained') {
       this.sfx.play('empty_warning');
     } else if (ev.type === 'arrive') {
@@ -140,84 +276,129 @@ export class PlayScene extends Phaser.Scene {
       if (this.run.phase !== 'fight') return;
       this.sfx.play(ev.charge > 0 ? 'overcharge_start' : 'empty_warning');
       const y = floorY(ev.floor);
-      this.addFx(0.25, (g, t) => g.lineStyle(5, 0xffe66d, t).strokeRect(TOWER_L - 14 * (1 - t), y - FLOOR_H / 2 - 8 * (1 - t), TOWER_W + 28 * (1 - t), FLOOR_H + 16 * (1 - t)));
+      this.addFx(0.25, (t) => {
+        const o = snap(4 + 12 * t);
+        this.top.lineStyle(PX * 2, ev.charge > 0 ? 0xffe66d : 0xe4572e, 1 - t).strokeRect(TOWER_L - o, y - FLOOR_H / 2 - o, TOWER_W + 2 * o, FLOOR_H + 2 * o);
+      });
     }
   }
 
-  // ---- Drawing: everything is redrawn from the run each frame ----
-  private draw(): void {
-    const { g, run } = this;
-    g.clear();
-    g.fillStyle(0x2a2d42).fillRect(0, GROUND, W, 120);
-    g.fillStyle(0x3b3f5c).fillRect(0, GROUND, W, 5);
-
-    // Outline of the space still free to build in.
-    g.lineStyle(2, 0x3b3f5c, 1).strokeRect(TOWER_L, TOP_OF_TOWER, TOWER_W, GROUND - TOP_OF_TOWER);
-    this.drawRange();
-    run.floors.forEach((_, level) => this.drawFloor(level));
-    this.labels.forEach((label, i) => label.setText(run.floors[i] ? FLOORS[run.floors[i].kind].name : ''));
-    if (run.floors.length) this.drawElevator();
-
-    for (const side of [-1, 1] as Side[]) {
-      const x = wallX(side);
-      g.fillStyle(this.doorFlash > 0 ? 0xff5d5d : 0x8d99ae).fillRect(side === 1 ? x : x - 8, GROUND - 46, 8, 46);
+  // ---- Enemies: one sprite each, made and removed as the sim adds and drops them ----
+  private syncEnemies(): void {
+    for (const enemy of this.run.enemies) {
+      if (this.views.has(enemy)) continue;
+      const lane = LANES[enemy.id % LANES.length]!;
+      const sprite = this.art(enemy.kind, 0, 0, D.enemy + lane + (enemy.id % 50) / 100).setFlipX(enemy.side === 1);
+      this.views.set(enemy, { enemy, sprite, hp: enemy.hp, hurtAt: -1, lane });
     }
-    for (const e of run.enemies) {
-      const x = enemyX(e.side, e.dist);
-      const y = enemyY(e.kind);
-      drawEnemy(g, e.kind, x, y, e.side, this.clock);
+    const here = new Set(this.run.enemies);
+    for (const v of this.views.values()) {
+      // A hit shows when the shot lands. One flash at a time, or fast floors would leave it white.
+      if (v.enemy.hp < v.hp && this.clock > v.hurtAt + FLASH * 2.5) v.hurtAt = this.clock + FLIGHT;
+      v.hp = v.enemy.hp;
+      if (here.has(v.enemy)) continue;
+      this.views.delete(v.enemy);
+      if (v.enemy.hp > 0) v.sprite.destroy(); // got in through the door
+      else this.showDeath(v);
+    }
+  }
+
+  /** The enemy stands until the shot lands, then turns white and is knocked back. */
+  private showDeath({ enemy, sprite, lane }: View): void {
+    const x = snap(enemyX(enemy.side, enemy.dist));
+    this.placeEnemy(enemy, sprite, lane);
+    const { y } = sprite;
+    const time = FLIGHT + 0.16;
+    this.addFx(time, (t) => {
+      const hit = (t * time - FLIGHT) / 0.16;
+      if (hit < 0) return;
+      sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL).setPosition(x + enemy.side * snap(14 * hit), y - snap(10 * hit)).setVisible(Math.floor(hit * 6) % 3 !== 2);
+    }, [sprite]);
+  }
+
+  private placeEnemy(e: Enemy, sprite: Sprite, lane: number): void {
+    const air = ENEMIES[e.kind].air;
+    const bob = air ? Math.sin(this.clock * 5 + e.id) * 4 - 4 + lane : lane;
+    sprite.setPosition(snap(enemyX(e.side, e.dist)), snap((air ? AIR_Y : FEET_Y) + bob));
+    // Walkers step by distance covered, so feet keep up with the ground at any speed.
+    sprite.setFrame(air ? animFrame(e.kind, this.clock) : (Math.floor((1000 - e.dist) / STRIDE[e.kind]) + e.id) % ART[e.kind].frames);
+  }
+
+  // ---- Drawing: sprites and bars are set from the run each frame ----
+  private draw(): void {
+    const { run } = this;
+    const built = run.floors.length;
+    this.range.clear();
+    this.meters.clear();
+    this.top.clear();
+    this.drawRange();
+
+    this.lot.setVisible(built === 0);
+    this.scaffolds.forEach((s, i) => s.setVisible(i >= Math.max(1, built)));
+    this.roof.setVisible(built > 0).setY(GROUND - built * FLOOR_H);
+    this.glow.setVisible(false);
+    this.rooms.forEach((room, level) => {
+      room.setVisible(level < built);
+      if (level < built) this.drawFloor(level, room);
+    });
+    this.labels.forEach((label, i) => label.setText(run.floors[i] ? FLOORS[run.floors[i].kind].name : ''));
+    this.drawElevator();
+    for (const side of [-1, 1] as Side[]) this.doors[side].setVisible(built > 0).setFrame(this.doorFlash[side] > 0 ? 1 : 0);
+
+    for (const { enemy: e, sprite, hurtAt, lane } of this.views.values()) {
+      this.placeEnemy(e, sprite, lane);
+      const white = this.clock >= hurtAt && this.clock < hurtAt + FLASH && hurtAt > 0;
+      sprite.setTintMode(white ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY);
       const full = ENEMIES[e.kind].hp;
       if (e.hp < full) {
-        g.fillStyle(0x12131c).fillRect(x - 17, y - 42, 34, 6);
-        g.fillStyle(0x80ed99).fillRect(x - 16, y - 41, 32 * Math.max(0, e.hp / full), 4);
+        const y = sprite.y - (ENEMIES[e.kind].air ? ART[e.kind].h : ART[e.kind].h * PX) - 8;
+        this.top.fillStyle(0x14101f).fillRect(sprite.x - 18, y, 36, 8);
+        this.top.fillStyle(0x8ac926).fillRect(sprite.x - 16, y + 2, snap(32 * Math.max(0, e.hp / full)), 4);
       }
     }
-    for (const f of this.fx) f.draw(g, f.life / f.max);
+    for (const f of this.fx) f.draw(Math.min(1, f.age / f.time));
   }
 
-  private drawFloor(level: number): void {
-    const { g, run } = this;
+  private drawFloor(level: number, room: Sprite): void {
+    const { meters: g, run } = this;
     const floor = run.floors[level]!;
+    const key = `floor_${floor.kind}` as const;
     const y = floorY(level);
     const top = y - FLOOR_H / 2;
     const over = isOvercharged(run, level);
     const here = superFloor(run) === level;
-    g.fillStyle(FLOORS[floor.kind].color, over ? 1 : 0.62).fillRect(TOWER_L, top, TOWER_W, FLOOR_H);
-    if (over) {
-      const pulse = 5 + Math.sin(this.clock * 18) * 2;
-      g.lineStyle(pulse, 0xffe66d, 1).strokeRect(TOWER_L - 3, top + 2, TOWER_W + 6, FLOOR_H - 4);
-    } else {
-      g.lineStyle(3, this.hovered === level ? 0xffffff : 0x12131c, 1).strokeRect(TOWER_L, top, TOWER_W, FLOOR_H);
-    }
-    drawFloorIcon(g, floor.kind, TOWER_L + 28, y);
+    room.setTexture(key, over ? 1 + (animFrame(key, this.clock) % 2) : 0);
+    if (over) this.glow.setVisible(true).setY(y).setFrame(animFrame('overcharge', this.clock));
+    else if (this.hovered === level) g.lineStyle(PX, 0xffffff, 1).strokeRect(TOWER_L + 1, top + 1, TOWER_W - 2, FLOOR_H - 2);
 
-    // Charge meter: bright when ready, red when the Super is standing on an empty one.
-    const barW = TOWER_W - SHAFT_W - 66;
-    const x = TOWER_L + 52;
-    g.fillStyle(0x12131c, 0.75).fillRect(x, y + 12, barW, 9);
-    const color = here && floor.charge <= 0 ? 0xff5d5d : floor.charge >= 1 ? 0xffe66d : 0xd9b84a;
-    g.fillStyle(color).fillRect(x + 1, y + 13, (barW - 2) * floor.charge, 7);
-    if (here && floor.charge <= 0) g.lineStyle(2, 0xff5d5d, 1).strokeRect(x, y + 12, barW, 9);
+    // Charge: quiet while it waits, with a bright tip once full; bright in use; red when the Super stands on an empty one.
+    const { x: mx, y: my, w, h } = FLOOR_SLOTS.meter;
+    const x = TOWER_L + mx;
+    const empty = here && floor.charge <= 0;
+    if (empty) { g.fillStyle(Math.floor(this.clock * 3) % 2 ? 0xe4572e : 0xb03336).fillRect(x, top + my, w, h); return; }
+    g.fillStyle(over ? 0xffe66d : floor.charge >= 1 ? 0xd1953a : 0xc06a35).fillRect(x, top + my, snap(w * floor.charge), h);
+    if (floor.charge >= 1 && !over) g.fillStyle(0xffe66d).fillRect(x + w - 10, top + my, 10, h);
   }
 
   private drawElevator(): void {
-    const { g, run } = this;
+    const { run, car, hero } = this;
+    const { pos, target } = run.elevator;
+    const show = run.floors.length > 0;
+    car.setVisible(show);
+    hero.setVisible(show);
+    if (!show) return;
+    const bottom = snap(floorY(pos) + FLOOR_H / 2 - 2);
     const top = GROUND - run.floors.length * FLOOR_H;
-    g.fillStyle(0x12131c, 0.7).fillRect(SHAFT_X - SHAFT_W / 2, top + 2, SHAFT_W, GROUND - top - 4);
-    const y = floorY(run.elevator.pos);
-    if (run.elevator.pos !== run.elevator.target) {
-      g.lineStyle(2, 0xffe66d, 0.8).strokeRect(SHAFT_X - 16, floorY(run.elevator.target) - 26, 32, 52);
-    }
-    g.fillStyle(0xf8f9fa).fillRect(SHAFT_X - 16, y - 26, 32, 52);
-    // The Super: cap, head, overalls.
-    g.fillStyle(0xf2c9a1).fillCircle(SHAFT_X, y - 6, 8);
-    g.fillStyle(0xd62828).fillRect(SHAFT_X - 9, y - 17, 18, 7).fillRect(SHAFT_X + 2, y - 12, 12, 3);
-    g.fillStyle(0x1d4e89).fillRect(SHAFT_X - 8, y + 2, 16, 20);
+    if (bottom - 62 > top) this.meters.fillStyle(0x6b7a92).fillRect(SHAFT_X - 1, top, PX, bottom - 62 - top);
+    if (pos !== target) this.meters.lineStyle(PX, 0xffe66d, 1).strokeRect(SHAFT_X - SHAFT_W / 2 + 1, floorY(target) - FLOOR_H / 2 + 3, SHAFT_W - 2, FLOOR_H - 6);
+    car.setY(bottom - 32);
+    const mood = pos !== target ? 'ride' : isOvercharged(run, target) ? 'cheer' : 'idle';
+    hero.setY(bottom - 8).setFrame(animFrame('super', this.clock, mood));
   }
 
   /** Reach of the floor under the pointer, or the one the Super is on. */
   private drawRange(): void {
-    const { g, run } = this;
+    const { range: g, run } = this;
     const level = this.hovered >= 0 && this.hovered < run.floors.length ? this.hovered : superFloor(run);
     const floor = run.floors[level];
     if (!floor) return;
@@ -225,7 +406,7 @@ export class PlayScene extends Phaser.Scene {
     const reach = floorRange(floor.kind, level);
     const y = def.hits === 'air' ? AIR_Y - 40 : GROUND - 66;
     const h = def.hits === 'air' ? 80 : 66;
-    g.fillStyle(def.color, 0.13).fillRect(TOWER_L - reach, y, reach, h).fillRect(TOWER_R, y, reach, h);
+    g.fillStyle(def.color, 0.1).fillRect(TOWER_L - reach, y, reach, h).fillRect(TOWER_R, y, reach, h);
     g.lineStyle(2, def.color, 0.7).lineBetween(TOWER_L - reach, y, TOWER_L - reach, y + h).lineBetween(TOWER_R + reach, y, TOWER_R + reach, y + h);
   }
 }

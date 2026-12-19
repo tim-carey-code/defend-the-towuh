@@ -1,6 +1,6 @@
 // Plays the real game in Chromium through clicks and key presses. Game state is only ever read;
 // the one thing set directly is the clock speed, so whole runs finish quickly.
-// Usage: npm run playtest [controls|lose|win|small]   (no argument runs all four at once)
+// Usage: npm run playtest [controls|sell|lose|win|small]   (no argument runs them all at once)
 // Screenshots and reports go to playtest-out/.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -8,22 +8,36 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { ART } from '../src/art/manifest.ts';
 import { bestFloor } from '../src/sim/bots.ts';
-import { FLOOR_KINDS, FLOORS, START_GOLD, TOWER_HP } from '../src/sim/config.ts';
-import { SOUNDS } from '../src/scenes/audio.ts';
+import { FLOOR_KINDS, FLOORS, MAX_FLOORS, SELL_REFUND, START_GOLD, TOWER_HP } from '../src/sim/config.ts';
+import { CUES, PIGEON_SETS, SOUNDS } from '../src/scenes/audio.ts';
+import { floorY, SELL_X } from '../src/scenes/layout.ts';
 
-const PARTS = ['controls', 'lose', 'win', 'small'];
+const PARTS = ['controls', 'sell', 'lose', 'win', 'small'];
 const part = process.argv[2];
 if (!part) {
-  const codes = await Promise.all(PARTS.map((p) => new Promise((done) =>
-    spawn(process.execPath, [fileURLToPath(import.meta.url), p], { stdio: 'inherit' }).on('close', done))));
+  const waiting = [...PARTS];
+  const codes = [];
+  const worker = async () => {
+    for (let p = waiting.shift(); p; p = waiting.shift()) {
+      const args = [fileURLToPath(import.meta.url), p];
+      codes.push(await new Promise((done) => spawn(process.execPath, args, { stdio: 'inherit' }).on('close', done)));
+    }
+  };
+  await Promise.all([1, 2, 3, 4].map(worker)); // at most four browsers at once
   process.exit(codes.some((c) => c !== 0) ? 1 : 0);
 }
 assert.ok(PARTS.includes(part), `unknown part ${part}`);
 
 const OUT = 'playtest-out';
 mkdirSync(OUT, { recursive: true });
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
+// The parts run at once: a shared cache makes their servers trip over each other and reload the page mid-run,
+// and so would watching for file changes.
+const server = await createServer({
+  cacheDir: `node_modules/.vite-playtest/${part}`, optimizeDeps: { include: ['phaser'] },
+  server: { host: '127.0.0.1', port: 0, watch: null, hmr: false }, logLevel: 'error',
+});
 await server.listen();
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
@@ -40,6 +54,14 @@ try {
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()}: ${r.url()}`); });
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => window.game?.scene.isActive('play') && window.game.scene.isActive('hud'));
+
+  // Every picture loaded, at the size the manifest promises. The dev server answers a missing file
+  // with a web page and status 200, so the request checks above would not notice.
+  const art = await page.evaluate((keys) => Object.fromEntries(keys.map((k) => {
+    const t = window.game.textures.exists(k) && window.game.textures.get(k);
+    return [k, t ? `${t.source[0].width}x${t.source[0].height}, ${t.frameTotal - 1} frames, filter ${t.source[0].scaleMode}` : 'missing'];
+  })), Object.keys(ART));
+  for (const [k, d] of Object.entries(ART)) assert.equal(art[k], `${d.w * d.frames}x${d.h}, ${d.frames} frames, filter 1`, `art ${k}`);
 
   const state = () => page.evaluate(() => {
     const p = window.game.scene.getScene('play');
@@ -61,6 +83,45 @@ try {
   const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png` });
   const card = (kind) => click(24 + FLOOR_KINDS.indexOf(kind) * 245 + 150, 664);
 
+  const sellButton = (level) => click(SELL_X + 30, floorY(level));
+  const pointAway = () => page.mouse.move(5, 300);
+  const refund = (kind) => Math.floor(FLOORS[kind].cost * SELL_REFUND + 1e-9);
+  const ids = (r) => r.floors.map((f) => f.id);
+  // What the HUD shows right now: text and where it is. Skips the end-of-run panel.
+  const texts = () => page.evaluate(() => window.game.scene.getScene('hud').children.list
+    .filter((o) => o.type === 'Text' && o.visible && o.text)
+    .map((o) => { const { x, y, width, height } = o.getBounds(); return { text: o.text, x, y, width, height }; }));
+  const showing = async (part) => (await texts()).filter((t) => t.text.includes(part)).length;
+  const untilShowing = (part, count = 1) => page.waitForFunction(([p, n]) => window.game.scene.getScene('hud').children.list
+    .filter((o) => o.type === 'Text' && o.visible && o.text.includes(p)).length === n, [part, count], { timeout: 5000 });
+  const checkLayout = async (when) => {
+    const all = await texts();
+    for (const [i, t] of all.entries()) {
+      assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.width <= 1280 && t.y + t.height <= 720, `${when}: "${t.text}" is cut off`);
+      for (const u of all.slice(i + 1)) {
+        assert.ok(t.x + t.width <= u.x || u.x + u.width <= t.x || t.y + t.height <= u.y || u.y + u.height <= t.y,
+          `${when}: "${t.text}" overlaps "${u.text}"`);
+      }
+    }
+  };
+  const pigeonSet = () => page.evaluate(() => window.game.scene.getScene('play').sfx.pigeonSet.id);
+  // Step through every pigeon sound once and end on the one we started with.
+  const cyclePigeons = async (change, when) => {
+    const start = await pigeonSet();
+    const seen = [];
+    for (const _ of PIGEON_SETS) {
+      const before = await pigeonSet();
+      await change();
+      await page.waitForFunction((b) => window.game.scene.getScene('play').sfx.pigeonSet.id !== b, before, { timeout: 5000 });
+      const now = await pigeonSet();
+      seen.push(now);
+      await untilShowing(`Pigeon: ${PIGEON_SETS.find((p) => p.id === now).label}`);
+      await checkLayout(`${when}, pigeon ${now}`);
+    }
+    assert.deepEqual([...seen].sort(), PIGEON_SETS.map((p) => p.id).sort(), 'B should reach every pigeon sound');
+    assert.equal(await pigeonSet(), start);
+  };
+
   const fastClock = () => page.evaluate(() => { window.game.scene.getScene('play').speed = 4; });
   const playOut = async (onBuild, onFight) => {
     for (const t0 = Date.now(); Date.now() - t0 < 120_000;) {
@@ -70,6 +131,9 @@ try {
     }
     throw new Error('run did not finish');
   };
+  // Everything the game scene is showing: what, which frame, where.
+  const picture = () => page.evaluate(() => window.game.scene.getScene('play').children.list
+    .map((o) => [o.type, o.texture?.key, o.frame?.name, o.x, o.y, o.alpha, o.visible, o.tintMode]));
   const startWave = async () => { await page.keyboard.press('Space'); await until((r) => r.phase !== 'build'); };
   let s, a;
 
@@ -77,6 +141,7 @@ try {
   // 1. Opening
   s = await state();
   assert.equal(s.gold, START_GOLD);
+  const atStart = (await picture()).length;
   await shot('01-opening');
   await page.keyboard.press('Space');
   await page.waitForTimeout(150);
@@ -93,7 +158,40 @@ try {
   await shot('00-muted');
   await page.keyboard.press('m');
   await muted(false);
-  log('ok  all sounds loaded, M mutes and unmutes');
+  // The choice survives a reload, both ways, and two quick presses cancel out
+  const ready = () => page.waitForFunction(() => window.game?.scene.isActive('play') && window.game.scene.isActive('hud'));
+  for (const want of [true, false]) {
+    await page.keyboard.press('m');
+    await muted(want);
+    await page.reload();
+    await ready();
+    await page.mouse.click(5, 400); // browsers only start audio after a first input
+    await page.waitForTimeout(200);
+    assert.equal((await audio()).muted, want, `muted should still be ${want} after a reload`);
+    assert.equal(await page.evaluate(() => window.game.sound.mute), want, 'the sound itself agrees with the button');
+  }
+  await page.keyboard.press('m');
+  await page.keyboard.press('m');
+  await page.waitForTimeout(150);
+  assert.equal((await audio()).muted, false, 'two quick presses cancel out');
+  // A browser that blocks site data still gets a working game
+  const blocked = await browser.newPage();
+  const crashes = [];
+  blocked.on('pageerror', (e) => crashes.push(e.message));
+  await blocked.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }));
+  await blocked.goto(server.resolvedUrls.local[0]);
+  await blocked.waitForFunction(() => window.game?.scene.isActive('play') && window.game.scene.isActive('hud'));
+  for (const k of ['m', 'b', '1']) await blocked.keyboard.press(k);
+  await blocked.waitForFunction(() => window.game.scene.getScene('play').run.floors.length === 1);
+  assert.deepEqual(crashes, [], 'no errors with storage blocked');
+  await blocked.close();
+  log('ok  all sounds loaded, M mutes and unmutes, remembered after a reload, works without storage');
+  assert.ok(PIGEON_SETS.length > 1);
+  await cyclePigeons(() => page.keyboard.press('b'), 'opening');
+  const pb = (await texts()).find((t) => t.text.includes('Pigeon:'));
+  await cyclePigeons(() => click(pb.x + pb.width / 2, pb.y + pb.height / 2), 'opening');
+  assert.ok((await audio()).played.shot_pigeon >= PIGEON_SETS.length, 'switching plays the new sound once');
+  log('ok  B and its button step through every pigeon sound');
 
   // 2. Build by clicking cards, swap, then start
   await card('pizza');
@@ -123,15 +221,142 @@ try {
   await page.keyboard.press('p');
   await until((r, p) => p.paused);
   const frozen = (await state()).waveTime;
+  await page.waitForTimeout(150);
+  const still = await picture();
+  assert.ok(still.length > atStart, 'enemies should be on screen by now');
   await page.waitForTimeout(400);
+  assert.deepEqual(await picture(), still, 'pause must freeze every sprite, shot and label');
   assert.equal((await state()).waveTime, frozen, 'pause must stop time');
+  await cyclePigeons(() => page.keyboard.press('b'), 'paused');
+  assert.equal((await state()).waveTime, frozen, 'switching sounds must not unpause');
   await shot('04-paused');
   await page.keyboard.press('p');
   await until((r, p) => !p.paused);
   await page.keyboard.press('f');
   await until((r, p) => p.speed === 2);
-  log('ok  pause and 2x speed');
+  await cyclePigeons(() => page.keyboard.press('b'), 'fight');
+  log('ok  pause freezes the picture, 2x speed; pigeon sounds switch while paused and mid-fight');
 
+  // Restart with shots in the air: nothing of the old fight may stay behind
+  await until((r, p) => p.children.list.some((o) => o.texture?.key.startsWith('shot_')));
+  await page.keyboard.press('r');
+  await until((r) => r.phase === 'build' && r.floors.length === 0);
+  await page.waitForTimeout(400);
+  assert.equal((await picture()).length, atStart, 'restart must clear enemies, shots and labels');
+  log('ok  restart mid-fight clears the screen');
+
+  }
+
+  if (part === 'sell') {
+  // A floor that has not fought sells on one click for the full price
+  await card('pizza');
+  await until((r) => r.floors.length === 1);
+  await card('laundry');
+  await until((r) => r.floors.length === 2);
+  await untilShowing('Sell $100', 2);
+  await untilShowing('Need $', FLOOR_KINDS.length);
+  assert.equal(await showing('Full:'), 0, 'short of gold is not the same as full');
+  await checkLayout('two new floors');
+  let before = await state();
+  await sellButton(0);
+  await until((r) => r.floors.length === 1);
+  s = await state();
+  assert.equal(s.gold, before.gold + FLOORS.pizza.cost);
+  assert.deepEqual(ids(s), [before.floors[1].id], 'the floor above drops down');
+  await page.waitForTimeout(150);
+  await shot('11-sold-unfought');
+  assert.equal((await audio()).played.kill_pop, 1);
+  await card('pizza');
+  await until((r) => r.floors.length === 2);
+  // The floor above drops under the pointer: a double-click must sell one floor, not both
+  await page.waitForTimeout(400);
+  await sellButton(0);
+  await sellButton(0);
+  await until((r) => r.floors.length < 2);
+  await page.waitForTimeout(200);
+  assert.equal((await state()).floors.length, 1, 'a double-click sells one new floor');
+  await card('pizza');
+  await until((r) => r.floors.length === 2);
+  log('ok  unfought floor sells for a full refund, one per double-click');
+
+  // No selling during a fight, paused or not
+  await startWave();
+  await untilShowing('Sell $', 0);
+  before = await state();
+  const tryBoth = async () => {
+    for (const level of [0, 0, 1, 1]) { await sellButton(level); await page.waitForTimeout(350); }
+    s = await state();
+    assert.deepEqual([ids(s), s.gold], [ids(before), before.gold]);
+  };
+  await tryBoth();
+  assert.equal(s.phase, 'fight');
+  await page.keyboard.press('p');
+  await until((r, p) => p.paused);
+  await tryBoth();
+  await page.keyboard.press('p');
+  await until((r, p) => !p.paused);
+  log('ok  nothing sells mid-fight');
+
+  // A floor that fought asks first
+  await fastClock();
+  await until((r) => r.phase === 'build' && r.wave === 1, null, 60000);
+  await untilShowing(`Sell $${refund('laundry')}`, 2);
+  before = await state();
+  const unsold = async (why) => { s = await state(); assert.deepEqual([ids(s), s.gold], [ids(before), before.gold], why); };
+  const sure = `Sure? $${refund('laundry')}`;
+  await sellButton(0);
+  await untilShowing(sure);
+  await checkLayout('confirming');
+  await shot('12-confirm');
+  await unsold('one click must not sell');
+  await pointAway();
+  await untilShowing('Sure?', 0);
+  await sellButton(0);
+  await untilShowing(sure);
+  await page.waitForTimeout(1500);
+  assert.equal(await showing('Sure?'), 1, 'the confirm should wait a moment');
+  await untilShowing('Sure?', 0); // the pointer has not moved: this is the timeout
+  await unsold('the confirm ran out');
+  await page.mouse.dblclick(SELL_X + 30, floorY(0));
+  await untilShowing(sure);
+  await page.waitForTimeout(350);
+  await unsold('a double-click must not sell');
+  await sellButton(1);
+  await page.waitForTimeout(150);
+  await unsold('the confirm must not carry over to another floor');
+  assert.equal(await showing('Sure?'), 1);
+  // Building a floor changes the tower, so the next click has to ask again
+  await page.keyboard.press(String(FLOOR_KINDS.indexOf('pizza') + 1));
+  await until((r) => r.floors.length === 3);
+  await untilShowing('Sure?', 0);
+  before = await state();
+  await page.waitForTimeout(350);
+  await sellButton(1);
+  await untilShowing(sure);
+  await unsold('asks again after the tower changed');
+  await pointAway();
+  await untilShowing('Sure?', 0);
+  log('ok  one click, a double-click, a timeout, leaving and a changed tower never sell');
+
+  await sellButton(0);
+  await untilShowing(sure);
+  await page.waitForTimeout(350);
+  await sellButton(0);
+  await until((r) => r.floors.length === 2);
+  s = await state();
+  assert.equal(s.gold, before.gold + refund('laundry'));
+  assert.deepEqual(ids(s), ids(before).slice(1), 'both floors above drop one level');
+  await page.waitForTimeout(150);
+  await shot('13-sold-fought');
+  await page.waitForTimeout(350);
+  before = await state();
+  await sellButton(0); // the floor that dropped under the pointer
+  await untilShowing(sure);
+  await unsold('the floor that dropped in must ask for itself');
+  await page.keyboard.press('r');
+  await until((r) => r.wave === 0 && r.floors.length === 0);
+  await untilShowing('Sure?', 0);
+  log('ok  fought floor sells for part of its price on the second click');
   }
 
   if (part === 'lose') {
@@ -164,6 +389,7 @@ try {
   // 7. Win by building with number keys and riding with W/S
   const plan = ['pizza', 'laundry', 'bowling', 'pigeon', 'pizza', 'laundry'];
   let shotWave = -1;
+  let traded = false;
   await fastClock();
   const won = await playOut(async (r) => {
     let { gold } = r;
@@ -174,9 +400,37 @@ try {
     }
     await page.waitForTimeout(100);
     if (r.wave === 3) await shot('06-build-wave4');
+    if (r.wave === 4) {
+      // Full tower before the last wave: sell a floor, build a different one
+      const full = await state();
+      assert.equal(full.floors.length, MAX_FLOORS, 'this plan should fill the tower by now');
+      await untilShowing('Full: sell a floor first', FLOOR_KINDS.length);
+      await untilShowing('Tower full: sell a floor to make room.');
+      await checkLayout('full tower');
+      await shot('14-full-tower');
+      assert.ok(full.gold >= FLOORS.bowling.cost, 'rich enough to build, so only the full tower is in the way');
+      await card('bowling');
+      await page.waitForTimeout(150);
+      assert.equal((await state()).floors.length, MAX_FLOORS);
+      await sellButton(4);
+      await untilShowing(`Sure? $${refund('pizza')}`);
+      await page.waitForTimeout(350);
+      await sellButton(4);
+      await until((run, _p, want) => run.floors.length === want, MAX_FLOORS - 1);
+      await untilShowing('Full:', 0);
+      await page.waitForTimeout(100);
+      await shot('15-full-tower-sold');
+      await card('bowling');
+      await until((run, _p, want) => run.floors.length === want, MAX_FLOORS);
+      const after = await state();
+      assert.equal(after.gold, full.gold + refund('pizza') - FLOORS.bowling.cost);
+      assert.deepEqual(after.floors.map((f) => f.kind), ['pizza', 'laundry', 'bowling', 'pigeon', 'laundry', 'bowling']);
+      await pointAway();
+      traded = true;
+    }
     await startWave();
   }, async (r) => {
-    if (r.wave !== shotWave && r.waveTime > (r.wave === 4 ? 32 : 18)) { shotWave = r.wave; await shot(`07-fight-wave${r.wave + 1}`); }
+    if (r.wave !== shotWave && r.waveTime > (r.wave === 4 ? 32 : 18)) { shotWave = r.wave; await checkLayout(`fight ${r.wave + 1}`); await shot(`07-fight-wave${r.wave + 1}`); }
     if (r.elevator.pos === r.elevator.target) {
       const gap = bestFloor(r) - r.elevator.target;
       for (let i = 0; i < Math.abs(gap); i++) await page.keyboard.press(gap > 0 ? 'w' : 's');
@@ -186,8 +440,9 @@ try {
   await page.waitForTimeout(200);
   await shot('08-end');
   assert.equal(won.phase, 'won');
+  assert.ok(traded, 'sold and rebuilt before the last wave');
   a = await audio();
-  for (const n of SOUNDS) assert.ok(a.played[n] > 0, `${n} never played during a full win`);
+  for (const n of CUES) assert.ok(a.played[n] > 0, `${n} never played during a full win`);
   log(`ok  won with ${won.hp}/${TOWER_HP} health, ${won.stats.rides} rides; every sound played: ${JSON.stringify(a.played)}`);
 
   writeFileSync(`${OUT}/report.json`, JSON.stringify({ browser: browser.version(), hp: won.hp, ...won.stats }, null, 2));
@@ -206,6 +461,7 @@ try {
   await card('pizza');
   await until((r) => r.floors.length === 2);
   await page.waitForTimeout(100);
+  await checkLayout('small');
   await shot('09-small-build');
   await page.keyboard.press('Space');
   await until((r) => r.enemies.some((e) => e.dist < 250));

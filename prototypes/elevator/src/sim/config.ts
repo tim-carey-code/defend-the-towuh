@@ -8,6 +8,9 @@ export const STEP = 1 / 60;
 export const SPAWN_DIST = 530; // how far from the tower wall enemies start
 export const MAX_FLOORS = 6;
 export const START_GOLD = 220;
+// Share of the price you get back for a floor that has fought. One that has not sells at full price.
+// Above 0.72, trading a used bowling alley for a pigeon coop would pay the player.
+export const SELL_REFUND = 0.7;
 export const TOWER_HP = 20;
 
 export const ELEVATOR_SECONDS_PER_FLOOR = 0.5;

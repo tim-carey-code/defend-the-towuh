@@ -7,6 +7,7 @@ export interface Floor {
   kind: FloorKind;
   charge: number; // 0..1
   cooldown: number;
+  fought: boolean; // has been through a fight, so it no longer sells at full price
 }
 export interface Enemy {
   id: number;
@@ -98,7 +99,7 @@ export function addFloor(run: Run, kind: FloorKind): boolean {
   const { cost } = C.FLOORS[kind];
   if (run.phase !== 'build' || run.floors.length >= C.MAX_FLOORS || run.gold < cost) return false;
   run.gold -= cost;
-  run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0 });
+  run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0, fought: false });
   return true;
 }
 
@@ -109,6 +110,33 @@ export function swapUp(run: Run, level: number): boolean {
   if (run.phase !== 'build' || !a || !b) return false;
   run.floors[level] = b;
   run.floors[level + 1] = a;
+  return true;
+}
+
+/** Gold returned for selling this floor, or 0 if there is no such floor. */
+export function sellValue(run: Run, level: number): number {
+  const floor = run.floors[level];
+  if (!floor) return 0;
+  const { cost } = C.FLOORS[floor.kind];
+  return floor.fought ? Math.floor(cost * C.SELL_REFUND + 1e-9) : cost;
+}
+
+/** Build phase only. Refuses a sale that would leave no floors and no way to buy one. */
+export function canSell(run: Run, level: number): boolean {
+  if (run.phase !== 'build' || !run.floors[level]) return false;
+  const cheapest = Math.min(...C.FLOOR_KINDS.map((k) => C.FLOORS[k].cost));
+  return run.floors.length > 1 || run.gold + sellValue(run, level) >= cheapest;
+}
+
+/** Sell a floor. The ones above drop a level, and the Super drops with them. */
+export function sellFloor(run: Run, level: number): boolean {
+  if (!canSell(run, level)) return false;
+  run.gold += sellValue(run, level);
+  run.floors.splice(level, 1);
+  const top = Math.max(0, run.floors.length - 1);
+  const drop = (at: number) => Math.min(top, at > level ? Math.max(level, at - 1) : at);
+  run.elevator.pos = drop(run.elevator.pos);
+  run.elevator.target = drop(run.elevator.target);
   return true;
 }
 
@@ -135,7 +163,7 @@ export function startWave(run: Run): boolean {
     })))
     .sort((a, b) => a.at - b.at);
   run.waveTime = 0;
-  for (const f of run.floors) { f.charge = 1; f.cooldown = 0; }
+  for (const f of run.floors) { f.charge = 1; f.cooldown = 0; f.fought = true; }
   setPhase(run, 'fight');
   return true;
 }

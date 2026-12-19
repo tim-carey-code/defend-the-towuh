@@ -1,5 +1,5 @@
-import { ENEMIES, MAX_FLOORS } from '../sim/config.ts';
-import type { EnemyKind, Side } from '../sim/config.ts';
+import { MAX_FLOORS } from '../sim/config.ts';
+import type { Side } from '../sim/config.ts';
 
 export const W = 1280;
 export const H = 720;
@@ -9,6 +9,7 @@ export const TOWER_W = 220;
 export const TOWER_L = W / 2 - TOWER_W / 2;
 export const TOWER_R = W / 2 + TOWER_W / 2;
 export const SHAFT_W = 40;
+export const SELL_X = TOWER_R + 34; // left edge of the sell buttons, clear of the door's awning
 export const AIR_Y = 300;
 export const TOP_OF_TOWER = GROUND - MAX_FLOORS * FLOOR_H;
 
@@ -16,5 +17,5 @@ export const TOP_OF_TOWER = GROUND - MAX_FLOORS * FLOOR_H;
 export const floorY = (level: number) => GROUND - FLOOR_H * (level + 0.5);
 export const wallX = (side: Side) => (side === 1 ? TOWER_R : TOWER_L);
 export const enemyX = (side: Side, dist: number) => wallX(side) + side * dist;
-export const enemyY = (kind: EnemyKind) => (ENEMIES[kind].air ? AIR_Y : GROUND - 18);
+export const FEET_Y = GROUND + 2; // walkers stand here, or a little nearer to the camera
 export const FONT = 'system-ui, "Segoe UI", sans-serif';

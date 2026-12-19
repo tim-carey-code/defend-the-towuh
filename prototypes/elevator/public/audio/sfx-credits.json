@@ -104,19 +104,139 @@
       "mp3": "6df394fece4ff7cf548ddbc34371db469dce6aaac58324108d97806010ec560b"
     }
   },
-  "shot_pigeon": {
+  "shot_pigeon_slingshot_1": {
     "ai_generated": true,
     "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
     "code": "Stability-AI/stable-audio-3@4007b6f",
-    "prompt": "TrackType: SFX, A quick flutter of pigeon wings with a soft coo, short and light, dry, no reverb, no music",
-    "seed": 1050505111,
+    "prompt": "TrackType: SFX, A single toy bow string twang and release, warm, low, short decay, dry, close microphone, no reverb, no music, no voice",
+    "seed": 68666968,
+    "steps": 8,
+    "take": 3,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "39e06daa55a1840393dccb0a5a2dbc0cd86ed4773e96fa4d9d6cd66343b18e08",
+      "mp3": "4eac207697cd0d64754e47b46c80eddc06c0f74e0a354edcb96222ddb2f2b7cb"
+    }
+  },
+  "shot_pigeon_slingshot_2": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A single toy bow string twang and release, warm, low, short decay, dry, close microphone, no reverb, no music, no voice",
+    "seed": 502490296,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "aa8d5fd63dd8c43cde3076db4986848667cc7eaa97bc43d565d623b70bf44798",
+      "mp3": "cde9be35600a4925ac2eb6c5ff069f8c7dd997c8afed184722bf32c56e46db1d"
+    }
+  },
+  "shot_pigeon_slingshot_3": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A single toy bow string twang and release, warm, low, short decay, dry, close microphone, no reverb, no music, no voice",
+    "seed": 714836093,
+    "steps": 8,
+    "take": 2,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "b3850a2660c0e12cd77ca2e6362d5e5f77032defd1d678e5c85db3e5d039fd58",
+      "mp3": "3c568610e23dd89995d49d1d2f2c75f26f9b41d703120917f6a431f2d0f0eadb"
+    }
+  },
+  "shot_pigeon_splat_1": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A single small wet splat of a soft blob landing on a flat surface, light and comic, dull, quick decay, dry, close microphone, no reverb, no music, no voice",
+    "seed": 909759184,
+    "steps": 8,
+    "take": 3,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "f7615bd1fd710c0079219b921aa06fa53e7e09485529b43f6b34cc65e88ad457",
+      "mp3": "fba4580eca7365571e6f09033abb99c4024f33399a082465849ef9b3f63057db"
+    }
+  },
+  "shot_pigeon_splat_2": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A single small wet splat of a soft blob landing on a flat surface, light and comic, dull, quick decay, dry, close microphone, no reverb, no music, no voice",
+    "seed": 243558425,
+    "steps": 8,
+    "take": 3,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "5c21e4f6164637e018563187993dd66326a87c7c889da8562a1137224a18d40b",
+      "mp3": "bb1847aed8c78780c1e832a8cf1db9625b671eadd7892063361b39e63ce4bd65"
+    }
+  },
+  "shot_pigeon_splat_3": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A single small wet splat of a soft blob landing on a flat surface, light and comic, dull, quick decay, dry, close microphone, no reverb, no music, no voice",
+    "seed": 266397196,
+    "steps": 8,
+    "take": 3,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "0762f099e2262fb6d967906475d96aea04dab3759884b703418b689a8a4d08f8",
+      "mp3": "db43c4bfff0c4ddaf4c4549ce95d2e0f17ac8d1891e01c1340d0d611fb9ce884"
+    }
+  },
+  "shot_pigeon_swoosh_1": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A very short gentle air swoosh passing by, soft breathy puff of wind, quick fade out, dry, close microphone, no reverb, no music, no voice",
+    "seed": 104284229,
+    "steps": 8,
+    "take": 2,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "dd64df7cf2cd11cd2c9f4ceda971479c903ccad0b259fa7882415511fee309db",
+      "mp3": "cc67d9e2cb959fbccb8faee337c2edf470ef2b750ef92073ed311687102f544b"
+    }
+  },
+  "shot_pigeon_swoosh_2": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A very short gentle air swoosh passing by, soft breathy puff of wind, quick fade out, dry, close microphone, no reverb, no music, no voice",
+    "seed": 685835660,
     "steps": 8,
     "take": 1,
     "generated_on": "2026-12-19",
     "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
     "sha256": {
-      "ogg": "7e872cb0db4479aedd08afa5b11cd6188bdfcd808d1f9e85ed4bf641c69cb8dd",
-      "mp3": "2be6ee762ac22b2c7ae87262172f652ce42354c2b4780758ea99e36b0625ee8f"
+      "ogg": "5764edc4352eaed983f770d3149e4c76c6395e61d0931e66bcefa1f4f9382d22",
+      "mp3": "d32c0da3b6fc5f04640fe2793c7ad28b41278b29197acc9fca5519827c4e629a"
+    }
+  },
+  "shot_pigeon_swoosh_3": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A very short gentle air swoosh passing by, soft breathy puff of wind, quick fade out, dry, close microphone, no reverb, no music, no voice",
+    "seed": 55636306,
+    "steps": 8,
+    "take": 3,
+    "generated_on": "2026-12-19",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "fabeac71270a154ae49e8d65f094ed8427d6a5d6813ae7918f3deda08f9d1c5d",
+      "mp3": "9a01305bef4ae8b9531b9f7f1dfb1e2a3a8141c8063f7963a1010e82fd994cf0"
     }
   },
   "shot_pizza": {
