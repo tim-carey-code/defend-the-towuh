@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { randomSeed, seededRng, Shuffler, shuffled } from './shuffle.ts';
+
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
+const take = (s: Shuffler, n: number) => Array.from({ length: n }, () => s.next());
+
+describe('seededRng', () => {
+  it('repeats for one seed and differs between seeds', () => {
+    const a = seededRng(7), b = seededRng(7), c = seededRng(8);
+    const run = (r: () => number) => Array.from({ length: 5 }, r);
+    expect(run(a)).toEqual(run(b));
+    expect(run(seededRng(7))).not.toEqual(run(c));
+    expect(run(seededRng(1)).every((x) => x >= 0 && x < 1)).toBe(true);
+  });
+  it('randomSeed is a usable seed', () => {
+    const s = randomSeed();
+    expect(Number.isInteger(s) && s >= 0).toBe(true);
+  });
+});
+
+describe('shuffled', () => {
+  it('keeps every item once and leaves the input alone', () => {
+    const src = ids(10);
+    const out = shuffled(src, seededRng(3));
+    expect([...out].sort()).toEqual([...src].sort());
+    expect(src).toEqual(ids(10));
+  });
+});
+
+describe('Shuffler', () => {
+  it('plays every track once per bag, in a random order', () => {
+    const all = ids(21);
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = new Shuffler(all, seededRng(seed));
+      for (let bag = 0; bag < 3; bag++) {
+        const got = take(s, all.length);
+        expect([...got].sort()).toEqual([...all].sort());
+      }
+    }
+  });
+
+  it('is not the listed order', () => {
+    const all = ids(21);
+    const got = take(new Shuffler(all, seededRng(5)), 21);
+    expect(got).not.toEqual(all);
+  });
+
+  it('never opens a bag with the track that closed the last one', () => {
+    for (const n of [2, 3, 5, 21]) {
+      for (let seed = 1; seed <= 300; seed++) {
+        const s = new Shuffler(ids(n), seededRng(seed));
+        const got = take(s, n * 4);
+        for (let i = 1; i < got.length; i++) if (i % n === 0) expect(got[i]).not.toBe(got[i - 1]);
+      }
+    }
+  });
+
+  it('gives different first tracks on different seeds', () => {
+    const firsts = new Set<string | null>();
+    for (let seed = 1; seed <= 40; seed++) firsts.add(new Shuffler(ids(21), seededRng(seed)).next());
+    expect(firsts.size).toBeGreaterThan(8);
+  });
+
+  it('gives different orders on different seeds', () => {
+    const a = take(new Shuffler(ids(21), seededRng(1)), 21).join();
+    const b = take(new Shuffler(ids(21), seededRng(2)), 21).join();
+    expect(a).not.toBe(b);
+  });
+
+  it('repeats a single track and alternates two', () => {
+    expect(take(new Shuffler(['a'], seededRng(1)), 4)).toEqual(['a', 'a', 'a', 'a']);
+    const two = take(new Shuffler(['a', 'b'], seededRng(9)), 8);
+    for (let i = 1; i < two.length; i++) expect(two[i]).not.toBe(two[i - 1]);
+  });
+
+  it('returns null for an empty list and ignores repeated ids', () => {
+    expect(new Shuffler([], seededRng(1)).next()).toBeNull();
+    expect(new Shuffler([], seededRng(1)).peek()).toBeNull();
+    const s = new Shuffler(['a', 'a', 'b'], seededRng(1));
+    expect(take(s, 2).sort()).toEqual(['a', 'b']);
+  });
+
+  it('peek shows what next takes', () => {
+    const s = new Shuffler(ids(6), seededRng(4));
+    for (let i = 0; i < 20; i++) { const p = s.peek(); expect(s.peek()).toBe(p); expect(s.next()).toBe(p); }
+  });
+
+  it('skips a failed track at once and in every later bag, without stalling', () => {
+    const s = new Shuffler(ids(5), seededRng(11));
+    const upNext = s.peek()!;
+    s.fail(upNext); // the preloaded next track failed
+    const got = take(s, 4);
+    expect(got).not.toContain(upNext);
+    expect([...got].sort()).toEqual(ids(5).filter((i) => i !== upNext));
+    expect(take(s, 8).every((t) => t !== upNext && t !== null)).toBe(true);
+  });
+
+  it('returns null once everything has failed, and recovers nothing', () => {
+    const s = new Shuffler(ids(3), seededRng(2));
+    for (const id of ids(3)) s.fail(id);
+    expect(s.next()).toBeNull();
+    expect(s.peek()).toBeNull();
+  });
+
+  it('copes with failing the only track, and with failing the one that just played', () => {
+    const one = new Shuffler(['a'], seededRng(1));
+    expect(one.next()).toBe('a');
+    one.fail('a');
+    expect(one.next()).toBeNull();
+    const two = new Shuffler(['a', 'b'], seededRng(1));
+    const first = two.next()!;
+    two.fail(first);
+    expect(take(two, 3)).toEqual(['b', 'b', 'b']);
+  });
+});

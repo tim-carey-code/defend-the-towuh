@@ -1,6 +1,6 @@
 // Plays the real game in Chromium through clicks and key presses. Game state is only ever read;
 // the one thing set directly is the clock speed, so whole runs finish quickly.
-// Usage: npm run playtest [controls|sell|upgrade|shift|lose|win|small]   (no argument runs them all at once)
+// Usage: npm run playtest [controls|sell|upgrade|shift|lose|win|small|music|music2|credits]   (no argument runs them all at once)
 // Screenshots and reports go to playtest-out/.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -13,8 +13,10 @@ import { bestFloor } from '../src/sim/bots.ts';
 import { FLOOR_KINDS, FLOORS, MAX_FLOORS, MAX_TIER, SELL_REFUND, START_GOLD, TOWER_HP, UPGRADE_COST_SHARE } from '../src/sim/config.ts';
 import { CUES, PIGEON_SETS, SOUNDS } from '../src/scenes/audio.ts';
 import { floorY, SELL_X, UPGRADE_X } from '../src/scenes/layout.ts';
+import { routeStubs, stubTracks } from './music-stubs.mjs';
 
-const PARTS = ['controls', 'sell', 'upgrade', 'shift', 'lose', 'win', 'small'];
+const PARTS = ['controls', 'win', 'sell', 'upgrade', 'shift', 'lose', 'small', 'music', 'music2', 'credits'];
+const REAL_MUSIC = process.env.MUSIC_REAL === '1'; // run against public/music instead of the stand-in tones
 const part = process.argv[2];
 if (!part) {
   const waiting = [...PARTS];
@@ -50,10 +52,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
-  page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
+  // Music requests the game cancels itself (a skipped or freed track) are not failures.
+  page.on('requestfailed', (r) => { if (!(new URL(r.url()).pathname.startsWith('/music/') && r.failure()?.errorText === 'net::ERR_ABORTED')) problems.push(`request failed: ${r.url()}`); });
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()}: ${r.url()}`); });
+  const askedMusic = REAL_MUSIC ? [] : await routeStubs(page); // every part gets the same short stand-in tones
   await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForFunction(() => window.game?.scene.isActive('play') && window.game.scene.isActive('hud'));
+  await page.waitForFunction(() => window.game?.scene?.isActive?.('play') && window.game.scene.isActive('hud'));
 
   // Every picture loaded, at the size the manifest promises. The dev server answers a missing file
   // with a web page and status 200, so the request checks above would not notice.
@@ -667,6 +671,444 @@ try {
   await until((r) => r.enemies.some((e) => e.dist < 250));
   await shot('10-small-fight');
   log('ok  1024x600, controls still line up');
+  }
+
+  // ---- Music. State is read through the debug hook; nothing here listens for sound. ----
+  const musicNow = (pg = page) => pg.evaluate(() => window.game.scene.getScene('play').music.snapshot());
+  const untilMusic = (fn, arg, timeout = 15000, pg = page) => pg.waitForFunction(
+    ([src, a]) => new Function('m', 'a', `return (${src})(m, a)`)(window.game.scene.getScene('play').music.snapshot(), a),
+    [fn.toString(), arg], { timeout });
+  const stubIds = stubTracks.map((t) => t.id);
+  // A fresh browser context (so its own storage) with the stand-in tones, or the variation given.
+  const freshPage = async ({ tracksJson, missing, init, size } = {}) => {
+    const ctx = await browser.newContext({ viewport: size ?? { width: 1280, height: 720 } });
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on('pageerror', (e) => errors.push(e.message));
+    if (init) await pg.addInitScript(init);
+    const asked = REAL_MUSIC ? [] : await routeStubs(pg, { tracksJson, missing });
+    await pg.goto(server.resolvedUrls.local[0]);
+    await pg.waitForFunction(() => window.game?.scene?.isActive?.('play') && window.game.scene.isActive('hud'));
+    return { ctx, pg, errors, asked };
+  };
+  const hudText = (pg, part) => pg.evaluate((p) => window.game.scene.getScene('hud').children.list
+    .filter((o) => o.type === 'Text' && o.visible && o.text.includes(p)).map((o) => { const b = o.getBounds(); return { text: o.text, x: b.x, y: b.y, width: b.width, height: b.height }; }), part);
+  const press = async (pg, key, times = 1) => { for (let i = 0; i < times; i++) await pg.keyboard.press(key); };
+
+  if (part === 'music') {
+    // 1. Nothing sounds, and no track file is fetched, before the first input
+    await untilMusic((m) => m.status === 'ready');
+    let m = await musicNow();
+    assert.deepEqual([m.trackId, m.playing, m.unlocked], [null, false, false]);
+    if (!REAL_MUSIC) assert.deepEqual([...m.tracks].sort(), stubIds);
+    await untilShowing('starts on your first key');
+    await page.waitForTimeout(400);
+    assert.ok(!askedMusic.some((n) => n.endsWith('.ogg')), `no track file before input, but asked for ${askedMusic}`);
+    await shot('30-music-waiting');
+    // 2. The first click starts a shuffled track; only it and the next one are fetched
+    await page.mouse.click(5, 400);
+    await untilMusic((m) => m.playing && m.trackId);
+    m = await musicNow();
+    assert.equal(m.history.length, 1);
+    await untilMusic((m) => m.preloaded && m.preloaded !== m.trackId);
+    m = await musicNow();
+    if (!REAL_MUSIC) assert.deepEqual([...new Set(askedMusic.filter((n) => n.endsWith('.ogg')))].sort(), [m.trackId, m.preloaded].map((i) => `${i}.ogg`).sort(), 'only the current and the next track are fetched');
+    await untilMusic((m) => Math.abs(m.volume - 0.25) < 0.02, null, 8000); // the default step 5 is 0.25 once faded in
+    await untilShowing(`\u266a ${m.title}`);
+    await checkLayout('music playing');
+    log('ok  music waits for the first input, then plays one shuffled track and reads ahead one');
+
+    // 3. It plays on to the next track by itself, and that is the track it had read ahead
+    const first = m.trackId, upNext = m.preloaded;
+    if (!REAL_MUSIC) {
+      await untilMusic((m, id) => m.trackId !== id && m.playing, first, 14000);
+      m = await musicNow();
+      assert.equal(m.trackId, upNext, 'the track read ahead is the one that plays');
+      assert.equal(m.history.length, 2);
+      log('ok  advances to the next track when one ends');
+    }
+
+    // 4. N skips; a fast run of N plays every track once before any repeats
+    const skip = async () => { const t = (await musicNow()).trackId; await page.keyboard.press('n'); await untilMusic((m, id) => m.trackId !== id && m.playing, t, 20000); };
+    for (let i = 0; i < Math.min(7, stubIds.length - 1); i++) await skip();
+    m = await musicNow();
+    const distinct = new Set(m.history.slice(0, m.tracks.length)).size;
+    assert.equal(distinct, Math.min(m.history.length, m.tracks.length), `no repeat before every track played: ${m.history}`);
+    for (let i = 1; i < m.history.length; i++) assert.notEqual(m.history[i], m.history[i - 1]);
+    await press(page, 'n', 2); // two in the same instant must not break anything
+    await page.waitForTimeout(300);
+    assert.equal((await musicNow()).playing, true);
+    log(`ok  N skips; order so far ${m.history.join(' ')}`);
+
+    // 5. Volume: keys and buttons, clamped, shown on the HUD
+    await untilMusic((m) => m.volume > 0.2, null, 6000);
+    await page.keyboard.press(']');
+    await untilShowing('Volume 6/10');
+    await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
+    await press(page, '[', 2);
+    await untilShowing('Volume 4/10');
+    const minus = (await texts()).find((t) => t.text.startsWith('[') && t.text.includes('-'));
+    const plus = (await texts()).find((t) => t.text.startsWith(']') && t.text.includes('+'));
+    await click(plus.x + plus.width / 2, plus.y + plus.height / 2);
+    await untilShowing('Volume 5/10');
+    await click(minus.x + minus.width / 2, minus.y + minus.height / 2);
+    await untilShowing('Volume 4/10');
+    await press(page, ']', 12);
+    await untilShowing('Volume 10/10');
+    await press(page, '[', 14);
+    await untilShowing('Volume 0/10');
+    await untilMusic((m) => m.volume < 0.005 && m.playing, null, 6000);
+    assert.equal((await musicNow()).playing, true, 'volume 0 is silent but not stopped');
+    await press(page, ']', 6);
+    await untilShowing('Volume 6/10');
+    assert.equal(await page.evaluate(() => localStorage.getItem('towuh-music-volume')), '6');
+    await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
+    await checkLayout('music volume');
+    log('ok  [ ] and the buttons change the volume (0 to 10, squared), clamped and saved');
+
+    // 6. T turns music off and on at the same place in the track
+    await untilMusic((m) => m.position > 0.2 && m.duration - m.position > 3.8, null, 20000); // not about to change track by itself
+    const at = await musicNow();
+    await page.keyboard.press('t');
+    await untilMusic((m) => !m.playing && m.volume < 0.005);
+    const off = await musicNow();
+    assert.deepEqual([off.enabled, off.trackId], [false, at.trackId]);
+    await untilShowing('Press T to turn it on');
+    await page.waitForTimeout(600);
+    assert.ok(Math.abs((await musicNow()).position - off.position) < 0.2, 'off means stopped, not running silent');
+    await checkLayout('music off');
+    await shot('31-music-off');
+    await page.keyboard.press('n');
+    await page.waitForTimeout(300);
+    assert.equal((await musicNow()).trackId, at.trackId, 'N does nothing while the music is off');
+    await page.keyboard.press('t');
+    await untilMusic((m) => m.playing && m.enabled);
+    const on = await musicNow();
+    assert.equal(on.trackId, at.trackId, 'back on at the same track');
+    assert.ok(on.position >= off.position - 0.1, 'and the same place, not the start');
+    await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
+    log('ok  T stops and resumes music in place; N is ignored while off');
+
+    // 7. M mutes the music too (it keeps its place), pause turns it down, restart leaves it alone
+    await page.keyboard.press('m');
+    await untilMusic((m) => m.volume < 0.005);
+    assert.equal((await musicNow()).playing, true);
+    await untilShowing('sound is muted');
+    await checkLayout('music muted');
+    await page.keyboard.press('m');
+    await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
+    await card('pizza');
+    await until((r) => r.floors.length === 1);
+    await startWave();
+    await page.keyboard.press('p');
+    await until((r, p) => p.paused);
+    await untilMusic((m) => Math.abs(m.volume - 0.36 * 0.35) < 0.02, null, 6000);
+    assert.equal((await musicNow()).playing, true, 'music plays on while paused');
+    await shot('32-music-paused');
+    await page.keyboard.press('p');
+    await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
+    // Far enough from the end of the track that it cannot change by itself during the next half second.
+    await untilMusic((m) => m.position > 0.3 && m.duration - m.position > 4.2 && m.volume > 0.3, null, 20000);
+    const mid = await musicNow();
+    await page.keyboard.press('r');
+    await until((r) => r.phase === 'build' && r.floors.length === 0);
+    await page.waitForTimeout(500);
+    const after = await musicNow();
+    assert.equal(after.trackId, mid.trackId, 'R does not change the song');
+    assert.ok(after.position > mid.position, 'R does not restart it');
+    assert.equal(after.history.length, mid.history.length);
+    log('ok  M mutes music, pause turns it down and keeps it playing, R leaves it alone');
+
+    // 8. Layout at both sizes: build phase with the hover panel, then a fight (the full tower is checked by the sell part)
+    await page.mouse.move(5, 300);
+    for (let i = 0; i < 2; i++) { await card(FLOOR_KINDS[i]); await until((r, _p, n) => r.floors.length === n, i + 1); }
+    await page.waitForTimeout(500);
+    await page.mouse.move(640, floorY(1), { steps: 4 }); // a jump from a HUD button can miss the tower's hover
+    await untilShowing('tier 0 of 2');
+    await checkLayout('music, hovering');
+    await shot('33-music-1280');
+    await page.setViewportSize({ width: 1024, height: 600 });
+    await page.waitForTimeout(300);
+    await checkLayout('music, small');
+    await shot('34-music-1024');
+    await pointAway();
+    await startWave();
+    await until((r) => r.enemies.length > 0);
+    await checkLayout('music, fight, small');
+    await shot('36-music-fight-1024');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(300);
+    await checkLayout('music, fight');
+    await shot('37-music-fight-1280');
+    log('ok  music corner clears every other HUD text at 1280x720 and 1024x600');
+  }
+
+  if (part === 'music2') {
+    // 1. T and volume survive a reload; a second reload keeps them
+    {
+      const { ctx, pg, errors } = await freshPage();
+      await untilMusic((m) => m.status === 'ready', null, 15000, pg);
+      await pg.mouse.click(5, 400);
+      await untilMusic((m) => m.playing, null, 15000, pg);
+      await press(pg, ']', 3);
+      await press(pg, 't');
+      await untilMusic((m) => !m.enabled && m.step === 8, null, 15000, pg);
+      assert.deepEqual(await pg.evaluate(() => [localStorage.getItem('towuh-music-on'), localStorage.getItem('towuh-music-volume')]), ['0', '8']);
+      await pg.reload();
+      await pg.waitForFunction(() => window.game?.scene?.isActive?.('play') && window.game.scene.isActive('hud'));
+      await untilMusic((m) => m.status === 'ready', null, 15000, pg);
+      await pg.mouse.click(5, 400);
+      await pg.waitForTimeout(1200);
+      const m = await musicNow(pg);
+      assert.deepEqual([m.enabled, m.step, m.playing, m.trackId], [false, 8, false, null], 'still off, still 8, after a reload');
+      assert.ok((await hudText(pg, 'Press T to turn it on')).length > 0 && (await hudText(pg, 'Volume 8/10')).length > 0);
+      await press(pg, 't');
+      await untilMusic((m) => m.playing && m.enabled, null, 15000, pg);
+      assert.equal(await pg.evaluate(() => localStorage.getItem('towuh-music-on')), '1');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+      log('ok  T and the volume are remembered after a reload');
+    }
+    // 2. Junk in storage, storage that throws, and storage that is full
+    const junk = () => { localStorage.setItem('towuh-music-volume', 'loud'); localStorage.setItem('towuh-music-on', 'banana'); };
+    const throwing = () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });
+    const full = () => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; };
+    await Promise.all([['junk values', junk], ['blocked storage', throwing], ['full storage', full]].map(async ([name, init]) => {
+      const { ctx, pg, errors } = await freshPage({ init });
+      await untilMusic((m) => m.status === 'ready', null, 15000, pg);
+      const m = await musicNow(pg);
+      assert.deepEqual([m.enabled, m.step], [true, 5], `${name}: defaults`);
+      await pg.mouse.click(5, 400);
+      await untilMusic((m) => m.playing, null, 15000, pg);
+      await press(pg, ']'); await press(pg, '[', 2); await press(pg, 'm', 2); await press(pg, 't', 2); await press(pg, 'n');
+      await untilMusic((m) => m.step === 4 && m.enabled && m.history.length >= 2, null, 15000, pg);
+      await press(pg, '1');
+      await pg.waitForFunction(() => window.game.scene.getScene('play').run.floors.length === 1);
+      assert.deepEqual(errors, [], `${name}: no errors`);
+      await ctx.close();
+    }));
+    log('ok  junk, blocked and full storage: defaults, no errors, music and the game both work');
+
+    // 3. A broken or missing track list leaves a working game and no music
+    const lists = [
+      ['404', null], ['not JSON', '<html>oops</html>'], ['empty file', ''], ['wrong shape', '{"tracks":"nope"}'],
+      ['no tracks', { version: 1, tracks: [] }], ['junk entries', { tracks: [null, 5, {}] }],
+    ];
+    await Promise.all(lists.map(async ([name, tracksJson]) => {
+      const { ctx, pg, errors } = await freshPage({ tracksJson });
+      await untilMusic((m) => m.status === 'none', null, 15000, pg);
+      await pg.mouse.click(5, 400);
+      await press(pg, 't'); await press(pg, 'n'); await press(pg, ']'); await press(pg, 't');
+      await pg.waitForTimeout(300);
+      const m = await musicNow(pg);
+      assert.deepEqual([m.playing, m.trackId], [false, null], `${name}: no music`);
+      assert.ok((await hudText(pg, 'Credits')).length > 0, `${name}: the credits button is still there`);
+      await press(pg, '1');
+      await pg.waitForFunction(() => window.game.scene.getScene('play').run.floors.length === 1);
+      await press(pg, 'Space');
+      await pg.waitForFunction(() => window.game.scene.getScene('play').run.phase === 'fight');
+      assert.deepEqual(errors, [], `${name}: no errors`);
+      if (name === 'not JSON') await pg.screenshot({ path: `${OUT}/35-music-none.png` });
+      await ctx.close();
+    }));
+    log('ok  missing, empty or broken tracks.json: no music, no errors, game plays');
+
+    // 4. Tracks that will not load are skipped and play carries on
+    {
+      const missing = ['stub1.ogg', 'stub2.ogg', 'stub3.ogg', 'stub4.ogg', 'stub5.ogg', 'stub6.ogg'];
+      const { ctx, pg, errors } = await freshPage({ missing });
+      await untilMusic((m) => m.status === 'ready', null, 15000, pg);
+      await pg.mouse.click(5, 400);
+      await untilMusic((m) => m.playing && ['stub7', 'stub8'].includes(m.trackId), null, 20000, pg);
+      for (let i = 0; i < 4; i++) { await press(pg, 'n'); await pg.waitForTimeout(250); }
+      await untilMusic((m) => m.playing && ['stub7', 'stub8'].includes(m.trackId), null, 20000, pg);
+      const m = await musicNow(pg);
+      assert.ok(m.failed.length >= 1 && m.failed.every((id) => missing.includes(`${id}.ogg`)), `only broken files fail: ${m.failed}`);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+      const all = await freshPage({ missing: stubTracks.map((t) => t.file) });
+      await untilMusic((m) => m.status === 'ready', null, 15000, all.pg);
+      await all.pg.mouse.click(5, 400);
+      await untilMusic((m) => m.status === 'none' && m.failed.length === 8, null, 20000, all.pg);
+      assert.equal((await musicNow(all.pg)).playing, false);
+      await press(all.pg, '1');
+      await all.pg.waitForFunction(() => window.game.scene.getScene('play').run.floors.length === 1);
+      assert.deepEqual(all.errors, []);
+      await all.ctx.close();
+    }
+    log('ok  tracks that fail to load are skipped; if all fail the music just stays off');
+
+    // 5. Fresh sessions shuffle differently
+    const sessions = await Promise.all([1, 2, 3, 4].map(async () => {
+      const { ctx, pg } = await freshPage();
+      await untilMusic((m) => m.status === 'ready', null, 15000, pg);
+      await pg.mouse.click(5, 400);
+      await untilMusic((m) => m.playing, null, 15000, pg);
+      for (let i = 0; i < stubIds.length - 1; i++) { const t = (await musicNow(pg)).trackId; await press(pg, 'n'); await untilMusic((m, id) => m.trackId !== id, t, 15000, pg); }
+      const order = (await musicNow(pg)).history;
+      await ctx.close();
+      return order;
+    }));
+    for (const order of sessions) assert.deepEqual([...order].sort(), REAL_MUSIC ? [...order].sort() : stubIds, 'each session plays every track once');
+    assert.ok(new Set(sessions.map((o) => o.join())).size >= 2, `four fresh sessions gave the same order: ${sessions[0]}`);
+    assert.ok(new Set(sessions.map((o) => o[0])).size >= 2, 'the first track varies between sessions');
+    log(`ok  fresh sessions shuffle differently (${sessions.map((o) => o.join('>')).join(' | ')})`);
+  }
+
+  if (part === 'credits') {
+    await untilMusic((m) => m.status === 'ready');
+    const tracks = await page.evaluate(() => window.game.scene.getScene('play').music.tracks);
+    assert.ok(tracks.length >= 1);
+    if (!REAL_MUSIC) assert.deepEqual(tracks.map((t) => t.id), stubIds);
+    // What the credits screen shows: its own texts only (the HUD underneath keeps drawing).
+    const creditTexts = () => page.evaluate(() => window.game.scene.getScene('hud').children.list
+      .filter((o) => o.type === 'Text' && o.visible && o.depth >= 1000)
+      .map((o) => { const b = o.getBounds(); return { text: o.text, x: b.x, y: b.y, width: b.width, height: b.height }; }));
+    const checkCredits = async (when) => {
+      const all = await creditTexts();
+      for (const [i, t] of all.entries()) {
+        assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.width <= 1280 && t.y + t.height <= 720, `${when}: "${t.text}" is cut off`);
+        for (const u of all.slice(i + 1)) assert.ok(t.x + t.width <= u.x || u.x + u.width <= t.x || t.y + t.height <= u.y || u.y + u.height <= t.y, `${when}: "${t.text}" overlaps "${u.text}"`);
+      }
+      return all.map((t) => t.text);
+    };
+    const creditsOpen = () => page.evaluate(() => window.game.scene.getScene('hud').music.creditsOpen);
+    const untilCredits = (open) => page.waitForFunction((o) => window.game.scene.getScene('hud').music.creditsOpen === o, open, { timeout: 5000 });
+    const pageNumber = async () => Number(/Page (\d+) of (\d+)/.exec((await creditTexts()).map((t) => t.text).join('\n'))?.[1]);
+    const pageCount = async () => Number(/Page (\d+) of (\d+)/.exec((await creditTexts()).map((t) => t.text).join('\n'))?.[2]);
+    const everything = () => page.evaluate(() => {
+      const p = window.game.scene.getScene('play');
+      return { ...JSON.parse(JSON.stringify(p.run)), paused: p.paused, speed: p.speed, muted: p.sfx.muted, music: p.music.snapshot().enabled };
+    });
+
+    // 1. A tower with two floors, then the C key opens the screen over the build phase
+    await card('pizza'); await until((r) => r.floors.length === 1);
+    await card('laundry'); await until((r) => r.floors.length === 2);
+    await page.waitForTimeout(400);
+    await pointAway();
+    const before = await everything();
+    await page.keyboard.press('c');
+    await untilCredits(true);
+    const flags = await page.evaluate(() => { const p = window.game.scene.getScene('play'); return [p.paused, p.modal]; });
+    assert.deepEqual(flags, [true, true], 'the game stands still behind the credits');
+    // Every track is listed, with title, artist, licence and source, across the pages
+    const seen = new Set();
+    const total = await pageCount();
+    assert.ok(total >= 2, 'music pages plus the sound and art page');
+    let sfxPage = '';
+    for (let i = 0; i < total; i++) {
+      assert.equal(await pageNumber(), i + 1);
+      const lines = await checkCredits(`credits page ${i + 1}`);
+      for (const l of lines) seen.add(l);
+      if (i === 0) await shot('40-credits-1');
+      if (i === total - 1) { sfxPage = lines.join('\n'); await shot('41-credits-last'); }
+      await page.keyboard.press('ArrowRight');
+    }
+    assert.equal(await pageNumber(), 1, 'the pages wrap round');
+    for (const t of tracks) {
+      for (const [what, value] of [['title', t.title], ['artist', t.artist], ['licence', t.license], ['source', t.sourceUrl]]) {
+        assert.ok([...seen].some((l) => l.includes(value)), `credits list the ${what} of ${t.id}: ${value}`);
+      }
+    }
+    assert.ok(/Stable Audio/.test(sfxPage) && /Pixelorama/.test(sfxPage), 'sound effects and art tools are credited');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await pageNumber(), total, 'Prev goes back round to the last page');
+    log(`ok  credits list all ${tracks.length} tracks (title, artist, licence, source) over ${total} pages, plus sound effects and art`);
+
+    // 2. Clicks and keys on the screen reach nothing underneath
+    const spots = [[174, 664], [419, 664], [664, 664], [909, 664], [1145, 664], [640, 500], [640, 560], [820, 560], [820, floorY(0)], [880, floorY(1)], [486, 538], [640, 100], [60, 60], [1220, 670]];
+    for (const [x, y] of spots) { await click(x, y); await page.waitForTimeout(40); }
+    await page.mouse.wheel(0, 300);
+    for (const k of ['Space', 'r', 'p', 'f', '1', '2', '3', '4', 'w', 's', 'ArrowUp']) await page.keyboard.press(k);
+    await page.waitForTimeout(600);
+    assert.equal(await creditsOpen(), true, 'clicking inside the screen does not close it');
+    assert.deepEqual({ ...(await everything()), paused: false }, before, 'nothing underneath reacted (the game is held paused meanwhile)');
+    log('ok  clicks and keys on the credits screen change nothing underneath');
+
+    // 3. Closing: by C, by Esc, by the button, by a click outside, each leaving the game as it was
+    await page.keyboard.press('c'); await untilCredits(false);
+    assert.deepEqual(await everything(), before);
+    await page.keyboard.press('c'); await untilCredits(true);
+    await page.keyboard.press('Escape'); await untilCredits(false);
+    assert.deepEqual(await everything(), before);
+    // The button on the HUD
+    const cb = (await texts()).find((t) => t.text.includes('Credits'));
+    await click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    await untilCredits(true);
+    const closeBtn = (await creditTexts()).find((t) => t.text.includes('Close'));
+    await click(closeBtn.x + closeBtn.width / 2, closeBtn.y + closeBtn.height / 2);
+    await untilCredits(false);
+    assert.deepEqual(await everything(), before, 'Close button');
+    // A click on the dark margin closes it, and must not reach the HUD button or build card under that spot
+    for (const [x, y, what] of [[30, 700, 'the Pizzeria card'], [1210, 27, 'Restart'], [980, 27, 'Speed'], [860, 27, 'Sound'], [1090, 27, 'Pause']]) {
+      await page.keyboard.press('c'); await untilCredits(true);
+      await click(x, y);
+      await untilCredits(false);
+      await page.waitForTimeout(300);
+      assert.deepEqual(await everything(), before, `the closing click did not fall through to ${what}`);
+    }
+    // And the click that opened it did not close it again (opened by the button above, still open for a moment)
+    await click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    await page.waitForTimeout(400);
+    assert.equal(await creditsOpen(), true, 'opening with a click leaves it open');
+    await page.keyboard.press('Escape'); await untilCredits(false);
+    log('ok  C, Esc, Close and a click outside all close it; nothing underneath reacts');
+
+    // 4. In a fight it holds the fight, and gives it back in the same state
+    await page.keyboard.press('Space');
+    await until((r) => r.phase === 'fight');
+    await until((r) => r.enemies.length > 0);
+    const w1 = (await state()).waveTime;
+    await page.keyboard.press('c'); await untilCredits(true);
+    await page.waitForTimeout(500);
+    const frozenAt = (await state()).waveTime;
+    await page.waitForTimeout(400);
+    assert.equal((await state()).waveTime, frozenAt, 'the fight is frozen behind the credits');
+    assert.ok(frozenAt >= w1);
+    for (const [x, y] of [[640, floorY(0)], [640, floorY(1)]]) await click(x, y);
+    await page.waitForTimeout(100);
+    assert.equal((await state()).elevator.target, 0, 'no ride from a click on the screen');
+    await page.keyboard.press('Escape'); await untilCredits(false);
+    await until((r, p) => !p.paused);
+    await until((r, _p, t) => r.waveTime > t + 0.3, frozenAt);
+    // Already paused before: stays paused after
+    await page.keyboard.press('p'); await until((r, p) => p.paused);
+    await page.keyboard.press('c'); await untilCredits(true);
+    await page.keyboard.press('c'); await untilCredits(false);
+    assert.equal((await state()).paused, true, 'a paused game is still paused after the credits');
+    await page.keyboard.press('p'); await until((r, p) => !p.paused);
+    await page.keyboard.press('c'); await untilCredits(true);
+    await page.keyboard.press('r'); await page.keyboard.press('r');
+    await page.waitForTimeout(200);
+    assert.equal((await state()).floors.length, 2, 'R on the credits screen does not restart');
+    await page.keyboard.press('c'); await untilCredits(false);
+    log('ok  credits freeze a fight and return it intact; paused stays paused; R and P do nothing on it');
+
+    // 5. No music installed: the screen still opens with the sound and art credits
+    // 6. Small window
+    await page.setViewportSize({ width: 1024, height: 600 });
+    await page.waitForTimeout(300);
+    await page.keyboard.press('c'); await untilCredits(true);
+    await checkCredits('credits small');
+    await shot('42-credits-1024');
+    await page.keyboard.press('ArrowLeft');
+    await checkCredits('credits small, last page');
+    await shot('43-credits-last-1024');
+    await page.keyboard.press('Escape'); await untilCredits(false);
+    log('ok  credits fit at 1024x600');
+
+    if (!REAL_MUSIC) {
+      const { ctx, pg, errors } = await freshPage({ tracksJson: null });
+      await untilMusic((m) => m.status === 'none', null, 15000, pg);
+      await press(pg, 'c');
+      await pg.waitForFunction(() => window.game.scene.getScene('hud').music.creditsOpen, null, { timeout: 5000 });
+      const lines = await pg.evaluate(() => window.game.scene.getScene('hud').children.list.filter((o) => o.type === 'Text' && o.depth >= 1000).map((o) => o.text));
+      assert.ok(lines.some((l) => l.includes('Stable Audio')) && lines.some((l) => l.includes('Page 1 of 1')), 'sound and art credits without music');
+      await press(pg, 'Escape');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+      log('ok  credits still open with no music installed');
+    }
   }
 
   assert.deepEqual(problems, []);

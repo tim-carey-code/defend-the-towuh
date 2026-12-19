@@ -4,6 +4,7 @@ import type { EnemyKind, Side } from '../sim/config.ts';
 import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, upgradeCost, upgradeFloor } from '../sim/sim.ts';
 import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
 import { Sfx, SOUNDS } from './audio.ts';
+import { MusicPlayer } from '../music/player.ts';
 import { animFrame, ART, artSprite, FLOOR_SLOTS, loadArt, pixelBolt, PX, snap } from '../art/index.ts';
 import type { ArtKey } from '../art/index.ts';
 import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, SHAFT_W, TOP_OF_TOWER, TOWER_L, TOWER_R, TOWER_W, W, wallX } from './layout.ts';
@@ -28,6 +29,9 @@ export class PlayScene extends Phaser.Scene {
   paused = false;
   speed = 1;
   sfx!: Sfx;
+  music!: MusicPlayer;
+  /** True while the credits screen is up: nothing in the game may react. */
+  modal = false;
   private bank = 0;
   private clock = 0;
   private fx: Fx[] = [];
@@ -61,6 +65,16 @@ export class PlayScene extends Phaser.Scene {
 
   create(): void {
     this.sfx = new Sfx(this);
+    // Music follows the M key and pauses to a murmur; it starts on the first key or click (browsers need one).
+    this.music = new MusicPlayer({ muted: () => this.sfx.muted, quiet: () => this.paused });
+    const first = () => this.music.input();
+    window.addEventListener('pointerdown', first, true);
+    window.addEventListener('keydown', first, true);
+    this.events.once('shutdown', () => {
+      window.removeEventListener('pointerdown', first, true);
+      window.removeEventListener('keydown', first, true);
+      this.music.destroy();
+    });
     this.createArt();
     for (let i = 0; i < MAX_FLOORS; i++) {
       this.labels.push(this.add.text(TOWER_L + FLOOR_SLOTS.label.x, floorY(i) - FLOOR_H / 2 + FLOOR_SLOTS.label.y, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setDepth(D.meter));
@@ -120,6 +134,7 @@ export class PlayScene extends Phaser.Scene {
 
   // ---- Actions, shared by keys and HUD buttons ----
   restart(): void {
+    if (this.modal) return;
     this.run = createRun();
     this.paused = false;
     this.bank = 0;
@@ -130,9 +145,9 @@ export class PlayScene extends Phaser.Scene {
     this.doorFlash = { [-1]: 0, 1: 0 };
     this.cameras.main.resetFX();
   }
-  startWave(): void { if (!this.paused) startWave(this.run); }
-  togglePause(): void { if (this.run.phase === 'fight' || this.paused) this.paused = !this.paused; }
-  toggleSpeed(): void { this.speed = this.speed === 1 ? 2 : 1; }
+  startWave(): void { if (!this.paused && !this.modal) startWave(this.run); }
+  togglePause(): void { if (this.modal) return; if (this.run.phase === 'fight' || this.paused) this.paused = !this.paused; }
+  toggleSpeed(): void { if (this.modal) return; this.speed = this.speed === 1 ? 2 : 1; }
   sell(level: number): void {
     if (this.paused) return;
     const value = sellValue(this.run, level);

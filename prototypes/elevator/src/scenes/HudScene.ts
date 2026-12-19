@@ -5,6 +5,7 @@ import { addFloor, canSell, sellValue, swapUp, upgradeCost, upgradeInfo } from '
 import type { Run } from '../sim/sim.ts';
 import { animFrame, artSprite, snap } from '../art/index.ts';
 import { FLOOR_H, floorY, FONT, GROUND, H, SELL_X, TOWER_L, UPGRADE_X, W } from './layout.ts';
+import { MusicHud } from './MusicHud.ts';
 import type { PlayScene } from './PlayScene.ts';
 
 const BAR_Y = GROUND + 60;
@@ -52,6 +53,8 @@ export class HudScene extends Phaser.Scene {
   private endTitle!: Phaser.GameObjects.Text;
   private endBody!: Phaser.GameObjects.Text;
   private pausedText!: Phaser.GameObjects.Text;
+  private musicHud!: MusicHud;
+  get music(): MusicHud { return this.musicHud; }
 
   constructor() { super('hud'); }
 
@@ -102,6 +105,7 @@ export class HudScene extends Phaser.Scene {
     this.endTitle = this.text(0, -110, 44).setOrigin(0.5);
     this.endBody = this.text(0, 0, 20, { align: 'center', lineSpacing: 8 }).setOrigin(0.5);
     const again = this.button(0, 120, 'R  Play again', () => this.play.restart(), 24, '#2a9d4a');
+    this.musicHud = new MusicHud(this, this.play);
     this.end = this.add.container(W / 2, H / 2 - 20, [
       this.add.rectangle(0, 0, 560, 340, 0x12131c, 0.95).setStrokeStyle(4, 0xffe66d), this.endTitle, this.endBody, again]);
   }
@@ -236,7 +240,8 @@ export class HudScene extends Phaser.Scene {
     this.speed.setText(`F  Speed ${speed}x`);
     this.soundBtn.setText(`M  Sound ${this.play.sfx?.muted ? 'off' : 'on'}`);
     this.pigeonBtn.setText(`B  Pigeon: ${this.play.sfx.pigeonSet.label}`);
-    this.pausedText.setVisible(paused);
+    this.pausedText.setVisible(paused && !this.play.modal);
+    this.musicHud.update();
 
     this.preview(building);
     const full = run.floors.length >= MAX_FLOORS;
