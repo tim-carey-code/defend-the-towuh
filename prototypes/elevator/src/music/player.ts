@@ -6,11 +6,17 @@
 // the compressed file and holds only a few seconds. Phaser's own mute and volume do not reach it, so this class
 // follows the mute and pause state itself.
 //
+// Phones need three more things:
+// - A fixed pool of elements, all touched inside the first tap: iOS only plays elements a tap has unlocked, and
+//   later tracks start from a timer.
+// - iOS ignores `volume`, so there the sound runs through a Web Audio gain instead. Others keep the plain path.
+// - Older Safari cannot play Ogg Vorbis, so every track has an MP3 copy beside it.
+//
 // A failed load, a missing tracks.json or blocked storage must never break the game: every path ends in "music off".
 import { recall, remember } from '../storage.ts';
 import { PlayOrder, randomSeed, seededRng } from './shuffle.ts';
 import type { Rng } from './shuffle.ts';
-import { ampForStep, MAX_STEP, parseOn, parseStep, parseTracks } from './tracks.ts';
+import { ampForStep, fileToPlay, MAX_STEP, parseOn, parseStep, parseTracks } from './tracks.ts';
 import type { Track } from './tracks.ts';
 
 export const ON_KEY = 'towuh-music-on';
@@ -23,6 +29,7 @@ const QUIET = 0.35; // paused: the music stays, at this share of its level
 const LEVEL_RATE = 8; // how fast the level follows a change: it closes 1 - e^-8 = 99.97% of the gap in a second, most of it in 0.3 s
 const TICK_MS = 100;
 const FETCH_TIMEOUT_MS = 10_000;
+const POOL = 3; // playing, fading out, and the next one loading
 
 interface Slot { track: Track; el: HTMLAudioElement; fade: number; goal: number; secs: number; chained: boolean; playing: boolean }
 
@@ -57,7 +64,12 @@ export class MusicPlayer {
   private cur: Slot | null = null;
   private prev: Slot | null = null;
   private pre: { track: Track; el: HTMLAudioElement } | null = null;
-  private freed = new WeakSet<HTMLAudioElement>();
+  private idle: HTMLAudioElement[] = Array.from({ length: POOL }, () => new Audio());
+  private uses = new Map<HTMLAudioElement, AbortController>(); // elements in use, and how to drop their listeners
+  private ogg = new Audio().canPlayType('audio/ogg; codecs="vorbis"') === 'probably';
+  private volumeFixed = false; // iOS: `volume` cannot be set
+  private ctx: AudioContext | null = null; // only made when the volume is fixed
+  private gains = new WeakMap<HTMLAudioElement, GainNode>();
   private unlocked = false;
   private level = 0; // the smoothed gain: slider, mute and pause folded together
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -71,7 +83,15 @@ export class MusicPlayer {
     this.last = performance.now();
     this.timer = setInterval(() => this.tick(), TICK_MS);
     document.addEventListener('visibilitychange', () => this.tick());
+    this.checkVolume();
     void this.load();
+  }
+
+  /** iOS can report a new volume and then put it back in the next task, so look again a moment later. */
+  private checkVolume(): void {
+    const el = new Audio();
+    el.volume = 0.5;
+    setTimeout(() => { this.volumeFixed = el.volume !== 0.5; }, 0);
   }
 
   // ---- What the rest of the game sees ----
@@ -79,14 +99,14 @@ export class MusicPlayer {
   get playing(): boolean { return !!this.cur && this.cur.playing && !this.cur.el.paused && !this.cur.el.ended; }
   /** Waiting for the first key or click before it may start. */
   get waitingForInput(): boolean { return this.status === 'ready' && this.enabled && !this.cur && !this.unlocked; }
-  /** The element's real volume right now, 0 to 1. */
-  get volume(): number { return this.cur?.el.volume ?? 0; }
+  /** The real volume right now, 0 to 1. */
+  get volume(): number { return this.cur ? this.volumeOf(this.cur.el) : 0; }
 
   snapshot() {
     const el = this.cur?.el;
     return {
       status: this.status, enabled: this.enabled, step: this.step, unlocked: this.unlocked,
-      trackId: this.cur?.track.id ?? null, title: this.cur?.track.title ?? '', artist: this.cur?.track.artist ?? '', playing: this.playing, volume: el?.volume ?? 0, level: this.level,
+      trackId: this.cur?.track.id ?? null, title: this.cur?.track.title ?? '', artist: this.cur?.track.artist ?? '', playing: this.playing, volume: this.volume, level: this.level,
       position: el?.currentTime ?? 0, duration: el && Number.isFinite(el.duration) ? el.duration : 0,
       preloaded: this.pre?.track.id ?? null, history: [...this.history], failed: [...this.failed],
       tracks: this.tracks.map((t) => t.id), crossfading: !!this.prev,
@@ -95,12 +115,22 @@ export class MusicPlayer {
   }
 
   // ---- Controls ----
-  /** Call on any key press or click. Browsers only allow sound after one. */
+  /** Call on any key press, click or lifted finger. Browsers only allow sound after one. */
   input(): void {
+    this.wake(); // iOS can stop the sound during a call, and may want a tap before it starts again
     if (this.unlocked) return;
     this.unlocked = true;
+    if (this.volumeFixed && !this.ctx) {
+      try { this.ctx = new AudioContext(); } catch { /* the music then plays at full volume */ }
+      this.wake();
+    }
+    for (const el of this.idle) el.load(); // inside the tap, this lets the element play later without one
     if (this.unlockedAt < 0) this.unlockedAt = performance.now();
     this.tick();
+  }
+
+  private wake(): void {
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => { /* the next tap tries again */ });
   }
 
   toggle(): void {
@@ -139,6 +169,7 @@ export class MusicPlayer {
     for (const s of [this.cur, this.prev]) if (s) this.free(s.el);
     if (this.pre) this.free(this.pre.el);
     this.cur = this.prev = this.pre = null;
+    void this.ctx?.close().catch(() => {});
   }
 
   // ---- Loading the list ----
@@ -180,13 +211,13 @@ export class MusicPlayer {
       if (!slot) continue;
       const rate = dt / slot.secs;
       slot.fade = slot.fade < slot.goal ? Math.min(slot.goal, slot.fade + rate) : Math.max(slot.goal, slot.fade - rate);
-      slot.el.volume = Math.max(0, Math.min(1, slot.fade * this.level));
+      this.setVolume(slot.el, Math.max(0, Math.min(1, slot.fade * this.level)));
     }
     if (this.prev && this.prev.fade <= 0) { this.free(this.prev.el); this.prev = null; }
 
     const cur = this.cur;
     if (cur) {
-      if (want) this.resume(cur);
+      if (want) { this.wake(); this.resume(cur); }
       else if (this.level <= 0.001 && !cur.el.paused) cur.el.pause(); // off or hidden: keep the place, stop the decoder
       const left = cur.el.duration - cur.el.currentTime;
       if (want && !cur.chained && Number.isFinite(left) && left <= CROSSFADE) this.startNext(Math.max(0.3, Math.min(CROSSFADE, left)));
@@ -203,6 +234,7 @@ export class MusicPlayer {
       if (this.firstSoundAt < 0) this.firstSoundAt = performance.now();
     }, (err: unknown) => {
       this.playPending.delete(slot.el);
+      if (slot !== this.cur && slot !== this.prev) return; // the element has moved on to another track
       if ((err as { name?: string } | null)?.name === 'NotAllowedError') this.unlocked = false; // wait for the next input
       else if ((err as { name?: string } | null)?.name !== 'AbortError') this.broken(slot.track.id, slot.el);
     });
@@ -219,25 +251,39 @@ export class MusicPlayer {
       if (!this.cur) this.status = 'none';
       return;
     }
+    if (this.prev) { this.free(this.prev.el); this.prev = null; } // skipping fast: the older fade-out just stops
     let el: HTMLAudioElement;
     if (this.pre && this.pre.track.id === id) { el = this.pre.el; this.pre = null; }
     else el = this.makeEl(track);
-    if (this.prev) this.free(this.prev.el); // skipping fast: the older fade-out just stops
     if (this.cur) { this.prev = this.cur; this.prev.goal = 0; this.prev.secs = fadeSecs; this.prev.chained = true; }
     this.cur = { track, el, fade: 0, goal: 1, secs: fadeSecs, chained: false, playing: false };
     this.history.push(track.id);
-    el.addEventListener('ended', () => { if (this.cur?.el === el && !this.cur.chained) this.startNext(0.5); });
-    el.addEventListener('playing', () => { if (this.firstSoundAt < 0) this.firstSoundAt = performance.now(); });
+    el.addEventListener('ended', () => { if (this.cur?.el === el && !this.cur.chained) this.startNext(0.5); }, this.use(el));
+    el.addEventListener('playing', () => { if (this.firstSoundAt < 0) this.firstSoundAt = performance.now(); }, this.use(el));
     this.resume(this.cur);
   }
 
+  /** Takes an element from the pool. Its listeners go when it is freed, so one track's events never reach the next. */
   private makeEl(track: Track): HTMLAudioElement {
-    const el = new Audio();
+    const el = this.idle.pop() ?? new Audio();
+    this.uses.set(el, new AbortController());
+    if (this.ctx && !this.gains.has(el)) {
+      const gain = this.ctx.createGain();
+      this.ctx.createMediaElementSource(el).connect(gain).connect(this.ctx.destination);
+      this.gains.set(el, gain);
+    }
     el.preload = 'auto';
-    el.volume = 0;
-    el.addEventListener('error', () => this.broken(track.id, el));
-    el.src = `${this.baseUrl}${encodeURIComponent(track.file)}`;
+    this.setVolume(el, 0);
+    el.addEventListener('error', () => this.broken(track.id, el), this.use(el));
+    el.src = `${this.baseUrl}${encodeURIComponent(fileToPlay(track.file, this.ogg))}`;
     return el;
+  }
+  private use(el: HTMLAudioElement): { signal?: AbortSignal } { return { signal: this.uses.get(el)?.signal }; }
+
+  private volumeOf(el: HTMLAudioElement): number { return this.gains.get(el)?.gain.value ?? el.volume; }
+  private setVolume(el: HTMLAudioElement, volume: number): void {
+    const gain = this.gains.get(el);
+    if (gain) gain.gain.value = volume; else el.volume = volume;
   }
 
   /** Reads ahead: only the next track, and only once the current one is playing, so the two never fight for the network. */
@@ -252,7 +298,7 @@ export class MusicPlayer {
   }
 
   private broken(id: string, el: HTMLAudioElement): void {
-    if (this.freed.has(el) || this.gone) return;
+    if (!this.uses.has(el) || this.gone) return;
     if (!this.failed.includes(id)) this.failed.push(id);
     this.order.fail(id);
     this.free(el);
@@ -265,7 +311,11 @@ export class MusicPlayer {
   }
 
   private free(el: HTMLAudioElement): void {
-    this.freed.add(el);
+    const use = this.uses.get(el);
+    if (!use) return;
+    use.abort();
+    this.uses.delete(el);
     try { el.pause(); el.removeAttribute('src'); el.load(); } catch { /* already gone */ }
+    this.idle.unshift(el); // the back of the queue: pop() takes the one that has rested longest
   }
 }

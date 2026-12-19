@@ -84,12 +84,12 @@ export class PlayScene extends Phaser.Scene {
     this.sfx = new Sfx(this);
     // Music follows the M key and drops to a murmur under the pause menu (not in Settings, where you set its volume); it starts on the first key or click (browsers need one).
     this.music = new MusicPlayer({ muted: () => this.sfx.muted, quiet: () => this.screens.top === 'menu' || this.screens.top === 'restart' || this.screens.top === 'quit' });
-    const first = () => this.music.input();
-    window.addEventListener('pointerdown', first, true);
-    window.addEventListener('keydown', first, true);
+    // On a touch screen only lifting the finger counts as permission, so pressing it down is ignored there.
+    const first = (e: Event) => { if (e.type !== 'pointerdown' || (e as PointerEvent).pointerType === 'mouse') this.music.input(); };
+    const unlocks = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
+    for (const type of unlocks) window.addEventListener(type, first, true);
     this.events.once('shutdown', () => {
-      window.removeEventListener('pointerdown', first, true);
-      window.removeEventListener('keydown', first, true);
+      for (const type of unlocks) window.removeEventListener(type, first, true);
       this.music.destroy();
     });
     this.createArt();

@@ -2,7 +2,7 @@
 
 Music is licensed by its authors under Creative Commons. Each CC BY track below requires this credit to appear in the game (credits screen) and on any store page. CC0 tracks need no credit; they are listed as a courtesy and some authors asked for their name. Machine-readable data, including exact credit lines, is in `public/music/tracks.json`.
 
-Music was downloaded on 2026-12-19, converted to Ogg Vorbis, trimmed of silence, faded at the very start and end, and loudness-normalised. No other edits were made.
+Music was downloaded on 2026-12-19, converted to Ogg Vorbis, trimmed of silence, faded at the very start and end, and loudness-normalised. No other edits were made. Each track also has an MP3 copy, converted from the Ogg file, for browsers that cannot play Ogg Vorbis.
 
 Licences: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 

@@ -38,6 +38,9 @@ export function parseTracks(json: unknown): Track[] {
   return out;
 }
 
+/** Every .ogg has an .mp3 beside it, for browsers that cannot play Ogg Vorbis (Safari before 18.4). */
+export const fileToPlay = (file: string, ogg: boolean): string => (ogg ? file : file.replace(/\.ogg$/i, '.mp3'));
+
 export const MAX_STEP = 10;
 export const DEFAULT_STEP = 5;
 
