@@ -1,14 +1,17 @@
 import Phaser from 'phaser';
-import { ENEMIES, FLOORS, FLOOR_KINDS, MAX_FLOORS, TOWER_HP, WAVES } from '../sim/config.ts';
+import { ENEMIES, FLOORS, FLOOR_KINDS, MAX_FLOORS, MAX_TIER, TOWER_HP, WAVES } from '../sim/config.ts';
 import type { EnemyKind, FloorKind } from '../sim/config.ts';
-import { addFloor, canSell, sellValue, swapUp } from '../sim/sim.ts';
+import { addFloor, canSell, sellValue, swapUp, upgradeCost, upgradeInfo } from '../sim/sim.ts';
 import type { Run } from '../sim/sim.ts';
 import { animFrame, artSprite, snap } from '../art/index.ts';
-import { FLOOR_H, floorY, FONT, GROUND, H, SELL_X, TOWER_L, W } from './layout.ts';
+import { FLOOR_H, floorY, FONT, GROUND, H, SELL_X, TOWER_L, UPGRADE_X, W } from './layout.ts';
 import type { PlayScene } from './PlayScene.ts';
 
 const BAR_Y = GROUND + 60;
 const BUTTON_BG = '#473d66';
+const UPGRADE_BG = '#1f6f3f'; // green and wide: a different shape and colour from the purple Sell
+const UPGRADE_OFF_BG = '#2b2d40';
+const GUARD_MS = 300; // after anything that moves floors or spends gold, the Upgrade button ignores clicks this long
 const ROW_H = 62; // one line of the wave preview
 const CONFIRM_MS = 2500; // how long "Sure?" waits for the second click
 const DOUBLE_CLICK_MS = 300; // a second click this soon is a double-click, not an answer
@@ -32,6 +35,14 @@ export class HudScene extends Phaser.Scene {
   private cards: { kind: FloorKind; box: Phaser.GameObjects.Rectangle; icon: Phaser.GameObjects.Sprite; name: Phaser.GameObjects.Text; info: Phaser.GameObjects.Text; why: Phaser.GameObjects.Text }[] = [];
   private swaps: Phaser.GameObjects.Text[] = [];
   private sells: Phaser.GameObjects.Text[] = [];
+  private upgrades: Phaser.GameObjects.Text[] = [];
+  /** Which floor (id) and tier each Upgrade button was last drawn for. A click only counts if that is still true. */
+  private upShown: ({ id: number; tier: number } | null)[] = [];
+  private hudHover = -1; // floor whose Sell or Upgrade button the pointer is on
+  private info!: Phaser.GameObjects.Text;
+  private towerSig = '';
+  private sigRun: Run | null = null;
+  private changedAt = -1e9; // when the tower last changed (build, swap, sale, new wave, restart)
   /** The floor waiting for a second click. `tower` is how everything looked when it was armed. */
   private armed: { run: Run; tower: string; level: number; at: number } | null = null;
   private soldAt = -1e9;
@@ -64,7 +75,7 @@ export class HudScene extends Phaser.Scene {
       this.previewArt.push(artSprite(this, 'goon', 48, 0));
     }
 
-    this.tips = this.text(W - 24, 108, 17, { align: 'right', lineSpacing: 8, color: '#c9cfe6' }).setOrigin(1, 0);
+    this.tips = this.text(W - 24, 102, 17, { align: 'right', lineSpacing: 4, color: '#c9cfe6' }).setOrigin(1, 0);
 
     FLOOR_KINDS.forEach((kind, i) => this.card(kind, i));
     for (let i = 0; i < MAX_FLOORS - 1; i++) {
@@ -74,6 +85,14 @@ export class HudScene extends Phaser.Scene {
       this.sells.push(this.button(SELL_X, floorY(i), '', () => this.clickSell(i)).setOrigin(0, 0.5)
         .on('pointerout', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) this.armed = null; })); // a lifted finger also counts as "out"
     }
+    for (let i = 0; i < MAX_FLOORS; i++) {
+      this.upShown.push(null);
+      this.upgrades.push(this.button(UPGRADE_X, floorY(i), '', () => this.clickUpgrade(i), 14, UPGRADE_BG).setOrigin(0, 0.5).setAlign('left').setLineSpacing(4));
+    }
+    [...this.sells, ...this.upgrades].forEach((b, i) => {
+      b.on('pointerover', () => { this.hudHover = i % MAX_FLOORS; }).on('pointerout', () => { if (this.hudHover === i % MAX_FLOORS) this.hudHover = -1; });
+    });
+    this.info = this.text(W / 2, 60, 15, { align: 'center', lineSpacing: 4, backgroundColor: '#12131c', padding: { x: 10, y: 5 }, wordWrap: { width: 620 } }).setOrigin(0.5, 0);
     this.input.on('gameout', () => { this.armed = null; });
     this.start = this.button(W - 135, BAR_Y, 'SPACE  Start wave', () => this.play.startWave(), 20, '#2a9d4a');
     this.hint = this.text(W / 2, BAR_Y, 18, { color: '#c9cfe6' }).setOrigin(0.5);
@@ -140,6 +159,58 @@ export class HudScene extends Phaser.Scene {
     this.play.sell(level);
   }
 
+  /** One look at the tower: anything that changes it starts a short guard on the Upgrade buttons. */
+  private watchTower(): void {
+    const { run } = this.play;
+    const sig = `${run.phase}|${run.wave}|${run.floors.map((f) => `${f.id}${f.kind}`).join(',')}`;
+    if (sig !== this.towerSig || this.sigRun !== run) { this.towerSig = sig; this.sigRun = run; this.changedAt = this.time.now; }
+  }
+
+  private clickUpgrade(level: number): void {
+    const { run, paused } = this.play;
+    const floor = run.floors[level];
+    const shown = this.upShown[level];
+    const cost = upgradeCost(run, level);
+    if (paused || !floor || run.phase !== 'build' || cost === null || run.gold < cost) return;
+    // The button must still be showing this very floor and tier. After a sale the floor above drops into this slot,
+    // and a click meant for the old one must not spend gold on the new one.
+    if (!shown || shown.id !== floor.id || shown.tier !== floor.tier) return;
+    const now = this.time.now;
+    if (now - this.changedAt < GUARD_MS || now - this.soldAt < GUARD_MS) return;
+    this.soldAt = now; // the same guard the Sell button uses
+    this.play.upgrade(level);
+  }
+
+  private drawUpgrades(): void {
+    const { run, paused } = this.play;
+    this.upgrades.forEach((b, level) => {
+      const floor = run.floors[level];
+      const cost = upgradeCost(run, level);
+      const show = !paused && run.phase === 'build' && !!floor && cost !== null;
+      b.setVisible(show);
+      this.upShown[level] = show ? { id: floor!.id, tier: floor!.tier } : null;
+      if (!show) return;
+      const what = upgradeInfo(floor!.kind, floor!.tier + 1).label;
+      const short = cost! - run.gold;
+      const label = short > 0 ? `Upgrade $${cost}  ${what}\nNeed $${short} more` : `Upgrade $${cost}  ${what}`;
+      if (b.text !== label) b.setText(label).setAlpha(1).setBackgroundColor(short > 0 ? UPGRADE_OFF_BG : UPGRADE_BG).setColor(short > 0 ? '#b4bbd6' : '#ffffff');
+    });
+  }
+
+  /** Two lines at the top of the screen for the floor under the pointer. */
+  private drawInfo(): void {
+    const { run } = this.play;
+    const level = this.play.hovered >= 0 ? this.play.hovered : this.hudHover;
+    const floor = run.floors[level];
+    this.info.setVisible(!!floor && !this.play.paused);
+    if (!floor) return;
+    const has = Array.from({ length: floor.tier }, (_, i) => upgradeInfo(floor.kind, i + 1).label).join(', ');
+    const cost = upgradeCost(run, level);
+    const step = upgradeInfo(floor.kind, floor.tier + 1);
+    const next = cost === null ? 'Fully upgraded.' : `Next upgrade ($${cost}): ${step.label}, ${step.blurb}.`;
+    this.info.setText(`${FLOORS[floor.kind].name}, floor ${level + 1}:  tier ${floor.tier} of ${MAX_TIER}${has ? `  (${has})` : ''}\n${next}`);
+  }
+
   private drawSells(): void {
     const { run, paused } = this.play;
     const armed = this.armedLevel();
@@ -179,12 +250,15 @@ export class HudScene extends Phaser.Scene {
       c.icon.setVisible(building).setAlpha(why ? 0.5 : 1);
     }
     this.swaps.forEach((s, i) => s.setVisible(building && i < run.floors.length - 1));
+    this.watchTower();
     this.drawSells();
+    this.drawUpgrades();
+    this.drawInfo();
     this.start.setVisible(building && run.floors.length > 0);
-    this.tips.setVisible(building).setText(run.floors.length === 0
+    this.tips.setVisible(building && !this.info.visible).setText(run.floors.length === 0
       ? [run.wave === 0 ? 'Build your first floor below.' : 'Build a floor below to go on.']
       : [
-          'Higher floors reach farther.', 'Lower floors hit harder.', 'Point at a floor to see its reach.',
+          'Higher floors reach farther.', 'Lower floors hit harder.', 'Upgrade a floor twice: point at one for details.',
           full ? 'Tower full: sell a floor to make room.' : 'Sell a floor between waves to replace it.',
         ]);
     this.hint.setVisible(run.phase === 'fight')

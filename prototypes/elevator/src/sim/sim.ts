@@ -7,6 +7,7 @@ export interface Floor {
   kind: FloorKind;
   charge: number; // 0..1
   cooldown: number;
+  tier: number; // upgrades bought, 0..MAX_TIER
   fought: boolean; // has been through a fight, so it no longer sells at full price
 }
 export interface Enemy {
@@ -99,7 +100,7 @@ export function addFloor(run: Run, kind: FloorKind): boolean {
   const { cost } = C.FLOORS[kind];
   if (run.phase !== 'build' || run.floors.length >= C.MAX_FLOORS || run.gold < cost) return false;
   run.gold -= cost;
-  run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0, fought: false });
+  run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0, tier: 0, fought: false });
   return true;
 }
 
@@ -113,12 +114,58 @@ export function swapUp(run: Run, level: number): boolean {
   return true;
 }
 
+/** What a floor of this kind and tier actually does, before the height tradeoff. */
+export function floorStats(kind: FloorKind, tier: number) {
+  const def = C.FLOORS[kind];
+  const steps = C.UPGRADES[kind].slice(0, Math.max(0, Math.min(C.MAX_TIER, tier)));
+  const sum = (key: 'damage' | 'rate' | 'splash' | 'chain') => steps.reduce((t, s) => t + (s[key] ?? 0), 0);
+  return {
+    damage: def.damage * (1 + C.UPGRADE_DAMAGE_BONUS * steps.length + sum('damage')),
+    rate: def.rate * (1 + sum('rate')),
+    splash: def.splash ? def.splash + sum('splash') : 0,
+    chainTargets: def.chain ? def.chain.targets + sum('chain') : 0,
+  };
+}
+
+/** Text for the button that buys this tier (1 or 2). */
+export function upgradeInfo(kind: FloorKind, tier: number): { label: string; blurb: string } {
+  const step = C.UPGRADES[kind][tier - 1];
+  const bonus = `+${Math.round(C.UPGRADE_DAMAGE_BONUS * 100)}% damage`;
+  return step ? { label: step.label, blurb: `${step.blurb}, ${bonus}` } : { label: 'Maxed', blurb: '' };
+}
+
+/** Price of the next upgrade, or null at the top tier or with no such floor. */
+export function upgradeCost(run: Run, level: number): number | null {
+  const floor = run.floors[level];
+  if (!floor || floor.tier >= C.MAX_TIER) return null;
+  return Math.round(C.FLOORS[floor.kind].cost * C.UPGRADE_COST_SHARE[floor.tier]!);
+}
+
+export function canUpgrade(run: Run, level: number): boolean {
+  const cost = upgradeCost(run, level);
+  return run.phase === 'build' && cost !== null && run.gold >= cost;
+}
+
+export function upgradeFloor(run: Run, level: number): boolean {
+  if (!canUpgrade(run, level)) return false;
+  run.gold -= upgradeCost(run, level)!;
+  run.floors[level]!.tier++;
+  return true;
+}
+
+/** Everything paid for this floor: its price and its upgrades. */
+export function totalPaid(floor: Floor): number {
+  let paid = C.FLOORS[floor.kind].cost;
+  for (let t = 0; t < floor.tier; t++) paid += Math.round(C.FLOORS[floor.kind].cost * C.UPGRADE_COST_SHARE[t]!);
+  return paid;
+}
+
 /** Gold returned for selling this floor, or 0 if there is no such floor. */
 export function sellValue(run: Run, level: number): number {
   const floor = run.floors[level];
   if (!floor) return 0;
-  const { cost } = C.FLOORS[floor.kind];
-  return floor.fought ? Math.floor(cost * C.SELL_REFUND + 1e-9) : cost;
+  const paid = totalPaid(floor);
+  return floor.fought ? Math.floor(paid * C.SELL_REFUND + 1e-9) : paid;
 }
 
 /** Build phase only. Refuses a sale that would leave no floors and no way to buy one. */
@@ -230,18 +277,20 @@ function updateFloor(run: Run, level: number, dt: number): void {
   floor.cooldown = Math.max(0, floor.cooldown - dt * (over ? C.OVERCHARGE_RATE : 1));
   const first = targets[0];
   if (floor.cooldown > 0 || !first) return;
-  floor.cooldown = 1 / def.rate;
+  const stats = floorStats(floor.kind, floor.tier);
+  floor.cooldown = 1 / stats.rate;
 
-  const damage = def.damage * damageScale(level);
+  const damage = stats.damage * damageScale(level);
   const hits: { enemy: Enemy; damage: number }[] = [{ enemy: first, damage }];
   const reachable = run.enemies.filter(
     (e) => e !== first && e.hp > 0 && e.side === first.side && C.ENEMIES[e.kind].air === C.ENEMIES[first.kind].air);
-  if (def.splash) {
-    const radius = def.splash;
+  if (stats.splash) {
+    const radius = stats.splash;
     for (const e of reachable) if (Math.abs(e.dist - first.dist) <= radius) hits.push({ enemy: e, damage });
   }
   if (def.chain) {
-    const { targets: max, reach, falloff } = def.chain;
+    const { reach, falloff } = def.chain;
+    const max = stats.chainTargets;
     let from = first;
     let power = damage;
     while (hits.length < max) {

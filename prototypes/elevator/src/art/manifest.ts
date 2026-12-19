@@ -10,6 +10,8 @@ export const ART = {
   bg_far: {"file":"art/bg_far.png","w":640,"h":112,"frames":1,"originX":0,"originY":1,"anims":{}},
   bg_near: {"file":"art/bg_near.png","w":640,"h":124,"frames":1,"originX":0,"originY":1,"anims":{}},
   bg_street: {"file":"art/bg_street.png","w":640,"h":58,"frames":1,"originX":0,"originY":0,"anims":{}},
+  tier_badge: {"file":"art/tier_badge.png","w":24,"h":11,"frames":3,"originX":0,"originY":0,"anims":{"play":{"start":0,"end":2,"fps":3}}},
+  tier_frame: {"file":"art/tier_frame.png","w":110,"h":33,"frames":3,"originX":0,"originY":0,"anims":{"play":{"start":0,"end":2,"fps":3}}},
   goon: {"file":"art/goon.png","w":28,"h":31,"frames":4,"originX":0.5,"originY":1,"anims":{"play":{"start":0,"end":3,"fps":8}}},
   scooter: {"file":"art/scooter.png","w":32,"h":30,"frames":4,"originX":0.5,"originY":1,"anims":{"play":{"start":0,"end":3,"fps":10}}},
   mover: {"file":"art/mover.png","w":36,"h":36,"frames":4,"originX":0.5,"originY":1,"anims":{"play":{"start":0,"end":3,"fps":5}}},

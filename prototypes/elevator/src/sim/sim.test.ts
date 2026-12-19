@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as C from './config.ts';
 import type { EnemyKind, FloorKind, Side } from './config.ts';
-import { playRun, replaceFloor, tradeForNextWave } from './bots.ts';
+import { playRun, replaceFloor, tradeAndUpgrade, tradeForNextWave, upgradeWhenFull } from './bots.ts';
 import {
-  addFloor, canSell, createRun, damageScale, floorRange, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor,
+  addFloor, canSell, canUpgrade, createRun, damageScale, floorRange, floorStats, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor,
+  totalPaid, upgradeCost, upgradeFloor, upgradeInfo,
 } from './sim.ts';
 import type { Run } from './sim.ts';
 
@@ -369,6 +370,229 @@ describe('selling', () => {
   });
 });
 
+describe('upgrades', () => {
+  /** A build phase with the floors bought and plenty of gold. */
+  function shop(kinds: FloorKind[], fought = false): Run {
+    const run = arena(kinds);
+    run.phase = 'build';
+    run.enemies = []; run.spawnQueue = [];
+    for (const f of run.floors) f.fought = fought;
+    return run;
+  }
+  const price = (kind: FloorKind, tier: number) => Math.round(C.FLOORS[kind].cost * C.UPGRADE_COST_SHARE[tier]!);
+
+  it('costs a share of the floor price, dearer the second time, and none past the top', () => {
+    const run = shop(['pizza', 'bowling']);
+    expect(upgradeCost(run, 0)).toBe(price('pizza', 0));
+    expect(upgradeCost(run, 1)).toBe(price('bowling', 0));
+    expect(price('pizza', 1)).toBeGreaterThan(price('pizza', 0));
+    for (let tier = 1; tier <= C.MAX_TIER; tier++) {
+      const before = run.gold;
+      expect(upgradeFloor(run, 0)).toBe(true);
+      expect(before - run.gold).toBe(price('pizza', tier - 1));
+      expect(run.floors[0]!.tier).toBe(tier);
+    }
+    expect(upgradeCost(run, 0)).toBeNull();
+    expect(canUpgrade(run, 0)).toBe(false);
+    const gold = run.gold;
+    expect(upgradeFloor(run, 0)).toBe(false);
+    expect(run.gold).toBe(gold);
+    expect(run.floors[0]!.tier).toBe(C.MAX_TIER);
+  });
+
+  it('starts every floor at tier 0, and refuses when there is no floor, no gold or no build phase', () => {
+    const run = shop(['pigeon']);
+    expect(run.floors[0]!.tier).toBe(0);
+    for (const level of [-1, 1, 0.5]) {
+      expect(upgradeCost(run, level)).toBeNull();
+      expect(canUpgrade(run, level)).toBe(false);
+      expect(upgradeFloor(run, level)).toBe(false);
+    }
+    run.gold = price('pigeon', 0) - 1;
+    expect(canUpgrade(run, 0)).toBe(false);
+    expect(upgradeFloor(run, 0)).toBe(false);
+    run.gold++;
+    expect(canUpgrade(run, 0)).toBe(true);
+    for (const phase of ['fight', 'won', 'lost'] as const) {
+      const other = shop(['pigeon']);
+      other.phase = phase;
+      const before = JSON.stringify(other);
+      expect(canUpgrade(other, 0)).toBe(false);
+      expect(upgradeFloor(other, 0)).toBe(false);
+      expect(JSON.stringify(other)).toBe(before);
+    }
+  });
+
+  it('gives each kind its own improvement, plus the same small damage bump', () => {
+    const base = (k: FloorKind) => floorStats(k, 0);
+    const bump = (t: number) => 1 + C.UPGRADE_DAMAGE_BONUS * t;
+    for (const k of C.FLOOR_KINDS) expect(base(k).damage).toBe(C.FLOORS[k].damage);
+    expect(base('pizza').splash).toBe(C.FLOORS.pizza.splash);
+    expect(floorStats('pizza', 2).splash).toBeGreaterThan(floorStats('pizza', 1).splash);
+    expect(floorStats('pizza', 1).splash).toBeGreaterThan(base('pizza').splash);
+    expect(floorStats('pizza', 2).rate).toBe(C.FLOORS.pizza.rate);
+    expect(floorStats('pizza', 2).damage).toBeCloseTo(C.FLOORS.pizza.damage * bump(2));
+    expect(floorStats('laundry', 1).chainTargets).toBe(C.FLOORS.laundry.chain!.targets + 1);
+    expect(floorStats('laundry', 2).chainTargets).toBe(C.FLOORS.laundry.chain!.targets + 2);
+    expect(floorStats('laundry', 2).splash).toBe(0);
+    expect(floorStats('bowling', 2).damage).toBeGreaterThan(C.FLOORS.bowling.damage * bump(2));
+    expect(floorStats('bowling', 2).rate).toBe(C.FLOORS.bowling.rate);
+    expect(floorStats('pigeon', 2).rate).toBeGreaterThan(floorStats('pigeon', 1).rate);
+    expect(floorStats('pigeon', 2).damage).toBeCloseTo(C.FLOORS.pigeon.damage * bump(2));
+    expect(floorStats('pizza', 99)).toEqual(floorStats('pizza', C.MAX_TIER)); // never reads past the table
+  });
+
+  it('really splashes wider and chains further once upgraded', () => {
+    const splashHits = (tier: number) => {
+      const run = arena(['pizza'], false);
+      run.floors[0]!.tier = tier;
+      const es = [100, 160, 175].map((d) => enemy(run, 'goon', d, 1, 500));
+      step(run);
+      return es.filter((e) => e.hp < 500).length;
+    };
+    expect(splashHits(0)).toBe(1 + 1); // 60 reaches the second, not the one 75 further out
+    expect(splashHits(1)).toBe(3);     // 80 reaches it
+    const chainHits = (tier: number) => {
+      const run = arena(['laundry'], false);
+      run.floors[0]!.tier = tier;
+      const es = [100, 150, 200, 250, 300].map((d) => enemy(run, 'goon', d, 1, 500));
+      step(run);
+      return es.filter((e) => e.hp < 500).length;
+    };
+    expect([chainHits(0), chainHits(1), chainHits(2)]).toEqual([3, 4, 5]);
+  });
+
+  it('shoots harder or faster once upgraded', () => {
+    const dealt = (kind: FloorKind, tier: number, target: EnemyKind) => {
+      const run = arena([kind], false);
+      run.floors[0]!.tier = tier;
+      const e = enemy(run, target, 100, 1, 1e6);
+      step(run);
+      return 1e6 - e.hp;
+    };
+    expect(dealt('bowling', 2, 'goon')).toBeGreaterThan(dealt('bowling', 0, 'goon'));
+    const shots = (tier: number) => {
+      const run = arena(['pigeon'], false);
+      run.floors[0]!.tier = tier;
+      enemy(run, 'drone', 200, 1, 1e6);
+      seconds(run, 20);
+      return run.events.filter((ev) => ev.type === 'shot').length;
+    };
+    expect(shots(2) / shots(0)).toBeGreaterThan(1.2);
+  });
+
+  it('keeps the height tradeoff: damage still falls with height, range does not change', () => {
+    const run = arena(['pizza', 'pizza', 'pizza'], false);
+    for (const f of run.floors) f.tier = 2;
+    const stats = floorStats('pizza', 2);
+    const e = enemy(run, 'goon', 100, 1, 1e6);
+    const hits: number[] = [];
+    for (let level = 0; level < 3; level++) {
+      const before = e.hp;
+      run.floors.forEach((f, i) => { f.cooldown = i === level ? 0 : 99; });
+      step(run);
+      hits.push(before - e.hp);
+      expect(hits[level]).toBeCloseTo(stats.damage * damageScale(level));
+    }
+    expect(hits[0]).toBeGreaterThan(hits[2]!);
+    // An upgrade does not touch range: only height does.
+    expect(floorRange('pizza', 0)).toBe(C.FLOORS.pizza.range);
+    expect(targetsFor(run, 2).length).toBe(1);
+  });
+
+  it('stacks with overcharge as a multiplier, without changing how fast charge drains', () => {
+    const run = arena(['pigeon', 'bowling']);
+    run.floors[0]!.tier = 2;
+    enemy(run, 'drone', 200, 1, 1e6);
+    seconds(run, C.CHARGE_SECONDS / 2);
+    expect(run.floors[0]!.charge).toBeCloseTo(0.5, 1);
+    const shots = run.events.filter((ev) => ev.type === 'shot').length;
+    const plain = (C.CHARGE_SECONDS / 2) * C.FLOORS.pigeon.rate;
+    const expected = plain * floorStats('pigeon', 2).rate / C.FLOORS.pigeon.rate * C.OVERCHARGE_RATE;
+    expect(shots).toBeGreaterThan(expected * 0.85);
+    expect(shots).toBeLessThan(expected * 1.15);
+  });
+
+  it('keeps tiers through swaps and drops them to a floor that moves down after a sale', () => {
+    const run = shop(['pizza', 'laundry', 'bowling'], true);
+    upgradeFloor(run, 0);
+    upgradeFloor(run, 0);
+    upgradeFloor(run, 2);
+    const [a, b, c] = run.floors;
+    swapUp(run, 0);
+    expect(run.floors.map((f) => f.tier)).toEqual([0, 2, 1]);
+    expect(run.floors).toEqual([b, a, c]);
+    sellFloor(run, 0);
+    expect(run.floors.map((f) => [f.kind, f.tier])).toEqual([['pizza', 2], ['bowling', 1]]);
+  });
+
+  it('sells for the whole price paid, upgrades included, and only a fraction after a fight', () => {
+    for (const kind of C.FLOOR_KINDS) {
+      const run = shop([kind]);
+      const paid = [C.FLOORS[kind].cost];
+      upgradeFloor(run, 0); paid.push(paid[0]! + price(kind, 0));
+      upgradeFloor(run, 0); paid.push(paid[1]! + price(kind, 1));
+      expect(totalPaid(run.floors[0]!)).toBe(paid[2]);
+      expect(sellValue(run, 0)).toBe(paid[2]); // never fought: full price
+      run.floors[0]!.fought = true;
+      expect(sellValue(run, 0)).toBe(Math.floor(paid[2]! * C.SELL_REFUND + 1e-9));
+      expect(Number.isInteger(sellValue(run, 0))).toBe(true);
+    }
+  });
+
+  it('never makes gold out of building, upgrading and selling', () => {
+    for (const kind of C.FLOOR_KINDS) {
+      for (const fought of [false, true]) {
+        const run = shop(['pizza']);
+        const start = run.gold;
+        addFloor(run, kind);
+        upgradeFloor(run, 1); upgradeFloor(run, 1);
+        run.floors[1]!.fought = fought;
+        sellFloor(run, 1);
+        if (fought) expect(run.gold).toBeLessThan(start);
+        else expect(run.gold).toBe(start);
+      }
+    }
+  });
+
+  it('loses the upgrades when a floor is swapped for another kind, and wins them back only at the refund rate', () => {
+    const run = shop(['pizza', 'laundry'], true);
+    upgradeFloor(run, 0);
+    expect(totalPaid(run.floors[0]!)).toBeGreaterThan(C.FLOORS.pizza.cost);
+    run.gold = C.FLOORS.bowling.cost - sellValue(run, 0);
+    expect(replaceFloor(run, 0, 'bowling')).toBe(true);
+    expect(run.floors[0]!.kind).toBe('bowling');
+    expect(run.floors[0]!.tier).toBe(0);
+    expect(run.gold).toBe(0);
+  });
+
+  it('describes every step for the button', () => {
+    for (const kind of C.FLOOR_KINDS) {
+      for (let tier = 1; tier <= C.MAX_TIER; tier++) {
+        const { label, blurb } = upgradeInfo(kind, tier);
+        expect(label.length).toBeGreaterThan(0);
+        expect(blurb.length).toBeGreaterThan(0);
+      }
+    }
+    expect(upgradeInfo('laundry', 1).label).toBe('+1 chain target');
+  });
+
+  it('is a gold sink: the upgrading bot spends spare gold and a full tower ends with less left', () => {
+    const build: FloorKind[] = ['bowling', 'pizza', 'pigeon', 'laundry', 'laundry', 'bowling'];
+    const upgraded = playRun(build, 'moving', 0, upgradeWhenFull);
+    const plain = playRun(build, 'moving');
+    expect(upgraded.phase).toBe('won');
+    expect(upgraded.floors.reduce((t, f) => t + f.tier, 0)).toBeGreaterThanOrEqual(3);
+    expect(upgraded.gold).toBeLessThan(plain.gold);
+    expect(upgraded.hp).toBeGreaterThanOrEqual(plain.hp);
+  });
+
+  it('plays out identically every time with the upgrading bots too', () => {
+    const go = () => JSON.stringify(playRun(['pizza', 'laundry', 'bowling', 'pigeon', 'pizza', 'laundry'], 'moving', 0, tradeAndUpgrade));
+    expect(go()).toBe(go());
+  });
+});
+
 describe('does riding matter?', () => {
   const score = (r: Run) => r.wave * 1000 + r.stats.kills + r.hp;
   const builds: FloorKind[][] = [
@@ -381,5 +605,13 @@ describe('does riding matter?', () => {
     expect(moving.phase).toBe('won');
     expect(score(moving)).toBeGreaterThan(score(playRun(build, 'none')));
     for (let i = 0; i < 4; i++) expect(score(moving)).toBeGreaterThan(score(playRun(build, 'parked', i)));
+  });
+  it.each(builds.map((b) => [b.join(' > '), b] as const))('still holds with upgrades bought: %s', (_, build) => {
+    for (const trader of [upgradeWhenFull, tradeAndUpgrade]) {
+      const moving = playRun(build, 'moving', 0, trader);
+      expect(moving.phase).toBe('won');
+      expect(score(moving)).toBeGreaterThan(score(playRun(build, 'none', 0, trader)));
+      for (let i = 0; i < 4; i++) expect(score(moving)).toBeGreaterThan(score(playRun(build, 'parked', i, trader)));
+    }
   });
 });

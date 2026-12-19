@@ -1,0 +1,36 @@
+# Tier markers on a built floor. The plaque sits at x62,y1 of the floor module (right of the sign board).
+# Frame 0: tier 1 (one silver star, one empty socket). Frames 1 and 2: tier 2 (two gold stars, gold rim, twinkling).
+sprite tier_badge size=24x11 origin=0,0 fps=3
+part plate
+000000000000000000000000
+011111111111111111111110
+011111111111111111111110
+011111111111111111111110
+011111111111111111111110
+011111111111111111111110
+011111111111111111111110
+011111111111111111111110
+011111111111111111111110
+011111111111111111111110
+000000000000000000000000
+part star
+...j...
+...i...
+iiijiii
+.iiiii.
+..iii..
+.ii.ii.
+.h...h.
+part twinkle
+.b.
+bbb
+.b.
+frame plate@0,0 star@3,2:m=ib+jb+ha star@14,2:m=i4+j4+h4
+frame plate@0,0:m=0h star@3,2 star@14,2
+frame plate@0,0:m=0h star@3,2:m=ij+jb star@14,2:m=ij+jb twinkle@1,1
+
+# Border laid over a floor's room. Tier 1: silver corners. Tier 2: a gold frame with a spark running round it.
+sprite tier_frame size=110x33 origin=0,0 fps=3
+frame gen.tierframe@0,0:1+0
+frame gen.tierframe@0,0:2+0
+frame gen.tierframe@0,0:2+1

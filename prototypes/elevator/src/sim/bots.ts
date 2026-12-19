@@ -1,7 +1,7 @@
 // Simulated players, used to check that riding the elevator actually matters.
 import { ENEMIES, FLOORS, MAX_FLOORS, STEP, WAVES } from './config.ts';
 import type { FloorKind } from './config.ts';
-import { addFloor, createRun, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor } from './sim.ts';
+import { addFloor, canUpgrade, createRun, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor, upgradeCost, upgradeFloor } from './sim.ts';
 import type { Run } from './sim.ts';
 
 export type Rider = 'none' | 'parked' | 'moving';
@@ -99,6 +99,33 @@ export const tradeForNextWave: Trader = (run) => {
     if (!replaceFloor(run, level, kind)) return;
   }
 };
+
+/**
+ * Spends spare gold on upgrades once the tower is full, favouring the floors the coming wave leans on,
+ * then lower tiers (cheaper), then the lower floor.
+ */
+export const upgradeWhenFull: Trader = (run) => {
+  if (run.floors.length < MAX_FLOORS) return;
+  upgradeBest(run);
+};
+
+/** Upgrades whenever it can afford to and the build order has nothing left it could buy. */
+export const upgradeSpare: Trader = (run) => upgradeBest(run);
+
+function upgradeBest(run: Run): void {
+  const want = rolesWanted(run.wave);
+  for (let guard = 0; guard < MAX_FLOORS * 2; guard++) {
+    const level = run.floors
+      .map((f, i) => ({ f, i }))
+      .filter(({ i }) => canUpgrade(run, i))
+      .sort((a, b) => want[ROLE[b.f.kind]] - want[ROLE[a.f.kind]] || a.f.tier - b.f.tier || upgradeCost(run, a.i)! - upgradeCost(run, b.i)! || a.i - b.i)[0]?.i;
+    if (level === undefined) return;
+    upgradeFloor(run, level);
+  }
+}
+
+/** Trades for the coming wave, then spends what is left on upgrades. */
+export const tradeAndUpgrade: Trader = (run) => { tradeForNextWave(run); upgradeWhenFull(run); };
 
 export const summary = (r: Run) =>
   `${r.phase.padEnd(5)} wave ${r.wave + 1}/${WAVES.length} hp ${String(r.hp).padStart(2)} leaks ${String(r.stats.leaks).padStart(2)} ` +

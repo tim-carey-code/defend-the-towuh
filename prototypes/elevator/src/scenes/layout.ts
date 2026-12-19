@@ -10,6 +10,7 @@ export const TOWER_L = W / 2 - TOWER_W / 2;
 export const TOWER_R = W / 2 + TOWER_W / 2;
 export const SHAFT_W = 40;
 export const SELL_X = TOWER_R + 34; // left edge of the sell buttons, clear of the door's awning
+export const UPGRADE_X = SELL_X + 150; // left edge of the upgrade buttons, a gap after Sell
 export const AIR_Y = 300;
 export const TOP_OF_TOWER = GROUND - MAX_FLOORS * FLOOR_H;
 

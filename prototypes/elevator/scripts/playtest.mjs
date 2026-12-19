@@ -1,6 +1,6 @@
 // Plays the real game in Chromium through clicks and key presses. Game state is only ever read;
 // the one thing set directly is the clock speed, so whole runs finish quickly.
-// Usage: npm run playtest [controls|sell|lose|win|small]   (no argument runs them all at once)
+// Usage: npm run playtest [controls|sell|upgrade|shift|lose|win|small]   (no argument runs them all at once)
 // Screenshots and reports go to playtest-out/.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -10,11 +10,11 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { ART } from '../src/art/manifest.ts';
 import { bestFloor } from '../src/sim/bots.ts';
-import { FLOOR_KINDS, FLOORS, MAX_FLOORS, SELL_REFUND, START_GOLD, TOWER_HP } from '../src/sim/config.ts';
+import { FLOOR_KINDS, FLOORS, MAX_FLOORS, MAX_TIER, SELL_REFUND, START_GOLD, TOWER_HP, UPGRADE_COST_SHARE } from '../src/sim/config.ts';
 import { CUES, PIGEON_SETS, SOUNDS } from '../src/scenes/audio.ts';
-import { floorY, SELL_X } from '../src/scenes/layout.ts';
+import { floorY, SELL_X, UPGRADE_X } from '../src/scenes/layout.ts';
 
-const PARTS = ['controls', 'sell', 'lose', 'win', 'small'];
+const PARTS = ['controls', 'sell', 'upgrade', 'shift', 'lose', 'win', 'small'];
 const part = process.argv[2];
 if (!part) {
   const waiting = [...PARTS];
@@ -84,6 +84,14 @@ try {
   const card = (kind) => click(24 + FLOOR_KINDS.indexOf(kind) * 245 + 150, 664);
 
   const sellButton = (level) => click(SELL_X + 30, floorY(level));
+  const upgradeButton = (level) => click(UPGRADE_X + 30, floorY(level));
+  const upCost = (kind, tier) => Math.round(FLOORS[kind].cost * UPGRADE_COST_SHARE[tier]);
+  const paidFor = (kind, tier) => FLOORS[kind].cost + Array.from({ length: tier }, (_, t) => upCost(kind, t)).reduce((a, b) => a + b, 0);
+  // What is drawn on a floor for its tier: plaque and border sprites, whether shown and which frame.
+  const marks = (level) => page.evaluate((l) => {
+    const p = window.game.scene.getScene('play');
+    return { badge: [p.badges[l].visible, Number(p.badges[l].frame.name)], border: [p.tierFrames[l].visible, Number(p.tierFrames[l].frame.name)] };
+  }, level);
   const pointAway = () => page.mouse.move(5, 300);
   const refund = (kind) => Math.floor(FLOORS[kind].cost * SELL_REFUND + 1e-9);
   const ids = (r) => r.floors.map((f) => f.id);
@@ -92,8 +100,8 @@ try {
     .filter((o) => o.type === 'Text' && o.visible && o.text)
     .map((o) => { const { x, y, width, height } = o.getBounds(); return { text: o.text, x, y, width, height }; }));
   const showing = async (part) => (await texts()).filter((t) => t.text.includes(part)).length;
-  const untilShowing = (part, count = 1) => page.waitForFunction(([p, n]) => window.game.scene.getScene('hud').children.list
-    .filter((o) => o.type === 'Text' && o.visible && o.text.includes(p)).length === n, [part, count], { timeout: 5000 });
+  const untilShowing = (part, count = 1, atStart = false) => page.waitForFunction(([p, n, start]) => window.game.scene.getScene('hud').children.list
+    .filter((o) => o.type === 'Text' && o.visible && (start ? o.text.startsWith(p) : o.text.includes(p))).length === n, [part, count, atStart], { timeout: 5000 });
   const checkLayout = async (when) => {
     const all = await texts();
     for (const [i, t] of all.entries()) {
@@ -254,7 +262,7 @@ try {
   await card('laundry');
   await until((r) => r.floors.length === 2);
   await untilShowing('Sell $100', 2);
-  await untilShowing('Need $', FLOOR_KINDS.length);
+  await untilShowing('Need $', FLOOR_KINDS.length, true); // the build cards; the Upgrade buttons say it on a second line
   assert.equal(await showing('Full:'), 0, 'short of gold is not the same as full');
   await checkLayout('two new floors');
   let before = await state();
@@ -359,6 +367,188 @@ try {
   log('ok  fought floor sells for part of its price on the second click');
   }
 
+
+  if (part === 'upgrade') {
+  const cost1 = upCost('pizza', 0), cost2 = upCost('pizza', 1);
+  await card('pizza');
+  await until((r) => r.floors.length === 1);
+  s = await state();
+  assert.equal(s.floors[0].tier, 0);
+  assert.deepEqual((await marks(0)).badge[0], false, 'a plain floor has no tier plaque');
+  await pointAway();
+  await untilShowing(`Upgrade $${cost1}  ${'Wider splash'}`);
+  await untilShowing(`Sell $${FLOORS.pizza.cost}`);
+  await checkLayout('first floor with an upgrade button');
+  // Pointing at the floor says what it is now and what the next upgrade does
+  await page.mouse.move(600, floorY(0) - 10);
+  await untilShowing('tier 0 of 2');
+  await untilShowing(`Next upgrade ($${cost1}): Wider splash`);
+  await checkLayout('hovering a floor');
+  await shot('21-hover-info');
+  await pointAway();
+  await page.waitForTimeout(350);
+  let heard = (await audio()).played;
+  let before = await state();
+  await upgradeButton(0);
+  await until((r) => r.floors[0].tier === 1);
+  s = await state();
+  assert.equal(s.gold, before.gold - cost1, 'the price came out of the gold');
+  assert.equal(s.floors[0].kind, 'pizza');
+  assert.deepEqual(await marks(0), { badge: [true, 0], border: [true, 0] }, 'tier 1 shows on the floor');
+  assert.ok((await audio()).played.elevator_ding > (heard.elevator_ding ?? 0), 'an upgrade has a sound');
+  await page.waitForFunction(() => window.game.scene.getScene('play').children.list.some((o) => o.type === 'Text' && o.visible && o.text.startsWith('Upgraded')), null, { timeout: 5000 });
+  await page.waitForTimeout(120);
+  await shot('22-upgraded-once');
+  await untilShowing(`Need $${cost2 - s.gold} more`);
+  await checkLayout('second upgrade out of reach');
+  // Too poor: the greyed button must not spend anything
+  await page.waitForTimeout(350);
+  await upgradeButton(0);
+  await page.waitForTimeout(200);
+  assert.deepEqual([(await state()).gold, (await state()).floors[0].tier], [s.gold, 1], 'cannot upgrade without the gold');
+  log('ok  first upgrade: price taken, tier plaque and border drawn, sound and label, hover info, greyed when short');
+
+  // Nothing to buy mid-fight, and a click where the button was does nothing
+  await startWave();
+  await untilShowing('Upgrade $', 0);
+  await upgradeButton(0);
+  await page.waitForTimeout(200);
+  assert.deepEqual([(await state()).gold, (await state()).floors[0].tier], [s.gold, 1], 'no upgrading mid-fight');
+  await page.keyboard.press('p');
+  await until((r, p) => p.paused);
+  await upgradeButton(0);
+  await page.waitForTimeout(200);
+  assert.equal((await state()).floors[0].tier, 1, 'no upgrading while paused');
+  await page.keyboard.press('p');
+  await until((r, p) => !p.paused);
+
+  // Earn the money for the second upgrade by playing, riding to the best floor
+  await fastClock();
+  const earn = async (enough) => {
+    for (const t0 = Date.now(); Date.now() - t0 < 120_000;) {
+      const r = await state();
+      assert.ok(r.phase === 'build' || r.phase === 'fight', `run ended early: ${r.phase}`);
+      if (r.phase === 'build') { if (enough(r)) return r; await startWave(); continue; }
+      if (r.elevator.pos === r.elevator.target) {
+        const gap = bestFloor(r) - r.elevator.target;
+        for (let i = 0; i < Math.abs(gap); i++) await page.keyboard.press(gap > 0 ? 'w' : 's');
+      }
+      await page.waitForTimeout(40);
+    }
+    throw new Error('never earned enough');
+  };
+  await earn((r) => r.gold >= cost2);
+  await page.keyboard.press('f');
+  await until((r, p) => p.speed === 1);
+  await page.waitForTimeout(400);
+  await untilShowing(`Upgrade $${cost2}`);
+  before = await state();
+  heard = (await audio()).played;
+  await upgradeButton(0);
+  await until((r) => r.floors[0].tier === 2);
+  s = await state();
+  assert.equal(s.gold, before.gold - cost2);
+  assert.deepEqual((await marks(0)).border[0], true);
+  assert.ok((await marks(0)).border[1] >= 1, 'tier 2 has its own, gold border');
+  assert.ok((await marks(0)).badge[1] >= 1, 'tier 2 has its own plaque');
+  assert.ok((await audio()).played.overcharge_start > (heard.overcharge_start ?? 0), 'the last tier has the bigger sound');
+  await page.waitForTimeout(150);
+  await shot('23-upgraded-twice');
+  // A third upgrade does not exist: the button is gone and a click there does nothing
+  await page.waitForTimeout(400);
+  await untilShowing('Upgrade $', 0);
+  await upgradeButton(0);
+  await page.waitForTimeout(250);
+  assert.deepEqual([(await state()).gold, (await state()).floors[0].tier], [s.gold, MAX_TIER], 'no third upgrade');
+  log('ok  second upgrade works, a third is impossible, nothing sold mid-fight');
+
+  // Upgrades stay with the floor through a swap
+  await fastClock();
+  await earn((r) => r.gold >= FLOORS.laundry.cost);
+  await page.keyboard.press('f');
+  await until((r, p) => p.speed === 1);
+  await card('laundry');
+  await until((r) => r.floors.length === 2);
+  await page.waitForTimeout(350);
+  await click(530 - 44, 604 - 66);
+  await until((r) => r.floors[0].kind === 'laundry');
+  s = await state();
+  assert.deepEqual(s.floors.map((f) => [f.kind, f.tier]), [['laundry', 0], ['pizza', MAX_TIER]], 'tier belongs to the floor, not the slot');
+  assert.equal((await marks(0)).badge[0], false);
+  assert.equal((await marks(1)).border[0], true);
+  await pointAway();
+  await untilShowing('Upgrade $');
+  await checkLayout('after a swap');
+  await shot('24-swapped');
+  log('ok  a swap carries the upgrade with its floor');
+
+  // Selling the upgraded floor refunds the upgrades too (70% for a floor that fought)
+  before = await state();
+  const worth = Math.floor(paidFor('pizza', MAX_TIER) * SELL_REFUND + 1e-9);
+  await sellButton(1);
+  await untilShowing(`Sure? $${worth}`);
+  await page.waitForTimeout(350);
+  await sellButton(1);
+  await until((r) => r.floors.length === 1);
+  s = await state();
+  assert.equal(s.gold, before.gold + worth, 'refund includes what the upgrades cost');
+  assert.equal(s.floors[0].kind, 'laundry');
+  log(`ok  an upgraded floor sells back $${worth}`);
+  }
+
+  if (part === 'shift') {
+  // Two floors that fought; selling the lower one drops the upper into its slot, under the pointer
+  await card('pizza');
+  await until((r) => r.floors.length === 1);
+  await card('laundry');
+  await until((r) => r.floors.length === 2);
+  await fastClock();
+  await startWave();
+  await until((r) => r.phase === 'build' && r.wave === 1, null, 60000);
+  await page.keyboard.press('f');
+  await until((r, p) => p.speed === 1);
+  s = await state();
+  assert.deepEqual(s.floors.map((f) => [f.kind, f.tier, f.fought]), [['pizza', 0, true], ['laundry', 0, true]]);
+  const sure = `Sure? $${refund('pizza')}`;
+  let before;
+  await page.waitForTimeout(400);
+  await untilShowing(`Upgrade $${upCost('pizza', 0)}`, 2, true);
+  await sellButton(0);
+  await untilShowing(sure);
+  await page.waitForTimeout(350);
+  await sellButton(0);
+  await upgradeButton(0); // straight away: the laundromat has just dropped under this button
+  await page.waitForTimeout(100);
+  await until((r) => r.floors.length === 1);
+  before = await state();
+  await page.waitForTimeout(150);
+  s = await state();
+  assert.deepEqual([s.floors[0].kind, s.floors[0].tier, s.gold], ['laundry', 0, before.gold], 'a click meant for the sold floor must not upgrade the one that dropped');
+  assert.equal(before.gold >= upCost('laundry', 0), true, 'it could have afforded it, so only the guard stopped it');
+  // The guard is short: a little later the same button works
+  await page.waitForTimeout(450);
+  await upgradeButton(0);
+  await until((r) => r.floors[0].tier === 1);
+  assert.equal((await state()).gold, before.gold - upCost('laundry', 0));
+  log('ok  an upgrade click right after a sale is ignored, then the button works again');
+
+  // The effect of that upgrade is still on screen. Start the wave and pause: it must freeze, then finish later.
+  await page.keyboard.press('Space');
+  await page.keyboard.press('p');
+  await until((r, p) => r.phase === 'fight' && p.paused);
+  const floating = (await page.evaluate(() => window.game.scene.getScene('play').children.list.filter((o) => o.type === 'Text' && o.text.startsWith('Upgraded')).map((o) => [o.text, o.y, o.alpha])));
+  assert.equal(floating.length, 1, 'the Upgraded label is still up when the fight starts');
+  await page.waitForTimeout(300);
+  const still = await picture();
+  await page.waitForTimeout(700);
+  assert.deepEqual(await picture(), still, 'pause freezes the upgrade effect');
+  await shot('25-paused-effect');
+  await page.keyboard.press('p');
+  await until((r, p) => !p.paused);
+  await page.waitForFunction(() => !window.game.scene.getScene('play').children.list.some((o) => o.type === 'Text' && o.text.startsWith('Upgraded')), null, { timeout: 5000 });
+  log('ok  the upgrade effect freezes on pause and ends afterwards');
+  }
+
   if (part === 'lose') {
   // 5. Lose on purpose: two floors, then never ride or build again
   await card('laundry');
@@ -456,12 +646,22 @@ try {
   // 8. Small laptop window
   await page.setViewportSize({ width: 1024, height: 600 });
   await page.waitForTimeout(300);
-  await card('bowling');
+  await card('pigeon');
   await until((r) => r.floors.length === 1);
-  await card('pizza');
+  await page.waitForTimeout(400);
+  await upgradeButton(0);
+  await until((r) => r.floors[0].tier === 1);
+  await card('pigeon');
   await until((r) => r.floors.length === 2);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(1500); // the upgrade burst is over
+  await pointAway();
   await checkLayout('small');
+  assert.equal((await marks(0)).badge[0], true);
+  await page.mouse.move(600 * 1024 / 1280, floorY(1) * 600 / 720);
+  await untilShowing('tier 0 of 2');
+  await checkLayout('small, hovering');
+  await shot('26-small-hover');
+  await pointAway();
   await shot('09-small-build');
   await page.keyboard.press('Space');
   await until((r) => r.enemies.some((e) => e.dist < 250));
@@ -472,7 +672,7 @@ try {
   assert.deepEqual(problems, []);
   log('ok  no browser errors');
 } catch (e) {
-  console.error('FAILED', e.message, problems);
+  console.error('FAILED', e.message, problems, (e.stack ?? '').split('\n').filter((l) => l.includes('playtest.mjs')).slice(0, 2).join(' '));
   process.exitCode = 1;
 } finally {
   await browser.close();

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { ENEMIES, FLOORS, FLOOR_KINDS, MAX_FLOORS, STEP } from '../sim/config.ts';
+import { ENEMIES, FLOORS, FLOOR_KINDS, MAX_FLOORS, MAX_TIER, STEP } from '../sim/config.ts';
 import type { EnemyKind, Side } from '../sim/config.ts';
-import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor } from '../sim/sim.ts';
+import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, upgradeCost, upgradeFloor } from '../sim/sim.ts';
 import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
 import { Sfx, SOUNDS } from './audio.ts';
 import { animFrame, ART, artSprite, FLOOR_SLOTS, loadArt, pixelBolt, PX, snap } from '../art/index.ts';
@@ -33,12 +33,14 @@ export class PlayScene extends Phaser.Scene {
   private fx: Fx[] = [];
   private views = new Map<Enemy, View>();
   private doorFlash: Record<Side, number> = { [-1]: 0, 1: 0 };
-  private hovered = -1;
+  hovered = -1; // the floor under the pointer; the HUD reads it for the info line
   private held = { dir: 0, time: 0 };
   private range!: Phaser.GameObjects.Graphics; // under the tower
   private meters!: Phaser.GameObjects.Graphics; // on the tower, under the elevator car
   private top!: Phaser.GameObjects.Graphics; // health bars and lightning
   private rooms: Sprite[] = [];
+  private badges: Sprite[] = []; // tier plaque on each floor
+  private tierFrames: Sprite[] = []; // border on upgraded floors
   private scaffolds: Sprite[] = [];
   private lot!: Sprite;
   private roof!: Sprite;
@@ -101,6 +103,8 @@ export class PlayScene extends Phaser.Scene {
       const top = floorY(i) - FLOOR_H / 2;
       this.scaffolds.push(this.art('scaffold', TOWER_L, top, D.lot).setAlpha(0.55));
       this.rooms.push(this.art('floor_pizza', TOWER_L, top, D.floor));
+      this.tierFrames.push(this.art('tier_frame', TOWER_L, top, D.meter + 0.4));
+      this.badges.push(this.art('tier_badge', TOWER_L + 62 * PX, top + PX, D.meter + 0.5));
     }
     this.roof = this.art('roof', W / 2, GROUND, D.floor);
     this.meters = this.add.graphics().setDepth(D.meter);
@@ -135,6 +139,28 @@ export class PlayScene extends Phaser.Scene {
     if (!sellFloor(this.run, level)) return;
     this.sfx.play('kill_pop'); // the sound that already goes with "+$" when an enemy drops gold
     this.float(`+$${value}`, W / 2, floorY(level), 44, 1.1, 30, '#ffe66d');
+  }
+  /** Buys the next tier of a floor. Build phase only; the rules decide whether it is allowed. */
+  upgrade(level: number): void {
+    if (this.paused) return;
+    const cost = upgradeCost(this.run, level);
+    if (cost === null || !upgradeFloor(this.run, level)) return;
+    const tier = this.run.floors[level]!.tier;
+    this.sfx.play(tier >= MAX_TIER ? 'overcharge_start' : 'elevator_ding');
+    const y = floorY(level), top = y - FLOOR_H / 2;
+    this.float(`Upgraded  -$${cost}`, W / 2, y - 6, 36, 1.2, 24, tier >= MAX_TIER ? '#ffe66d' : '#b8f5c4');
+    this.once('impact', TOWER_L + 150, top + 14, 0.2);
+    this.once('impact', TOWER_L + 36, top + 40, 0.2);
+    // A burst of pixel sparks and a fading white flash, on the game's clock like every other effect.
+    const gold = tier >= MAX_TIER;
+    this.addFx(0.6, (t) => {
+      this.top.fillStyle(0xffffff, 0.55 * Math.max(0, 1 - t * 2)).fillRect(TOWER_L, top, 172, FLOOR_H);
+      for (let i = 0; i < 14; i++) {
+        const sx = TOWER_L + 8 + ((i * 53) % 156), rise = 10 + ((i * 29) % 40) * t * 1.4;
+        this.top.fillStyle(i % 3 === 0 ? 0xffffff : gold ? 0xffe66d : 0xa5e3f2, 1 - t)
+          .fillRect(snap(sx), snap(top + FLOOR_H - 8 - rise), PX * (1 + (i % 2)), PX * (1 + (i % 2)));
+      }
+    });
   }
   private ride(dir: number): void { if (!this.paused) sendElevator(this.run, this.run.elevator.target + dir); }
 
@@ -340,6 +366,9 @@ export class PlayScene extends Phaser.Scene {
     this.rooms.forEach((room, level) => {
       room.setVisible(level < built);
       if (level < built) this.drawFloor(level, room);
+      const tier = run.floors[level]?.tier ?? 0;
+      this.tierFrames[level]!.setVisible(tier > 0).setFrame(tier >= MAX_TIER ? 1 + (animFrame('tier_frame', this.clock) % 2) : 0);
+      this.badges[level]!.setVisible(tier > 0).setFrame(tier >= MAX_TIER ? 1 + (animFrame('tier_badge', this.clock) % 2) : 0);
     });
     this.labels.forEach((label, i) => label.setText(run.floors[i] ? FLOORS[run.floors[i].kind].name : ''));
     this.drawElevator();

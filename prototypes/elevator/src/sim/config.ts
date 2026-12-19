@@ -13,6 +13,14 @@ export const START_GOLD = 220;
 export const SELL_REFUND = 0.7;
 export const TOWER_HP = 20;
 
+// Floor upgrades: a gold sink for the late waves. Build phase only, per floor, kept through swaps.
+export const MAX_TIER = 2;
+// Price of tier 1 and tier 2 as a share of the floor's cost.
+export const UPGRADE_COST_SHARE = [0.7, 1.2] as const;
+// Every upgrade also adds this much damage, on top of the kind's own improvement.
+export const UPGRADE_DAMAGE_BONUS = 0.05;
+
+
 export const ELEVATOR_SECONDS_PER_FLOOR = 0.5;
 export const OVERCHARGE_RATE = 2.5; // fire rate multiplier
 export const CHARGE_SECONDS = 4; // a full charge lasts this long
@@ -56,6 +64,34 @@ export const FLOORS: Record<FloorKind, FloorDef> = {
     damage: 12, rate: 1.5, range: 260, hits: 'air', color: 0x8ac926,
   },
 };
+export interface UpgradeStep {
+  label: string; // short, for a button
+  blurb: string;
+  damage?: number; // adds to the damage multiplier (0.25 is +25%)
+  rate?: number; // adds to the fire rate multiplier
+  splash?: number; // pixels of splash radius
+  chain?: number; // extra chain targets
+}
+// Each kind improves in its own way, per tier (index 0 is tier 1).
+export const UPGRADES: Record<FloorKind, readonly [UpgradeStep, UpgradeStep]> = {
+  pizza: [
+    { label: 'Wider splash', blurb: '+20 splash radius', splash: 20 },
+    { label: 'Huge splash', blurb: '+20 more splash radius', splash: 20 },
+  ],
+  laundry: [
+    { label: '+1 chain target', blurb: 'zaps one more enemy', chain: 1 },
+    { label: '+1 chain target', blurb: 'zaps one more enemy', chain: 1 },
+  ],
+  bowling: [
+    { label: '+20% damage', blurb: 'heavier balls', damage: 0.2 },
+    { label: '+20% damage', blurb: 'even heavier balls', damage: 0.2 },
+  ],
+  pigeon: [
+    { label: '+15% fire rate', blurb: 'hungrier birds', rate: 0.15 },
+    { label: '+15% fire rate', blurb: 'hungriest birds', rate: 0.15 },
+  ],
+};
+
 export const FLOOR_KINDS = Object.keys(FLOORS) as FloorKind[];
 
 export interface EnemyDef {

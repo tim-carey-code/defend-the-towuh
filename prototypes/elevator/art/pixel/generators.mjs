@@ -137,6 +137,20 @@ function marquee(g, [f]) {
   for (let y = 6, j = 1; y < 32; y += 6, j++) { bulb(0, y, j); bulb(W - 3, y, j); }
 }
 
+/** Tier border over a room (x3-85, y1-26). Tier 1: thin silver rim. Tier 2: thick gold rim and a spark that moves between frames. */
+function tierframe(g, [tier, f]) {
+  const [x0, y0, x1, y1] = [3, 1, 85, 26];
+  const rim = (inset, top, side, low) => {
+    g.rect(x0 + inset, y0 + inset, x1 - x0 + 1 - 2 * inset, 1, top); g.rect(x0 + inset, y1 - inset, x1 - x0 + 1 - 2 * inset, 1, low);
+    g.rect(x0 + inset, y0 + inset, 1, y1 - y0 + 1 - 2 * inset, side); g.rect(x1 - inset, y0 + inset, 1, y1 - y0 + 1 - 2 * inset, low);
+  };
+  const corners = (inset, c) => { for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) g.rect(x + (x === x0 ? inset : -inset), y + (y === y0 ? inset : -inset), 1, 1, c); };
+  if (Number(tier) === 1) { rim(0, 'a', 'a', '9'); corners(0, 'b'); return; }
+  rim(0, 'i', 'i', 'h'); rim(1, 'j', 'i', 'h'); corners(0, 'j'); corners(1, 'j');
+  const [sx, sy] = Number(f) ? [60, y1 - 1] : [26, y0 + 1];
+  g.rect(sx - 2, sy, 5, 1, 'b'); g.rect(sx, sy - 2, 1, 5, 'b');
+}
+
 // ---- Backgrounds: 640 wide and they wrap, so they can drift. ----
 function sky(g) {
   const stops = [[0, '1'], [78, '2'], [158, '3'], [196, '6']];
@@ -227,4 +241,4 @@ function street(g) {
   for (let x = 16; x < 640; x += 64) g.rect(x, 34, 30, 2, '3');
 }
 
-export const GENERATORS = { room, car, lane, window: window_, parapet, scaffold, lot, burst, splat, marquee, sky, far, near, street };
+export const GENERATORS = { room, car, lane, window: window_, parapet, scaffold, lot, burst, splat, marquee, tierframe, sky, far, near, street };
