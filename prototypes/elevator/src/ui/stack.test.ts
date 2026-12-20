@@ -25,4 +25,12 @@ describe('screen stack', () => {
     expect(s.top).toBeNull();
     expect(s.version).toBeGreaterThan(v);
   });
+
+  it('keeps the page of a screen while another covers it, and starts again at the first', () => {
+    const s = new ScreenStack<string>();
+    s.open('credits'); s.page = 3;
+    s.open('other'); expect(s.page).toBe(0);
+    s.back(); expect(s.page).toBe(3);
+    s.back(); s.open('credits'); expect(s.page).toBe(0);
+  });
 });

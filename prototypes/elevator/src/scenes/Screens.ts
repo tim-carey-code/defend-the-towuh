@@ -1,10 +1,11 @@
 // Draws the top screen of the stack (title, menu, settings, credits, confirm, end) and sends it keys and clicks.
 // A screen's objects are made when it comes to the top and destroyed when it is covered or closed.
 import Phaser from 'phaser';
+import { isTouchUi } from '../ui/device.ts';
 import { DEPTH } from '../ui/theme.ts';
 import { Ui } from '../ui/widgets.ts';
 import type { Control } from '../ui/widgets.ts';
-import { H, W } from './layout.ts';
+import { H, view } from './layout.ts';
 import type { PlayScene } from './PlayScene.ts';
 import { confirmScreen } from './screens/confirm.ts';
 import { creditsScreen } from './screens/credits.ts';
@@ -23,7 +24,7 @@ export interface Built {
   update?: () => void;
   destroy?: () => void;
 }
-export interface ScreenContext { ui: Ui; play: PlayScene; go: Screens }
+export interface ScreenContext { ui: Ui; play: PlayScene; go: Screens; touch: boolean }
 
 const BUILD: Record<ScreenId, (c: ScreenContext) => Built> = {
   title: titleScreen, menu: menuScreen, settings: settingsScreen, credits: creditsScreen, end: endScreen,
@@ -39,6 +40,8 @@ export class Screens {
   private built: Built | null = null;
   private version = -1;
   private downOnShade = false;
+  private readonly touch = isTouchUi();
+  private keyed = !this.touch; // the focus ring is for keys: on a touch screen it waits for the first one
 
   constructor(scene: Phaser.Scene, play: PlayScene) { this.scene = scene; this.play = play; this.sync(); }
 
@@ -60,6 +63,7 @@ export class Screens {
   /** Keys while a screen is open. */
   key(key: string): void {
     const { top, built } = this;
+    if (!this.keyed) { this.keyed = true; this.focus(this.play.screens.focus); }
     if (!top || !built || built.key?.(key)) return;
     if (key === 'Escape') this.back();
     else if (key === 'c') { if (top === 'credits') this.back(); else if (top !== 'restart' && top !== 'quit') this.open('credits'); }
@@ -78,7 +82,7 @@ export class Screens {
     if (!controls.length) return;
     const at = (i + controls.length) % controls.length;
     this.play.screens.focus = at;
-    controls.forEach((c, n) => c.setFocus(n === at));
+    controls.forEach((c, n) => c.setFocus(this.keyed && n === at));
   }
 
   update(): void { this.sync(); this.built?.update?.(); }
@@ -95,10 +99,10 @@ export class Screens {
     if (!id) { this.play.closedAt = performance.now(); return; }
     const ui = this.ui = new Ui(this.scene, DEPTH.screen);
     // The shade covers the whole game and takes every click, so nothing underneath can hear one.
-    const shade = ui.add(this.scene.add.rectangle(0, 0, W, H, 0x14101f, id === 'title' ? 0.25 : 0.72).setOrigin(0).setInteractive(), -1);
+    const shade = ui.add(this.scene.add.rectangle(view.left, 0, view.w, H, 0x14101f, id === 'title' ? 0.25 : 0.72).setOrigin(0).setInteractive(), -1);
     shade.on('pointerdown', () => { this.downOnShade = true; });
     shade.on('pointerup', () => { if (this.downOnShade) this.back(); this.downOnShade = false; });
-    this.built = BUILD[id]({ ui, play: this.play, go: this });
+    this.built = BUILD[id]({ ui, play: this.play, go: this, touch: this.touch });
     this.built.controls.forEach((c, i) => { c.onPoint = () => this.focus(i); });
     this.focus(screens.focus);
   }

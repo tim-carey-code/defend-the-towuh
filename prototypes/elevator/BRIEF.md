@@ -28,9 +28,13 @@ wins 4% before and 8% with upgrades; fully upgrading everything for free lifts w
 CONTROLS: click a floor between waves to upgrade, move or sell it. W and S (or a click) ride.
 Space starts the wave, Esc opens the menu, which lists every key. B and N are music back and next.
 
+TOUCH: phones and tablets get their own layout (`?ui=touch` or `?ui=desktop` forces one). Tap a shop to build,
+hold it to read about it. In a fight, tap a floor button or the tower to send the Super. Music is in the menu.
+
 All tuning values are in `src/sim/config.ts`.
 
 - `npm run dev`: play it
 - `npm test`: rule checks and simulated players
 - `npm run playtest`: automated browser run, screenshots in `playtest-out/`
+- `npm run playtest:touch`: the touch layout, played with taps only
 - `node scripts/balance.mjs`: balance table for different builds and riding styles

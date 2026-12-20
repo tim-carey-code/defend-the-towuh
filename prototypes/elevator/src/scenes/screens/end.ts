@@ -5,6 +5,7 @@ import type { Best } from '../../best.ts';
 import { recall, remember } from '../../storage.ts';
 import { FLOORS, TOWER_HP, WAVES } from '../../sim/config.ts';
 import type { Run } from '../../sim/sim.ts';
+import { sized, view } from '../layout.ts';
 import { COLOR } from '../../ui/theme.ts';
 
 // Kept per run: coming back from Credits must not compare the run with itself.
@@ -26,47 +27,58 @@ function judge(run: Run): { best: Best; fresh: boolean; at: number } {
 }
 const describe = (b: Best) => (b.won ? `Won with ${b.hp}/${TOWER_HP} health` : `Reached wave ${b.wave} of ${WAVES.length}`);
 
-export function endScreen({ ui, play, go }: ScreenContext): Built {
+// Where things go. x2 is the right column, r1 and r2 the right edges of the two columns.
+interface Layout {
+  panel: [number, number, number, number]; title: [number, number]; head: [number, number]; // y and text size for the last two
+  x1: number; r1: number; x2: number; r2: number; rows: number; step: number; name: number; small: number; barW: number; stats: number; line: number; stat: number; best: number;
+}
+const SMALL: Layout = { panel: [170, 60, 940, 600], title: [84, 46], head: [154, 20], x1: 210, r1: 600, x2: 680, r2: 1070, rows: 186, step: 62, name: 18, small: 15, barW: 230, stats: 190, line: 32, stat: 17, best: 404 };
+const BIG: Layout = { panel: [50, 6, 1180, 708], title: [20, 50], head: [102, 26], x1: 84, r1: 600, x2: 680, r2: 1196, rows: 142, step: 92, name: 25, small: 21, barW: 300, stats: 142, line: 35, stat: 22, best: 366 };
+const WIDE: Layout = { ...BIG, title: [10, 50], head: [86, 34], rows: 136, step: 94, name: 32, small: 28, barW: 270, stats: 132, line: 38, stat: 28, best: 366 };
+
+export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
   const { run } = play;
   const { best, fresh, at } = judge(run);
   const won = run.phase === 'won';
   const s = run.stats;
-  ui.panel(170, 60, 940, 600);
-  ui.text(640, 84, 46, won ? 'The building stands!' : 'Floored.', { ox: 0.5, color: won ? COLOR.gold : COLOR.bad });
+  const z = view.wide ? WIDE : touch ? BIG : SMALL;
+  ui.panel(...z.panel);
+  ui.text(640, ...z.title, won ? 'The building stands!' : 'Floored.', { ox: 0.5, color: won ? COLOR.gold : COLOR.bad });
 
-  ui.text(210, 154, 20, 'Your tower', { color: COLOR.gold });
+  ui.text(z.x1, ...z.head, 'Your tower', { color: COLOR.gold });
   const most = Math.max(1, ...run.floors.map((f) => f.damage));
   const bars = ui.add(ui.scene.add.graphics(), 1);
   const count = run.floors.length;
+  const bar = touch ? 38 : 28; // from the top of a row
   [...run.floors].reverse().forEach((f, i) => {
-    const y = 186 + i * 62;
-    ui.art(`icon_${f.kind}`, 238, y + 28);
-    ui.text(276, y + 2, 18, `${FLOORS[f.kind].name}`);
-    ui.text(600, y + 3, 15, `${f.kills} stopped`, { body: true, ox: 1, color: COLOR.dim });
-    for (let t = 0; t < f.tier; t++) ui.icon('star', 440 + t * 26, y + 13);
-    bars.fillStyle(0x322b4e).fillRect(276, y + 28, 230, 14).fillStyle(FLOORS[f.kind].color).fillRect(276, y + 28, Math.round((230 * f.damage) / most / 2) * 2, 14);
-    ui.text(600, y + 25, 15, `${Math.round(f.damage).toLocaleString('en-US')} dmg`, { body: true, ox: 1 });
+    const y = z.rows + i * z.step;
+    ui.art(`icon_${f.kind}`, z.x1 + 28, y + 28);
+    ui.text(z.x1 + 66, y + 2, z.name, `${FLOORS[f.kind].name}`);
+    ui.text(z.r1, y + 3, z.small, `${f.kills} stopped`, { body: true, ox: 1, color: COLOR.dim });
+    for (let t = 0; t < f.tier; t++) ui.icon('star', z.x1 + (touch ? sized(250, 268) : 230) + t * 26, y + 13);
+    bars.fillStyle(0x322b4e).fillRect(z.x1 + 66, y + bar, z.barW, 14).fillStyle(FLOORS[f.kind].color).fillRect(z.x1 + 66, y + bar, Math.round((z.barW * f.damage) / most / 2) * 2, 14);
+    ui.text(z.r1, y + (touch ? sized(32, 42) : 25), z.small, `${Math.round(f.damage).toLocaleString('en-US')} dmg`, { body: true, ox: 1 });
   });
-  if (!count) ui.text(210, 190, 16, 'No floors were standing.', { body: true, color: COLOR.dim });
+  if (!count) ui.text(z.x1, z.stats, touch ? sized(22, 28) : 16, 'No floors were standing.', { body: true, color: COLOR.dim });
 
-  ui.text(680, 154, 20, 'This run', { color: COLOR.gold });
+  ui.text(z.x2, ...z.head, 'This run', { color: COLOR.gold });
   const lines: [string, string][] = [
     ['Wave', `${run.wave + 1} of ${WAVES.length}`], ['Health left', `${run.hp} of ${TOWER_HP}`], ['Stopped', String(s.kills)], ['Got in', String(s.leaks)],
     ['Elevator rides', String(s.rides)], ['Boosted by the Super', `${Math.round((100 * s.overchargeTime) / Math.max(1, s.fightTime))}%`],
   ];
   lines.forEach(([k, v], i) => {
-    ui.text(680, 190 + i * 32, 17, k, { body: true, color: COLOR.dim });
-    ui.text(1070, 189 + i * 32, 19, v, { ox: 1 });
+    ui.text(z.x2, z.stats + i * z.line, z.stat, k, { body: true, color: COLOR.dim });
+    ui.text(z.r2, z.stats - 1 + i * z.line, z.stat + 2, v, { ox: 1 });
   });
-  ui.text(680, 404, 20, 'Best run', { color: COLOR.gold });
-  ui.text(680, 436, 18, describe(best));
-  if (fresh) { ui.slice('ui_red', 930, 398, 140, 38, 5); ui.text(1000, 415, 19, 'New best!', { ox: 0.5, oy: 0.5 }); }
+  ui.text(z.x2, z.best, z.head[1], 'Best run', { color: COLOR.gold });
+  ui.text(z.x2, z.best + (touch ? sized(38, 44) : 32), touch ? sized(24, 32) : 18, describe(best));
+  if (fresh) { const w = sized(140, 180), h = sized(38, 46); ui.slice('ui_red', z.r2 - w, z.best - 6, w, h, 5); ui.text(z.r2 - w / 2, z.best + h / 2 - 8, sized(19, 30), 'New best!', { ox: 0.5, oy: 0.5 }); }
   // Keys mashed at the end of the fight must not skip the results.
   const ready = () => performance.now() - at > 1000;
   const controls = [
-      ui.button({ x: 680, y: 498, w: 390, h: 60, size: 26, key: 'R', text: 'Play again', color: 'green', onClick: () => go.restart() }),
-      ui.button({ x: 680, y: 574, w: 185, h: 46, text: 'Title screen', onClick: () => go.toTitle() }),
-      ui.button({ x: 885, y: 574, w: 185, h: 46, text: 'Credits', onClick: () => go.open('credits') }),
+      ui.button({ ...(touch ? { x: 680, y: 462, w: 516, h: 116, size: 40 } : { x: 680, y: 498, w: 390, h: 60, size: 26, key: 'R' }), text: 'Play again', color: 'green', onClick: () => go.restart() }),
+      ui.button({ ...(touch ? { x: 680, y: 590, w: 254, h: 100, size: sized(26, 32) } : { x: 680, y: 574, w: 185, h: 46 }), text: 'Title screen', onClick: () => go.toTitle() }),
+      ui.button({ ...(touch ? { x: 942, y: 590, w: 254, h: 100, size: sized(26, 32) } : { x: 885, y: 574, w: 185, h: 46 }), text: 'Credits', onClick: () => go.open('credits') }),
   ];
   const wake = () => { for (const c of controls) c.setEnabled(ready()); };
   wake();

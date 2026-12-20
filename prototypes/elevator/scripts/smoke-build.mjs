@@ -23,8 +23,8 @@ try {
   if (!real) await routeStubs(page);
   const music = [];
   page.on('response', (r) => { if (new URL(r.url()).pathname.startsWith('/music/')) music.push({ name: decodeURIComponent(new URL(r.url()).pathname.split('/').pop()), status: r.status(), type: r.headers()['content-type'] }); });
-  const pictures = new Set();
-  page.on('response', (r) => { if (r.url().startsWith('http') && r.ok() && r.headers()['content-type'] === 'image/png') pictures.add(new URL(r.url()).pathname.slice(1)); });
+  const pictures = new Set(); // not the tab icon
+  page.on('response', (r) => { if (r.url().startsWith('http') && !r.url().includes('/icons/') && r.ok() && r.headers()['content-type'] === 'image/png') pictures.add(new URL(r.url()).pathname.slice(1)); });
   await page.goto(server.resolvedUrls.local[0]);
   await page.locator('canvas').waitFor();
   await page.waitForTimeout(800);

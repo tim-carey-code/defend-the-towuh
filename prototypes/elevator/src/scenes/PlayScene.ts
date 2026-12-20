@@ -3,6 +3,7 @@ import { ENEMIES, FLOORS, MAX_FLOORS, MAX_TIER, STEP } from '../sim/config.ts';
 import type { EnemyKind, FloorKind, Side } from '../sim/config.ts';
 import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, upgradeCost, upgradeFloor } from '../sim/sim.ts';
 import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
+import { isTouchUi } from '../ui/device.ts';
 import { FONT_FILE } from '../ui/theme.ts';
 import { ScreenStack } from '../ui/stack.ts';
 import type { ScreenId } from './Screens.ts';
@@ -11,7 +12,10 @@ import { Sfx, SOUNDS } from './audio.ts';
 import { MusicPlayer } from '../music/player.ts';
 import { animFrame, ART, artSprite, FLOOR_SLOTS, loadArt, pixelBolt, PX, snap } from '../art/index.ts';
 import type { ArtKey } from '../art/index.ts';
-import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, SHAFT_W, TOP_OF_TOWER, TOWER_L, TOWER_R, TOWER_W, W, wallX } from './layout.ts';
+import { SIGN } from '../ui/theme.ts';
+import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, SHAFT_W, TOP_OF_TOWER, TOWER_L, TOWER_R, TOWER_W, sized, view, W, wallX, WORLD } from './layout.ts';
+
+const PLATE = { x: 6, y: 2, w: 168, h: 26 }; // shop name on a wide phone, from the floor's top left corner
 
 type Sprite = Phaser.GameObjects.Sprite;
 /** A short effect on the game's clock. `draw` gets 0 to 1; its objects are destroyed when it ends. */
@@ -84,21 +88,24 @@ export class PlayScene extends Phaser.Scene {
     this.sfx = new Sfx(this);
     // Music follows the M key and drops to a murmur under the pause menu (not in Settings, where you set its volume); it starts on the first key or click (browsers need one).
     this.music = new MusicPlayer({ muted: () => this.sfx.muted, quiet: () => this.screens.top === 'menu' || this.screens.top === 'restart' || this.screens.top === 'quit' });
-    const first = () => this.music.input();
-    window.addEventListener('pointerdown', first, true);
-    window.addEventListener('keydown', first, true);
+    // On a touch screen only lifting the finger counts as permission, so pressing it down is ignored there.
+    const first = (e: Event) => { if (e.type !== 'pointerdown' || (e as PointerEvent).pointerType === 'mouse') this.music.input(); };
+    const unlocks = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
+    for (const type of unlocks) window.addEventListener(type, first, true);
     this.events.once('shutdown', () => {
-      window.removeEventListener('pointerdown', first, true);
-      window.removeEventListener('keydown', first, true);
+      for (const type of unlocks) window.removeEventListener(type, first, true);
       this.music.destroy();
     });
     this.createArt();
+    this.fitCamera();
     for (let i = 0; i < MAX_FLOORS; i++) {
       this.labels.push(this.add.text(TOWER_L + FLOOR_SLOTS.label.x, floorY(i) - FLOOR_H / 2 + FLOOR_SLOTS.label.y, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setDepth(D.meter));
+      if (view.wide) this.labels[i]!.setPosition(TOWER_L + PLATE.x + PLATE.w / 2, floorY(i) - FLOOR_H / 2 + PLATE.y + PLATE.h / 2 - 1).setFontFamily(SIGN).setFontStyle('').setFontSize(24).setResolution(view.k * WORLD.zoom);
       this.floorZones.push(this.add.zone(W / 2, floorY(i), TOWER_W, FLOOR_H).setInteractive()
         .on('pointerdown', () => { if (this.touchable && i < this.run.floors.length) this.pick(i); })
         .on('pointerover', () => { this.hovered = i; })
-        .on('pointerout', () => { if (this.hovered === i) this.hovered = -1; }));
+        .on('pointerout', () => { if (this.hovered === i) this.hovered = -1; })
+        .on('pointerup', (p: Phaser.Input.Pointer) => { if (p.wasTouch) this.hovered = -1; })); // a lifted finger points at nothing
     }
 
     const kb = this.input.keyboard!;
@@ -108,6 +115,13 @@ export class PlayScene extends Phaser.Scene {
     this.downKeys = [kb.addKey(K.S), kb.addKey(K.DOWN)];
 
     this.scene.launch('hud');
+  }
+
+  /** The wide phone layout looks closer at the tower. */
+  fitCamera(): void {
+    if (!view.wide) return;
+    this.cameras?.main?.setSize(view.w * view.k, 720 * view.k).setZoom(WORLD.zoom * view.k).centerOn(W / 2, WORLD.midY);
+    for (const label of this.labels) label.setResolution(view.k * WORLD.zoom);
   }
 
   private art(key: ArtKey, x: number, y: number, depth: number): Sprite {
@@ -126,7 +140,7 @@ export class PlayScene extends Phaser.Scene {
       this.scaffolds.push(this.art('scaffold', TOWER_L, top, D.lot).setAlpha(0.55));
       this.rooms.push(this.art('floor_pizza', TOWER_L, top, D.floor));
       this.tierFrames.push(this.art('tier_frame', TOWER_L, top, D.meter + 0.4));
-      this.badges.push(this.art('tier_badge', TOWER_L + 62 * PX, top + PX, D.meter + 0.5));
+      this.badges.push(this.art('tier_badge', TOWER_L + 62 * PX, top + sized(PX, PLATE.y + PLATE.h + 2), D.meter + 0.5));
     }
     this.roof = this.art('roof', W / 2, GROUND, D.floor);
     this.meters = this.add.graphics().setDepth(D.meter);
@@ -155,6 +169,8 @@ export class PlayScene extends Phaser.Scene {
   }
   /** Not for a moment after a wave: a press meant for the fight must not skip the whole build phase. */
   get canStart(): boolean { return !this.paused && this.run.phase === 'build' && this.run.floors.length > 0 && performance.now() - this.builtAt > 900; }
+  /** On a phone the floor buttons and the shop share a spot: a tap meant for the fight must not buy a floor as the wave ends. Same clock as canStart. */
+  get shopSettled(): boolean { return performance.now() - this.builtAt > 900; }
   startWave(): void { if (this.canStart && startWave(this.run)) this.selected = null; }
   build(kind: FloorKind): void { if (!this.paused) addFloor(this.run, kind); }
   /** Sends the Super to a floor. Between waves that also opens the floor's panel. */
@@ -220,7 +236,8 @@ export class PlayScene extends Phaser.Scene {
       for (const side of [-1, 1] as Side[]) this.doorFlash[side] = Math.max(0, this.doorFlash[side] - dt);
     }
     // HUD buttons swallow the pointer, so the tower can miss its "out" event.
-    const { x, y } = this.input.activePointer;
+    const { activePointer: p } = this.input;
+    const { x, y } = this.cameras.main.getWorldPoint(p.x, p.y);
     if (x < TOWER_L || x > TOWER_R || y < TOP_OF_TOWER || y > GROUND) this.hovered = -1;
     if (this.run.phase !== 'build' || this.selectedLevel < 0) this.selected = null;
     this.draw();
@@ -260,7 +277,7 @@ export class PlayScene extends Phaser.Scene {
   /** Text that rises and fades, with a coin beside it for money. */
   private float(text: string, x: number, y: number, rise: number, time: number, size: number, color: string, coin = false): void {
     const label = this.add.text(x, y, text, {
-      fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#14101f', strokeThickness: size > 20 ? 6 : 4,
+      fontFamily: FONT, fontSize: `${isTouchUi() ? Math.max(size, sized(24, 28)) : size}px`, resolution: view.wide ? view.k * WORLD.zoom : 1, fontStyle: 'bold', color, stroke: '#14101f', strokeThickness: size > 20 ? 6 : 4,
     }).setOrigin(0.5).setDepth(D.text);
     const c = coin ? this.art('coin', x - label.width / 2 - 10, y, D.text) : undefined;
     this.addFx(time, (t) => {
@@ -334,7 +351,7 @@ export class PlayScene extends Phaser.Scene {
     } else if (ev.type === 'leak') {
       this.sfx.play('door_hit');
       this.doorFlash[ev.side] = 0.25;
-      this.cameras.main.shake(140, 0.003 + ev.damage * 0.001);
+      this.cameras.main.shake(140, (0.003 + ev.damage * 0.001) / view.k);
       this.once('impact', wallX(ev.side) + ev.side * 20, GROUND - 26, 0.25);
       this.float(`-${ev.damage}`, wallX(ev.side) + ev.side * 34, GROUND - 60, 50, 0.8, 26, '#ff6b6b');
     } else if (ev.type === 'phase') {
@@ -445,6 +462,11 @@ export class PlayScene extends Phaser.Scene {
     const here = superFloor(run) === level;
     room.setTexture(key, over ? 1 + (animFrame(key, this.clock) % 2) : 0);
     if (over) this.glow.setVisible(true).setY(y).setFrame(animFrame('overcharge', this.clock));
+
+    if (view.wide) { // a bigger name plate than the one in the art
+      g.fillStyle(0x14101f).fillRect(TOWER_L + PLATE.x, top + PLATE.y, PLATE.w, PLATE.h);
+      g.fillStyle(FLOORS[floor.kind].color).fillRect(TOWER_L + PLATE.x, top + PLATE.y + PLATE.h - PX, PLATE.w, PX);
+    }
 
     // Charge: quiet while it waits, with a bright tip once full; bright in use; red when the Super stands on an empty one.
     const { x: mx, y: my, w, h } = FLOOR_SLOTS.meter;
