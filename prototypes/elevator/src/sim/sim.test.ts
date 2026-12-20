@@ -735,6 +735,19 @@ describe('campaign, endless and difficulty', () => {
       const wrongPhase = ready(); wrongPhase.phase = 'build';
       expect(callEarly(wrongPhase)).toBe(false);
     });
+    it('pays the boss repair only once the boss is dead, and says that a wave was called', () => {
+      const alive = createRun({ mode: 'campaign' });
+      alive.wave = 4; alive.gold = 1000; alive.hp = 10; addFloor(alive, 'pizza'); startWave(alive);
+      alive.spawnQueue = []; enemy(alive, 'landlord', 400);
+      expect(callEarly(alive)).toBe(true);
+      expect(alive.hp).toBe(10 + C.REPAIR.campaign.wave); // no boss repair: the Landlord is still out there
+      expect(alive.events.at(-1)).toEqual({ type: 'called' });
+      const dead = createRun({ mode: 'campaign' });
+      dead.wave = 4; dead.gold = 1000; dead.hp = 10; addFloor(dead, 'pizza'); startWave(dead);
+      dead.spawnQueue = []; enemy(dead, 'goon', 400);
+      expect(callEarly(dead)).toBe(true);
+      expect(dead.hp).toBe(10 + C.REPAIR.campaign.wave + C.REPAIR.campaign.boss); // the wave's boss is gone
+    });
     it('pays the clear bonus and the early bonus, and queues the next wave behind the one in progress', () => {
       const run = ready();
       run.waveTime = 30;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addFloor, createRun, sellFloor, sendElevator, startWave } from '../sim/sim.ts';
+import { addFloor, createRun, sellFloor, sendElevator, startWave, waveAt } from '../sim/sim.ts';
 import { canBuildMore, shopsFor, Tips } from './tips.ts';
 
 describe('canBuildMore, which decides whether the start tip suggests another shop', () => {
@@ -55,6 +55,16 @@ describe('first-run tips', () => {
     expect(shopsFor(enemy, run)).toEqual([shop]);
     addFloor(run, shop);
     expect(tips.next(run, false)).toBe('manage');
+  });
+
+  it('follows the waves that are really coming, in endless mode too', () => {
+    const run = createRun({ mode: 'endless' });
+    run.gold = 9999;
+    addFloor(run, 'pizza');
+    let i = 6; // past the five classic waves, where the classic list has nothing
+    while (!waveAt(run, i)!.groups.some((g) => g.kind === 'mover')) i++;
+    run.wave = i;
+    expect(new Tips(null).next(run, true)).toBe('mover');
   });
 
   it('warns about an enemy once, and only when the shop was missing', () => {

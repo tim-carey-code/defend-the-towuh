@@ -31,7 +31,8 @@ export type SimEvent =
   | { type: 'leak'; kind: EnemyKind; side: Side; damage: number }
   | { type: 'arrive'; floor: number; charge: number } // charge left on that floor
   | { type: 'drained'; floor: number } // the Super is on it and its charge just ran out
-  | { type: 'phase'; phase: Phase };
+  | { type: 'phase'; phase: Phase }
+  | { type: 'called' }; // the next wave was called early: it starts while the last one is still walking
 export interface Point { side: Side; dist: number; air: boolean }
 
 export interface Stats {
@@ -261,7 +262,8 @@ function clearWave(run: Run, index: number): void {
   const wave = waveAt(run, index)!;
   run.gold += Math.round(wave.clearBonus * goldScale(run, index));
   const repair = C.REPAIR[run.mode];
-  const boss = wave.groups.some((g) => C.ENEMIES[g.kind].boss);
+  // Calling the next wave early must not pay for a boss that is still walking.
+  const boss = wave.groups.some((g) => C.ENEMIES[g.kind].boss) && !run.enemies.some((e) => C.ENEMIES[e.kind].boss);
   run.hp = Math.min(C.TOWER_HP, run.hp + repair.wave + (boss ? repair.boss : 0));
 }
 
@@ -279,6 +281,7 @@ export function callEarly(run: Run): boolean {
   run.maxFloors = Math.max(run.maxFloors, C.floorCap(run.mode, run.wave));
   queueWave(run, waveAt(run, run.wave)!, run.waveTime, run.wave);
   run.stats.earlyCalls++;
+  run.events.push({ type: 'called' });
   return true;
 }
 

@@ -36,6 +36,8 @@ const SHAFT_X = TOWER_R - SHAFT_W / 2 - 4;
 export class PlayScene extends Phaser.Scene {
   /** How the next run is set up: the mode and difficulty chosen on the title screen. */
   setup: { mode: Mode; difficulty: Difficulty } = { mode: 'classic', difficulty: 'normal' };
+  /** The difficulty picked on the mode screen. Classic always runs on Normal, and must not change this. */
+  preferredDifficulty: Difficulty = 'normal';
   run: Run = createRun();
   /** Open screens. While there is one, the game stands still and nothing below it reacts. */
   readonly screens = new ScreenStack<ScreenId>();
@@ -215,8 +217,8 @@ export class PlayScene extends Phaser.Scene {
   }
   /** Brings the next wave in now, for a bonus. */
   callEarly(): void {
-    if (this.paused || !callEarly(this.run)) return;
-    this.sfx.play('early_call');
+    if (this.paused) return;
+    callEarly(this.run);
   }
   toggleSpeed(): void { this.speed = this.speed === 1 ? 2 : 1; }
   sell(level: number): void {
@@ -322,6 +324,24 @@ export class PlayScene extends Phaser.Scene {
     }, c ? [label, c] : [label]);
   }
 
+  /** Things the player must notice when shopping opens: a new shop on offer, a taller tower allowed. */
+  private announceShops(): void {
+    const shops = kindsFor(this.run.mode, this.run.wave);
+    if (shops.length > this.shopsSeen) this.banner(`New shop: ${FLOORS[shops[shops.length - 1]!].name}`, '#7fd1e8');
+    else if (this.run.maxFloors > this.capSeen) this.banner(`The tower can grow to ${this.run.maxFloors} floors`, '#ffe66d');
+    this.shopsSeen = shops.length;
+    this.capSeen = this.run.maxFloors;
+  }
+
+  /** A boss wave starts with its name, its sound and a short shake. */
+  private announceWave(): void {
+    const boss = waveAt(this.run, this.run.wave)?.groups.find((g) => ENEMIES[g.kind].boss)?.kind;
+    if (!boss) return;
+    this.sfx.play(`boss_${boss}_intro`);
+    this.banner(`Boss: ${ENEMIES[boss].name}`, '#ff6b6b');
+    if (!reduceMotion()) this.cameras.main.shake(260, 0.004 / view.k);
+  }
+
   /** A line of big text near the top of the scene, for what the player must not miss. */
   private banner(text: string, color: string): void { this.float(text, W / 2, 150, 24, 2.6, 40, color); }
 
@@ -383,6 +403,8 @@ export class PlayScene extends Phaser.Scene {
   private show(ev: SimEvent): void {
     if (ev.type === 'shot') {
       this.sfx.play(ev.kind === 'freezer' ? 'cold_shot' : `shot_${ev.kind}`);
+      // A shot that lands on a boss is heard as a heavier hit.
+      if (ev.targets.some((t) => this.run.enemies.some((e) => ENEMIES[e.kind].boss && e.side === t.side && Math.abs(e.dist - t.dist) < 2))) this.sfx.play('boss_hit');
       this.showShot(ev);
     } else if (ev.type === 'kill') {
       this.sfx.play(ENEMIES[ev.kind].boss ? 'boss_defeated' : ev.kind === 'scrapper' ? 'scrapper_die' : 'kill_pop');
@@ -400,27 +422,23 @@ export class PlayScene extends Phaser.Scene {
         if (this.run.hp > this.hpBefore) this.sfx.play('repair_tick');
         const next = waveAt(this.run, this.run.wave);
         if (next?.warn) this.sfx.play('wave_warning');
-        // Things the player must notice: a new shop on offer, a taller tower allowed.
-        const shops = kindsFor(this.run.mode, this.run.wave);
-        if (shops.length > this.shopsSeen) this.banner(`New shop: ${FLOORS[shops[shops.length - 1]!].name}`, '#7fd1e8');
-        else if (this.run.maxFloors > this.capSeen) this.banner(`The tower can grow to ${this.run.maxFloors} floors`, '#ffe66d');
-        this.shopsSeen = shops.length;
-        this.capSeen = this.run.maxFloors;
-      } else if (ev.phase === 'fight') {
-        const boss = waveAt(this.run, this.run.wave)?.groups.find((g) => ENEMIES[g.kind].boss)?.kind;
-        if (boss) {
-          this.sfx.play(`boss_${boss}_intro`);
-          this.banner(`Boss: ${ENEMIES[boss].name}`, '#ff6b6b');
-          if (!reduceMotion()) this.cameras.main.shake(260, 0.004 / view.k);
-        }
-      } else if (ev.phase === 'won' && this.run.mode === 'campaign') this.sfx.play('campaign_clear');
+        this.announceShops();
+      } else if (ev.phase === 'fight') this.announceWave();
+      else if (ev.phase === 'won' && this.run.mode === 'campaign') this.sfx.play('campaign_clear');
+      this.hpBefore = this.run.hp;
+    } else if (ev.type === 'called') {
+      // The next wave started while the last was still walking: it still gets its warnings.
+      if (this.run.hp > this.hpBefore) this.sfx.play('repair_tick');
+      this.sfx.play('early_call');
+      this.announceShops();
+      this.announceWave();
       this.hpBefore = this.run.hp;
     } else if (ev.type === 'drained') {
       this.sfx.play('empty_warning');
     } else if (ev.type === 'arrive') {
       this.sfx.play('elevator_ding');
       if (this.run.phase !== 'fight') return;
-      this.sfx.play(ev.charge > 0 ? 'overcharge_start' : 'empty_warning');
+      this.sfx.play(ev.charge > 0 ? (this.run.floors[ev.floor]?.kind === 'gym' ? 'gym_overcharge' : 'overcharge_start') : 'empty_warning');
       const y = floorY(ev.floor);
       this.addFx(0.25, (t) => {
         const o = snap(4 + 12 * t);

@@ -66,7 +66,7 @@ export class WaveBoard {
       row.name.setText(def.name);
       // Said where the enemy is listed, before the wave starts: this is how runs are lost without knowing why.
       const { floors } = this.play.run;
-      const safe = floors.length > 0 && !floors.some((f) => (FLOORS[f.kind].hits === 'air') === def.air);
+      const safe = floors.length > 0 && !floors.some((f) => !FLOORS[f.kind].support && (FLOORS[f.kind].hits === 'air') === def.air);
       row.trait.setText(safe ? 'Nothing hits it yet!' : def.blurb).setColor(safe ? COLOR.bad : view.wide ? COLOR.text : COLOR.dim);
       for (const [o, n] of [[row.l, l], [row.r, r]] as const) o.setText(n ? String(n) : '-').setAlpha(n ? 1 : 0.4);
       row.art.setTexture(def.look, animFrame(def.look, now / 1000)).setOrigin(0.5, def.air ? 0.5 : 1).setY(snap(row.y + (def.air ? 26 : 54)));

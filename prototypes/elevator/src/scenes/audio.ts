@@ -16,7 +16,7 @@ const SINGLE = [
 ];
 /** Campaign and endless: the two new shops, the Scrapper, the bosses, and the moments between waves. */
 export const CAMPAIGN_CUES: readonly string[] = [
-  'cold_shot', 'cold_slow', 'gym_pulse', 'gym_overcharge', 'scrapper_heal', 'scrapper_hit', 'scrapper_die',
+  'cold_shot', 'gym_overcharge', 'scrapper_die',
   'boss_landlord_intro', 'boss_inspector_intro', 'boss_crew_intro', 'boss_hit', 'boss_defeated', 'boss_leak',
   'wave_warning', 'early_call', 'repair_tick', 'upgrade_tier3', 'campaign_clear', 'endless_best', 'tower_grows',
 ];

@@ -1,8 +1,9 @@
 // Tips: which one applies right now, and which are done. A tip is done when the player does the thing.
 import { recall, remember } from '../storage.ts';
-import { FLOORS, kindsFor, wavesFor } from '../sim/config.ts';
+import { FLOORS, kindsFor } from '../sim/config.ts';
 import type { EnemyKind, FloorKind } from '../sim/config.ts';
 import type { Run } from '../sim/sim.ts';
+import { waveAt } from '../sim/sim.ts';
 
 export const TIPS_KEY = 'floored-tips';
 export const TIP_IDS = ['build', 'start', 'ride', 'manage', 'mover', 'drone', 'walkers', 'second'] as const;
@@ -62,7 +63,7 @@ export class Tips {
   }
   /** An enemy in the coming wave whose shop is not in the tower. */
   private enemyTip(run: Run): EnemyTip | null {
-    const coming = wavesFor(run.mode)[run.wave]?.groups ?? [];
+    const coming = waveAt(run, run.wave)?.groups ?? [];
     return ENEMY_TIPS.find((e) => !this.done.has(e) && coming.some((g) => g.kind === e) && !run.floors.some((f) => f.kind === COUNTERS[e])) ?? null;
   }
   skip(): void { this.done = new Set(TIP_IDS); this.save(); }

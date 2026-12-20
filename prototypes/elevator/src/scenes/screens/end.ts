@@ -13,7 +13,8 @@ import { COLOR } from '../../ui/theme.ts';
 
 // Kept per run: coming back from Credits must not compare the run with itself.
 const judged = new WeakMap<Run, { best: Best; fresh: boolean; at: number }>();
-const saved = new WeakMap<Run, { fresh: boolean; at: number }>(); // campaign and endless runs: saved once
+const saved = new WeakMap<Run, { fresh: boolean; at: number }>(); // every run: saved to the progress once
+const chimed = new WeakSet<Run>(); // a new best is announced by sound once
 let kept: Best | null = null; // the best of this visit, for a browser that will not store it
 function judge(run: Run): { best: Best; fresh: boolean; at: number } {
   const known = judged.get(run);
@@ -44,8 +45,9 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
   const { run } = play;
   const classic = run.mode === 'classic';
   // The five-wave game keeps its own best-run record. The other modes keep progress (clears, stars, the endless best).
-  if (!classic && !saved.has(run)) saved.set(run, { fresh: saveRun(run), at: performance.now() });
+  if (!saved.has(run)) saved.set(run, { fresh: saveRun(run), at: performance.now() });
   const verdict = classic ? judge(run) : { best: null, fresh: saved.get(run)!.fresh, at: saved.get(run)!.at };
+  if (run.mode === 'endless' && saved.get(run)!.fresh && !chimed.has(run)) { chimed.add(run); play.sfx.play('endless_best'); }
   const { best, fresh, at } = verdict;
   const total = totalWaves(run);
   const won = run.phase === 'won';

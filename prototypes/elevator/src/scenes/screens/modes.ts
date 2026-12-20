@@ -26,16 +26,16 @@ export function modesScreen({ ui, play, go, touch }: ScreenContext): Built {
   const subs = MODES.map((_, i) => ui.text(z.x, z.y + i * z.step + z.h + 6, z.sub, '', { body: true, color: COLOR.dim }));
   const buttons: Button[] = MODES.map((m, i) => ui.button({
     x: z.x, y: z.y + i * z.step, w: z.w, h: z.h, size: z.size, text: m.name, color: m.color,
-    onClick: () => go.begin({ mode: m.mode, difficulty: m.mode === 'classic' ? 'normal' : play.setup.difficulty }),
+    onClick: () => go.begin({ mode: m.mode, difficulty: m.mode === 'classic' ? 'normal' : play.preferredDifficulty }),
   }));
   const diff = ui.button({
     x: z.x, y: z.diff[0], w: z.w, h: z.diff[1], size: Math.round(z.size * 0.8), text: 'Difficulty: Normal', color: 'blue',
-    onClick: () => { if (hardOpen(progress)) { play.setup.difficulty = play.setup.difficulty === 'hard' ? 'normal' : 'hard'; update(); } },
+    onClick: () => { if (hardOpen(progress)) { play.preferredDifficulty = play.preferredDifficulty === 'hard' ? 'normal' : 'hard'; update(); } },
   });
   const back = ui.button({ x: z.x, y: z.back[0], w: z.w, h: z.back[1], size: Math.round(z.size * 0.8), text: 'Back', onClick: () => go.back() });
   const update = (): void => {
-    const hard = play.setup.difficulty === 'hard' && hardOpen(progress);
-    if (!hardOpen(progress)) play.setup.difficulty = 'normal';
+    const hard = play.preferredDifficulty === 'hard' && hardOpen(progress);
+    if (!hardOpen(progress)) play.preferredDifficulty = 'normal';
     const d: Difficulty = hard ? 'hard' : 'normal';
     diff.setText(hardOpen(progress) ? `Difficulty: ${hard ? 'Hard' : 'Normal'}` : 'Hard unlocks when you clear the campaign');
     diff.setEnabled(hardOpen(progress));
