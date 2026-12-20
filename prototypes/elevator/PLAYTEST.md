@@ -1,6 +1,6 @@
 # Playtest sheet
 
-For a session with a person who has never seen the game (Nick, a friend, someone at a table). Watch, don't help. One person plays, you take notes. About 20 minutes with the game, then 5 minutes of talk.
+For a session with a person who has never seen the game (a friend, someone at a table). Watch, don't help. One person plays, you take notes. About 20 minutes with the game, then 5 minutes of talk.
 
 The questions come from `BRIEF.md`: **keep the game if** the player rides the elevator on purpose within about 30 seconds of the first fight without being reminded, and wants another run. **Rethink it if** riding feels like a chore, gets ignored, or only makes sense once explained.
 
