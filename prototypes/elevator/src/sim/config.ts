@@ -1,6 +1,6 @@
 // Every number worth tuning lives here. Distances are pixels, times are seconds.
 
-export type FloorKind = 'pizza' | 'laundry' | 'bowling' | 'pigeon';
+export type FloorKind = 'pizza' | 'laundry' | 'bowling' | 'pigeon' | 'freezer' | 'gym';
 export type EnemyKind = 'goon' | 'scooter' | 'mover' | 'drone' | 'scrapper' | 'landlord' | 'inspector' | 'crew';
 export type Side = -1 | 1;
 
@@ -44,6 +44,10 @@ export interface FloorDef {
   splash?: number; // radius
   chain?: { targets: number; reach: number; falloff: number };
   ignoresArmor?: boolean;
+  /** Enemies it hits move at this share of their speed for this many seconds (bosses are slowed half as much). */
+  slow?: { factor: number; seconds: number };
+  /** Does not shoot: the floors directly above and below fire this much faster, and twice as much while the Super is on it. */
+  support?: { rate: number };
   color: number;
 }
 
@@ -65,6 +69,15 @@ export const FLOORS: Record<FloorKind, FloorDef> = {
     name: 'Pigeon Coop', blurb: 'flyers only', cost: 80,
     damage: 12, rate: 1.5, range: 260, hits: 'air', color: 0x8ac926,
   },
+  // The two below are placeholders until the taste review, and only campaign and endless runs can build them.
+  freezer: {
+    name: 'Cold Storage', blurb: 'slows enemies', cost: 90,
+    damage: 5, rate: 1.3, range: 240, hits: 'ground', splash: 50, slow: { factor: 0.5, seconds: 2.5 }, color: 0x7fd1e8,
+  },
+  gym: {
+    name: 'Gym', blurb: 'boosts neighbors', cost: 120,
+    damage: 0, rate: 0, range: 0, hits: 'ground', support: { rate: 0.3 }, color: 0xe07a3f,
+  },
 };
 export interface UpgradeStep {
   label: string; // short, for a button
@@ -73,6 +86,8 @@ export interface UpgradeStep {
   rate?: number; // adds to the fire rate multiplier
   splash?: number; // pixels of splash radius
   chain?: number; // extra chain targets
+  slow?: number; // takes this off the slow factor, so enemies crawl more
+  support?: number; // adds to the neighbours' fire rate bonus
 }
 // Each kind improves in its own way, per tier (index 0 is tier 1).
 export const UPGRADES: Record<FloorKind, readonly [UpgradeStep, UpgradeStep, UpgradeStep]> = {
@@ -96,9 +111,25 @@ export const UPGRADES: Record<FloorKind, readonly [UpgradeStep, UpgradeStep, Upg
     { label: '+15% fire rate', blurb: 'hungriest birds', rate: 0.15 },
     { label: 'Flock frenzy', blurb: '+10% fire rate', rate: 0.1 },
   ],
+  freezer: [
+    { label: 'Deeper freeze', blurb: 'enemies crawl 8% slower', slow: 0.08 },
+    { label: 'Deep freeze', blurb: 'enemies crawl 8% slower', slow: 0.08 },
+    { label: 'Permafrost', blurb: 'enemies crawl 8% slower, +10% damage', slow: 0.08, damage: 0.1 },
+  ],
+  gym: [
+    { label: 'More reps', blurb: 'neighbors fire 8% faster', support: 0.08 },
+    { label: 'Personal trainers', blurb: 'neighbors fire 8% faster', support: 0.08 },
+    { label: 'Champions', blurb: 'neighbors fire 10% faster', support: 0.1 },
+  ],
 };
 
-export const FLOOR_KINDS = Object.keys(FLOORS) as FloorKind[];
+/** The four shops of the classic game, in card order. */
+export const FLOOR_KINDS: FloorKind[] = ['pizza', 'laundry', 'bowling', 'pigeon'];
+/** Shops that only campaign and endless runs can build, each from the wave (0 is the first) that introduces it. */
+export const EXTRA_KINDS: Partial<Record<FloorKind, number>> = { freezer: 5, gym: 8 };
+/** Every shop a run in this mode could build by this wave. */
+export const kindsFor = (mode: Mode, wave: number): FloorKind[] =>
+  mode === 'classic' ? FLOOR_KINDS : [...FLOOR_KINDS, ...(Object.keys(EXTRA_KINDS) as FloorKind[]).filter((k) => wave >= EXTRA_KINDS[k]!)];
 
 /** The sprites that exist today; the newer kinds borrow one until their own art is drawn. */
 export type Look = 'goon' | 'scooter' | 'mover' | 'drone';

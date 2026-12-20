@@ -20,6 +20,8 @@ export interface Enemy {
   hp: number;
   maxHp: number; // the kind's health times the difficulty and, in endless mode, the lap
   bounty: number; // gold for a kill, scaled the same way
+  slowFor: number; // seconds of slowing left
+  slowFactor: number; // share of its speed while slowed
 }
 export type Phase = 'build' | 'fight' | 'won' | 'lost';
 
@@ -112,7 +114,7 @@ export function superFloor(run: Run): number {
 /** Enemies this floor can shoot, the one closest to leaking first. */
 export function targetsFor(run: Run, level: number): Enemy[] {
   const floor = run.floors[level];
-  if (!floor) return [];
+  if (!floor || C.FLOORS[floor.kind].support) return [];
   const air = C.FLOORS[floor.kind].hits === 'air';
   const range = floorRange(floor.kind, level);
   return run.enemies
@@ -128,6 +130,7 @@ export function isOvercharged(run: Run, level: number): boolean {
 
 export function addFloor(run: Run, kind: FloorKind): boolean {
   const { cost } = C.FLOORS[kind];
+  if (!C.kindsFor(run.mode, run.wave).includes(kind)) return false;
   if (run.phase !== 'build' || run.floors.length >= run.maxFloors || run.gold < cost) return false;
   run.gold -= cost;
   run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0, tier: 0, damage: 0, kills: 0, fought: false });
@@ -148,12 +151,14 @@ export function swapUp(run: Run, level: number): boolean {
 export function floorStats(kind: FloorKind, tier: number) {
   const def = C.FLOORS[kind];
   const steps = C.UPGRADES[kind].slice(0, Math.max(0, Math.min(C.UPGRADES[kind].length, tier)));
-  const sum = (key: 'damage' | 'rate' | 'splash' | 'chain') => steps.reduce((t, s) => t + (s[key] ?? 0), 0);
+  const sum = (key: 'damage' | 'rate' | 'splash' | 'chain' | 'slow' | 'support') => steps.reduce((t, s) => t + (s[key] ?? 0), 0);
   return {
     damage: def.damage * (1 + C.UPGRADE_DAMAGE_BONUS * steps.length + sum('damage')),
     rate: def.rate * (1 + sum('rate')),
     splash: def.splash ? def.splash + sum('splash') : 0,
     chainTargets: def.chain ? def.chain.targets + sum('chain') : 0,
+    slowFactor: def.slow ? Math.max(0.2, def.slow.factor - sum('slow')) : 1,
+    supportRate: def.support ? def.support.rate + sum('support') : 0,
   };
 }
 
@@ -290,7 +295,7 @@ export function step(run: Run, dt: number = C.STEP): void {
     const s = run.spawnQueue.shift()!;
     const def = C.ENEMIES[s.kind];
     const maxHp = Math.round(def.hp * hpScale(run, s.wave));
-    run.enemies.push({ id: run.nextId++, kind: s.kind, side: s.side, dist: C.SPAWN_DIST, hp: maxHp, maxHp, bounty: Math.round(def.bounty * goldScale(run, s.wave)) });
+    run.enemies.push({ id: run.nextId++, kind: s.kind, side: s.side, dist: C.SPAWN_DIST, hp: maxHp, maxHp, bounty: Math.round(def.bounty * goldScale(run, s.wave)), slowFor: 0, slowFactor: 1 });
   }
   for (const e of run.enemies) { const regen = C.ENEMIES[e.kind].regen; if (regen) e.hp = Math.min(e.maxHp, e.hp + (regen * e.maxHp * dt) / C.ENEMIES[e.kind].hp); }
   run.floors.forEach((_, level) => updateFloor(run, level, dt));
@@ -328,7 +333,8 @@ function updateFloor(run: Run, level: number, dt: number): void {
   const floor = run.floors[level]!;
   const def = C.FLOORS[floor.kind];
   const targets = targetsFor(run, level);
-  const over = isOvercharged(run, level) && targets.length > 0;
+  // A shop that does not shoot (the Gym) is busy, and spends its charge, whenever there is a fight on.
+  const over = isOvercharged(run, level) && (def.support ? run.enemies.length > 0 : targets.length > 0);
 
   if (over) {
     const before = floor.charge;
@@ -339,7 +345,8 @@ function updateFloor(run: Run, level: number, dt: number): void {
     floor.charge = Math.min(1, floor.charge + dt / C.REFILL_SECONDS);
   }
 
-  floor.cooldown = Math.max(0, floor.cooldown - dt * (over ? C.OVERCHARGE_RATE : 1));
+  if (def.support) return;
+  floor.cooldown = Math.max(0, floor.cooldown - dt * (over ? C.OVERCHARGE_RATE : 1) * neighbourBoost(run, level));
   const first = targets[0];
   if (floor.cooldown > 0 || !first) return;
   const stats = floorStats(floor.kind, floor.tier);
@@ -373,12 +380,29 @@ function updateFloor(run: Run, level: number, dt: number): void {
   run.enemies = run.enemies.filter((e) => e.hp > 0);
 }
 
+/** Fire rate multiplier from the Gyms directly above and below: doubled while the Super is on one. */
+export function neighbourBoost(run: Run, level: number): number {
+  let boost = 1;
+  for (const at of [level - 1, level + 1]) {
+    const gym = run.floors[at];
+    if (!gym || !C.FLOORS[gym.kind].support) continue;
+    boost += floorStats(gym.kind, gym.tier).supportRate * (isOvercharged(run, at) ? 2 : 1);
+  }
+  return boost;
+}
+
 function hurt(run: Run, by: Floor, enemy: Enemy, damage: number, ignoresArmor: boolean): void {
   if (enemy.hp <= 0) return; // already dead: never pay twice
   const def = C.ENEMIES[enemy.kind];
   const dealt = ignoresArmor ? damage : Math.max(1, damage - def.armor);
   by.damage += Math.min(enemy.hp, dealt); // overkill does not count
   enemy.hp -= dealt;
+  const slow = C.FLOORS[by.kind].slow;
+  if (slow && enemy.hp > 0) {
+    const factor = floorStats(by.kind, by.tier).slowFactor;
+    enemy.slowFor = slow.seconds;
+    enemy.slowFactor = Math.min(enemy.slowFactor, def.boss ? 1 - (1 - factor) / 2 : factor);
+  }
   if (enemy.hp > 0) return;
   by.kills++;
   run.gold += enemy.bounty;
@@ -389,7 +413,8 @@ function hurt(run: Run, by: Floor, enemy: Enemy, damage: number, ignoresArmor: b
 function moveEnemies(run: Run, dt: number): void {
   for (const e of run.enemies) {
     const def = C.ENEMIES[e.kind];
-    e.dist -= def.speed * dt;
+    if (e.slowFor > 0) { e.slowFor -= dt; if (e.slowFor <= 0) e.slowFactor = 1; }
+    e.dist -= def.speed * e.slowFactor * dt;
     if (e.dist > 0) continue;
     run.hp -= def.doorDamage;
     run.stats.leaks++;

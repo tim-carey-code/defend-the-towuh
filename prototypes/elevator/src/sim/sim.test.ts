@@ -3,14 +3,15 @@ import * as C from './config.ts';
 import type { EnemyKind, FloorKind, Side } from './config.ts';
 import { playRun, replaceFloor, tradeAndUpgrade, tradeForNextWave, upgradeWhenFull } from './bots.ts';
 import {
-  addFloor, callEarly, canCallEarly, canSell, canUpgrade, createRun, goldScale, hpScale, damageScale, floorRange, floorStats, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor,
+  addFloor, callEarly, canCallEarly, canSell, canUpgrade, createRun, goldScale, hpScale, neighbourBoost, damageScale, floorRange, floorStats, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor,
   totalPaid, totalWaves, upgradeCost, upgradeFloor, upgradeInfo,
 } from './sim.ts';
 import type { Run } from './sim.ts';
 
 /** A fight with no scheduled spawns. A far-future spawn stops the wave from ending. */
-function arena(kinds: FloorKind[], superEnabled = true): Run {
-  const run = createRun({ superEnabled });
+function arena(kinds: FloorKind[], superEnabled = true, mode: C.Mode = 'classic'): Run {
+  const run = createRun({ superEnabled, mode });
+  if (mode !== 'classic') run.wave = 8; // far enough along that every shop is on offer
   run.gold = 10_000;
   for (const k of kinds) expect(addFloor(run, k)).toBe(true);
   startWave(run);
@@ -19,7 +20,7 @@ function arena(kinds: FloorKind[], superEnabled = true): Run {
   return run;
 }
 function enemy(run: Run, kind: EnemyKind, dist: number, side: Side = 1, hp = C.ENEMIES[kind].hp) {
-  const e = { id: run.nextId++, kind, side, dist, hp, maxHp: C.ENEMIES[kind].hp, bounty: C.ENEMIES[kind].bounty };
+  const e = { id: run.nextId++, kind, side, dist, hp, maxHp: C.ENEMIES[kind].hp, bounty: C.ENEMIES[kind].bounty, slowFor: 0, slowFactor: 1 };
   run.enemies.push(e);
   return e;
 }
@@ -747,5 +748,60 @@ describe('campaign, endless and difficulty', () => {
       expect(run.spawnQueue.length).toBe(C.CAMPAIGN[1]!.groups.reduce((t, g) => t + g.count, 0));
       expect(canCallEarly(run)).toBe(false);
     });
+  });
+});
+
+describe('the two campaign shops: Cold Storage and Gym', () => {
+  const campaign = (wave: number) => { const run = createRun({ mode: 'campaign' }); run.wave = wave; run.gold = 10_000; run.maxFloors = 9; return run; };
+  it('are never in the classic game, and arrive in the campaign on their wave', () => {
+    expect(C.kindsFor('classic', 99)).toEqual(C.FLOOR_KINDS);
+    expect(C.kindsFor('campaign', 4)).toEqual(C.FLOOR_KINDS);
+    expect(C.kindsFor('campaign', 5)).toContain('freezer');
+    expect(C.kindsFor('campaign', 7)).not.toContain('gym');
+    expect(C.kindsFor('campaign', 8)).toContain('gym');
+    const classic = createRun(); classic.gold = 10_000;
+    expect(addFloor(classic, 'freezer')).toBe(false);
+    expect(addFloor(campaign(4), 'freezer')).toBe(false);
+    expect(addFloor(campaign(5), 'freezer')).toBe(true);
+    expect(addFloor(campaign(7), 'gym')).toBe(false);
+    expect(addFloor(campaign(8), 'gym')).toBe(true);
+  });
+  it('slow what the freezer hits, then let it go, and slow a boss half as much', () => {
+    const run = arena(['freezer'], true, 'campaign');
+    const goon = enemy(run, 'goon', 200, 1, 1000);
+    run.floors[0]!.cooldown = 0;
+    step(run);
+    expect(goon.slowFactor).toBe(0.5);
+    const bossRun = arena(['freezer'], true, 'campaign');
+    const boss = enemy(bossRun, 'landlord', 200, 1, 100_000);
+    bossRun.floors[0]!.cooldown = 0;
+    step(bossRun);
+    expect(boss.slowFactor).toBe(0.75);
+    const before = goon.dist;
+    run.floors[0]!.cooldown = 1e9; // stop shooting, watch it walk slowly, then recover
+    step(run);
+    expect(before - goon.dist).toBeCloseTo(C.ENEMIES.goon.speed * 0.5 * C.STEP, 5);
+    seconds(run, 3);
+    expect(goon.slowFactor).toBe(1);
+  });
+  it('make the Gym neighbours fire faster, doubled with the Super on it, and the Gym itself never shoots', () => {
+    const run = arena(['pizza', 'gym', 'laundry', 'pizza'], true, 'campaign');
+    expect(targetsFor(run, 1)).toEqual([]);
+    expect(neighbourBoost(run, 0)).toBeCloseTo(1.3);
+    expect(neighbourBoost(run, 2)).toBeCloseTo(1.3);
+    expect(neighbourBoost(run, 3)).toBe(1); // not next to it
+    enemy(run, 'goon', 300, 1, 1e6);
+    sendElevator(run, 1); seconds(run, 1);
+    expect(neighbourBoost(run, 0)).toBeCloseTo(1.6);
+    expect(run.floors[1]!.charge).toBeLessThan(1); // the Super spends the Gym's charge while enemies are about
+    expect(run.floors[1]!.damage).toBe(0);
+    const upgraded = arena(['pizza', 'gym'], true, 'campaign');
+    upgraded.floors[1]!.tier = 3;
+    expect(neighbourBoost(upgraded, 0)).toBeCloseTo(1 + 0.3 + 0.08 + 0.08 + 0.1);
+  });
+  it('have upgrades for all three tiers', () => {
+    for (const kind of ['freezer', 'gym'] as const) expect(C.UPGRADES[kind]).toHaveLength(3);
+    expect(floorStats('freezer', 3).slowFactor).toBeCloseTo(0.5 - 0.24);
+    expect(floorStats('freezer', 3).damage).toBeGreaterThan(floorStats('freezer', 0).damage);
   });
 });

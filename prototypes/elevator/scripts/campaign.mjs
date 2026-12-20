@@ -1,7 +1,7 @@
 // Balance gates for the 15-wave campaign: node scripts/campaign.mjs [builds] [--hard] [--quiet]   (exits 1 if a gate fails)
 // Plays random 9-floor build orders as the tips advise: the first two shops hit walkers, a Pigeon Coop in the first five, a Bowling Alley in the first six with several kinds of player.
 import { playOn, playRun, tradeAndUpgrade, tradeForNextWave } from '../src/sim/bots.ts';
-import { CAMPAIGN, FLOOR_KINDS, FLOORS } from '../src/sim/config.ts';
+import { CAMPAIGN, EXTRA_KINDS, FLOOR_KINDS, FLOORS } from '../src/sim/config.ts';
 import { createRun, totalWaves } from '../src/sim/sim.ts';
 
 const N = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 200);
@@ -16,6 +16,13 @@ while (builds.length < N) {
   if (b.slice(0, 5).includes('pigeon') && b.slice(0, 6).includes('bowling') && FLOORS[b[0]].hits === 'ground' && FLOORS[b[1]].hits === 'ground') builds.push(b);
 }
 const opts = { mode: 'campaign', difficulty };
+// Builds whose last three floors (the ones the campaign adds, 7 to 9) may be either of the two new shops as well as the classic four.
+// The first six are the same sensible kind of build as above.
+const withExtras = [];
+while (withExtras.length < N) {
+  const b = Array.from({ length: 9 }, (_, i) => (i < 6 ? FLOOR_KINDS : [...FLOOR_KINDS, ...Object.keys(EXTRA_KINDS)])[Math.floor(rand() * (i < 6 ? 4 : 6))]);
+  if (b.slice(0, 5).includes('pigeon') && b.slice(0, 6).includes('bowling') && FLOORS[b[0]].hits === 'ground' && FLOORS[b[1]].hits === 'ground') withExtras.push(b);
+}
 const pct = (v) => `${(100 * v).toFixed(1)}%`;
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
@@ -49,6 +56,9 @@ const free = builds.map((b) => {
 const lostAt10 = free.filter((x) => x.leaked[9] !== undefined && x.leaked[10] !== undefined).map((x) => x.leaked[10] - x.leaked[9]);
 const lostAt15 = free.filter((x) => x.leaked[14] !== undefined).map((x) => x.end - x.leaked[14]);
 
+const extras = withExtras.map((b) => ({ b, r: play(b, 'moving') }));
+const winRateOf = (kind, has) => { const g = extras.filter((x) => x.b.slice(6).includes(kind) === has).map((x) => x.r); return g.length ? rate(g) : NaN; };
+const extraRows = Object.keys(EXTRA_KINDS).map((k) => ({ k, has: winRateOf(k, true), hasnt: winRateOf(k, false) }));
 const wonSmart = smart.filter((r) => r.phase === 'won');
 const lateGold = goldBeforeLast;
 const byWave = Array(totalWaves(createRun({ mode: 'campaign' }))).fill(0);
@@ -61,6 +71,8 @@ const checks = [
   [`no kind is required except the forced counters: ${spread.filter((s) => s.k === 'pizza' || s.k === 'laundry').map((s) => `no ${s.k} ${pct(s.woRate)} vs with ${pct(s.wRate)}`).join('; ')}`,
     spread.filter((s) => s.k === 'pizza' || s.k === 'laundry').every((s) => Number.isNaN(s.woRate) || s.woRate >= 0.5 * s.wRate)],
   [`free full upgrades still hurt at wave 10 and 15: health lost ${mean(lostAt10).toFixed(1)} and ${mean(lostAt15).toFixed(1)} (need 1+ and 2+)`, mean(lostAt10) >= 1 && mean(lostAt15) >= 2],
+  [`the new shops are viable but not dominant (win rate with vs without): ${extraRows.map((x) => `${x.k} ${pct(x.has)} vs ${pct(x.hasnt)}`).join('; ')}`,
+    extraRows.every((x) => x.has >= 0.6 * x.hasnt && x.has <= 1.4 * x.hasnt)],
   [`late gold has a use: median gold left after shopping before wave 15 is $${median(lateGold)} (need under $250)`, median(lateGold) < 250],
 ];
 if (!quiet) {

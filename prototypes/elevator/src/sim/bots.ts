@@ -1,5 +1,5 @@
 // Simulated players, used to check that riding the elevator actually matters.
-import { ENEMIES, FLOORS, STEP } from './config.ts';
+import { ENEMIES, FLOORS, STEP, kindsFor } from './config.ts';
 import type { Difficulty, FloorKind, Mode } from './config.ts';
 import { addFloor, callEarly, canUpgrade, createRun, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor, totalWaves, upgradeCost, upgradeFloor, waveAt } from './sim.ts';
 import type { Run } from './sim.ts';
@@ -40,7 +40,8 @@ export function playOn(run: Run, build: FloorKind[], rider: Rider, parkedOn = 0,
   let nextThink = run.stats.fightTime;
   for (let guard = 0; guard < 60 * 60 * 60 && (run.phase === 'build' || run.phase === 'fight'); guard++) {
     if (run.phase === 'build') {
-      while (queue[0] && addFloor(run, queue[0])) queue.shift();
+      // Buys in order, skipping a shop that is not on offer yet, and waiting when the next one costs too much.
+      for (let at = queue.findIndex((k) => kindsFor(run.mode, run.wave).includes(k)); at >= 0 && addFloor(run, queue[at]!); at = queue.findIndex((k) => kindsFor(run.mode, run.wave).includes(k))) queue.splice(at, 1);
       trade?.(run);
       if (rider === 'parked') sendElevator(run, parkedOn);
       if (!startWave(run)) break;
@@ -67,7 +68,7 @@ export function replaceFloor(run: Run, level: number, kind: FloorKind): boolean 
 }
 
 type Role = 'air' | 'armor' | 'crowd';
-const ROLE: Record<FloorKind, Role> = { pigeon: 'air', bowling: 'armor', pizza: 'crowd', laundry: 'crowd' };
+const ROLE: Record<FloorKind, Role> = { pigeon: 'air', bowling: 'armor', pizza: 'crowd', laundry: 'crowd', freezer: 'crowd', gym: 'crowd' };
 
 /**
  * How many floors of each role the coming wave calls for. Weighs health by speed, since fast enemies
