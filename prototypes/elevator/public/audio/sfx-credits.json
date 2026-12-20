@@ -1,4 +1,139 @@
 {
+  "boss_crew_intro": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A heavy machinery rumble, a wrecking ball swoosh and a loud metal clang, ominous construction, dry, no reverb, no music, no voice",
+    "seed": 1016290654,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "d6213b21486be22ef61f8128fd1719a107177ddb9b1ce251ef8c1b4299bebbf2",
+      "mp3": "5bb7a42807941e82478267bbb2b00aff0301f46fcea6c6177862b9b9704364ee"
+    }
+  },
+  "boss_defeated": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A triumphant short brass fanfare ending with a cymbal crash, victorious, no voice, no reverb",
+    "seed": 408200982,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "d9dfa580f21127ed99d0e56ba581eded3d77231e9a2eb107b55aa8c87644b46c",
+      "mp3": "85e714d3a2a3c20e9bf061524d3b58f98327909f27852a7ff660241b108b82f1"
+    }
+  },
+  "boss_hit": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A heavy armored thud, a dull metal plate impact with a deep low body, short, dry, no reverb, no music, no voice",
+    "seed": 375993538,
+    "steps": 8,
+    "take": 2,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "eb731b0602df108df2ee89b694d7a32c50d30b58215a18692a5d60a1801c113a",
+      "mp3": "da378ef6ea575dd6f970fa70953ac696e260fb7926bbeeee2ca9ccf34059fafe"
+    }
+  },
+  "boss_inspector_intro": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A nasal official whistle blast of a referee whistle with a spinning propeller whir, quirky and stern, dry, no reverb, no music, no voice",
+    "seed": 475548230,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "5d99d727bd7d7eccd126570373a530ea1360787549d7479aacd7ddd37e60a721",
+      "mp3": "24c42808885b7bd169c6d95070a73faf8353a628dc3ef7fa752e5c856b2fd4aa"
+    }
+  },
+  "boss_landlord_intro": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A deep stern grumble of a heavy man clearing his throat with a jingle of a big ring of heavy metal keys, ominous, no words, dry, no reverb, no music",
+    "seed": 232873198,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "c6231f9fe029291c28d308405816a7e9e5aa5bd1f07d413254989fbac31433fc",
+      "mp3": "6285171889005f044e9924546647df74b3301a8fa9bf6e0246b257ae25d83e9c"
+    }
+  },
+  "boss_leak": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, An ominous low alarm drone, two slow deep warning tones, threatening, no music, no voice",
+    "seed": 542015927,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "6e341b11c388f217c0b05b108791bdaf0c24e19aa3e639e584fdea9463ae042b",
+      "mp3": "cabbcaac41261cb461c117f10a942fd9231b4525c11cc0d1a65c9f9469c4fa70"
+    }
+  },
+  "campaign_clear": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A short victory jingle, bright fanfare of bells and brass ending on a big resolved chord, triumphant, no voice",
+    "seed": 845665024,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "cb239841455b25e5522125dcb87dd508f6d6eb23bbf363c732eecc5b1492f23e",
+      "mp3": "291ab8f41b79fd02ae7ea0bca733096c869f4a5967d476b5f0894640c329c702"
+    }
+  },
+  "cold_shot": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A frosty ice blast shot from a freezer, a sharp icy whoosh with a crystalline crack, short, bright, dry, no reverb, no music, no voice",
+    "seed": 495462076,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "dacca2f28719e98cb795751afa8c2a73c46a40f825af580958626e7df3b5465c",
+      "mp3": "a48fea94f2b56a5e6e0cb734618312a06d43bab420392a48dd30385aa2eb2ff2"
+    }
+  },
+  "cold_slow": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A short frozen crackle of ice crystals forming and freezing, brittle glassy creaks, quick decay, dry, no reverb, no music, no voice",
+    "seed": 999817596,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "6a74a60400c9e8e0c0ad10708720c93e5def4cee4d1b9ee6dce800929bf930ac",
+      "mp3": "3a0cbe4926d7c1a9eb51d451a9885c04bfd777d244ac560fe79963a0cd987f1d"
+    }
+  },
   "door_hit": {
     "ai_generated": true,
     "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
@@ -12,6 +147,21 @@
     "sha256": {
       "ogg": "e73679a1d01de87f11df04810106be48782db09c1d3e3513b7c5b142a8df51e4",
       "mp3": "cf18acad0ee895c3f59655b221c4822562574b84d7a2e2bb131746dd5c12f256"
+    }
+  },
+  "early_call": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A quick whoosh followed by a bright coin ka-ching of a cash register bell, short, clean, no music, no voice",
+    "seed": 603053587,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "0c5b796ceac549e242a29c3b9a71cf386201353dd99f88ad4a40aaf1224c8e1b",
+      "mp3": "7f81f4f625793fba2aa61177d5739baa0007ada94ef5102746bbff3367843327"
     }
   },
   "elevator_ding": {
@@ -44,6 +194,51 @@
       "mp3": "147ec706ef47055511fe0674765eb8acbbd361fba4bd3db49ef73f2d8d53a845"
     }
   },
+  "endless_best": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A short celebratory sparkle, a quick rising twinkle of glittering chimes, bright, no music, no voice",
+    "seed": 508044592,
+    "steps": 8,
+    "take": 2,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "48aa77a37ba096bd8629019dcac4e8f22a6e6eb82468b15dc24db1c745171079",
+      "mp3": "adb78c9543370790c3bf435c7c7c7f5aca01581246dd2c11c0c241a400bb9724"
+    }
+  },
+  "gym_overcharge": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A big heroic energy pulse, a loud gym bell ring and heavy dumbbell clank with a rising power surge, bold, dry, no reverb, no music, no voice",
+    "seed": 339390004,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "7d35fc784ed94640f5459aeff170c72d18b8acb0120c2c981df99e9c0d0a9cbb",
+      "mp3": "0cb9df9413c6a1cacacbc02c95de2148738212cd9c34cf81ccf0e7f931323e6e"
+    }
+  },
+  "gym_pulse": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A rhythmic energy pulse, a gym bell ring with a metal dumbbell clank, short, punchy, dry, no reverb, no music, no voice",
+    "seed": 687584401,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "2220afa25f35ee9f9ee9e225619799f9c0acade8559a8a8b274e6b056c8705db",
+      "mp3": "4b5a3a38dd28cbffa59a5391fbb19f8e0a09aa480627ed399c2f035ec4d39ebd"
+    }
+  },
   "kill_pop": {
     "ai_generated": true,
     "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
@@ -72,6 +267,66 @@
     "sha256": {
       "ogg": "12a84dc511567b562d455abd40e2d3aba0ba56d76aad9e8b73e337e84dbb20d4",
       "mp3": "19eccd8550f65c2e2115d5e68954bd46057d48e9dce78b4d15848d2c744da595"
+    }
+  },
+  "repair_tick": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A small hammer tap and a ratchet bolt tightening click, light metal, very short, dry, no reverb, no music, no voice",
+    "seed": 28213695,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "0b145a7d85e4946d4f16d241ef13e30c898243438a50aa4513e902628aa2549c",
+      "mp3": "e72459e6cfcb476d7005ad38105d342315919f7823e32c6956865c716b1f6f7d"
+    }
+  },
+  "scrapper_die": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A metallic clunk and rattle of a scrap metal robot collapsing, cans clattering, quick decay, dry, no reverb, no music, no voice",
+    "seed": 630283267,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "2a728e86804b029b46d11256b015e1830475814b9148c16391296ce76d948151",
+      "mp3": "2a2933a34f70057d376fd9f169d71ebf5aa6ea410e88045e53a729b3e65dc24b"
+    }
+  },
+  "scrapper_heal": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A short metallic mending tick, a small wrench tap with a light repair chirp, quick, dry, no reverb, no music, no voice",
+    "seed": 497985268,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "633d9e47f4e85a94e64da89d498cfb12139888bd4ef5e9d0b6088895799743d0",
+      "mp3": "d52c0614c8971301c1c12ec6548c4971ebb671fd3ec655ed0708b54fe8a4ca7f"
+    }
+  },
+  "scrapper_hit": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A metal tin can clatter hit, a light tinny clang of scrap metal, short, dry, no reverb, no music, no voice",
+    "seed": 936829074,
+    "steps": 8,
+    "take": 0,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "d91d961868847aaf46a5f381e9d158cb6cc5c36b1380be774fe98d1ee9fafc8e",
+      "mp3": "1d31b196db88efe4bc266643a5ebab25f15111d103dbbca3717beef4b0f62afe"
     }
   },
   "shot_bowling": {
@@ -162,6 +417,51 @@
     "sha256": {
       "ogg": "467e7d4fc293687db3ce00f50c240c6d8db939f4d751da4088b792e327166761",
       "mp3": "35939e7daa63fb30a8e8908dc53cfe1c20cb74c3278985d8836c199221176528"
+    }
+  },
+  "tower_grows": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A building construction creak of wood and steel beams followed by a satisfying heavy thunk of something locking into place, dry, no reverb, no music, no voice",
+    "seed": 503505103,
+    "steps": 8,
+    "take": 2,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "d7f9816de3636ce9c271539393cec64c99e665b44342be12a24fa00f4a740c71",
+      "mp3": "dbcaaca2e79c8b099d17e568496ab67931d120de14cc1f87e6320a04a02112e5"
+    }
+  },
+  "upgrade_tier3": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A grand bright upgrade chime, a rising shimmering bell arpeggio with a sparkling finish, majestic, no music, no voice",
+    "seed": 943147395,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "93b268a4386ebae6fcb929299ecff2f6de7048aa5a3dba652b848b873d63da67",
+      "mp3": "685815b2300908e5b6dea4479a65c78eeedb6ddffee8f5a75740052273a74f25"
+    }
+  },
+  "wave_warning": {
+    "ai_generated": true,
+    "model": "Stable Audio 3 Small-SFX (optimized/tflite, backend default precision)",
+    "code": "Stability-AI/stable-audio-3@4007b6f",
+    "prompt": "TrackType: SFX, A short urgent siren, two rising and falling alarm sweeps, sharp and clear, dry, no music, no voice",
+    "seed": 187803219,
+    "steps": 8,
+    "take": 1,
+    "generated_on": "2026-12-20",
+    "licence": "Weights: Stability AI Community License (https://stability.ai/license). T5Gemma text encoder from Google (Gemma terms). Confirm current terms before release.",
+    "sha256": {
+      "ogg": "025200000fda6b98662bf598ce6fb01d1d21dcdf0a1995d09658afe2e27b185c",
+      "mp3": "bc3dd2819a217d99d7fffa9662203e5174fc0d84b82a5be19562e4822e049ec9"
     }
   }
 }

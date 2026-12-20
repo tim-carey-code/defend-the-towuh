@@ -12,7 +12,7 @@ import type { PlayScene } from '../PlayScene.ts';
 
 const HOLD_MS = 350; // a finger resting this long is asking, not buying
 /** What each shop is good at, in a few letters: the touch cards have no room for the full blurb. */
-const TRAIT: Record<FloorKind, string> = { pizza: 'splash', laundry: 'chain zap', bowling: 'vs armor', pigeon: 'flyers' };
+const TRAIT: Record<FloorKind, string> = { pizza: 'splash', laundry: 'chain zap', bowling: 'vs armor', pigeon: 'flyers', freezer: 'slows', gym: 'boosts' };
 
 export class BuildBar {
   readonly ui: Ui;

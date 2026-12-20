@@ -13,6 +13,10 @@ const PIGEON_FILES = [1, 2, 3].map((n) => `${PIGEON_CUE}_splat_${n}`);
 const SINGLE = [
   'shot_pizza', 'shot_laundry', 'shot_bowling',
   'kill_pop', 'elevator_ding', 'overcharge_start', 'door_hit', 'empty_warning',
+  // Campaign and endless: the two new shops, the Scrapper, the bosses, and the moments between waves.
+  'cold_shot', 'cold_slow', 'gym_pulse', 'gym_overcharge', 'scrapper_heal', 'scrapper_hit', 'scrapper_die',
+  'boss_landlord_intro', 'boss_inspector_intro', 'boss_crew_intro', 'boss_hit', 'boss_defeated', 'boss_leak',
+  'wave_warning', 'early_call', 'repair_tick', 'upgrade_tier3', 'campaign_clear', 'endless_best', 'tower_grows',
 ];
 
 /** The names game code passes to play(). */
@@ -24,6 +28,12 @@ export const SOUNDS: readonly string[] = [...SINGLE, ...PIGEON_FILES];
 const VOLUME: Record<string, number> = {
   shot_laundry: 0.5, shot_bowling: 0.55, shot_pigeon: 0.5, shot_pizza: 0.5,
   kill_pop: 0.4, elevator_ding: 0.5, overcharge_start: 0.6, door_hit: 0.9, empty_warning: 0.55,
+  // Levelled to the older sounds from each file's RMS (sfx-credits.json), since no one has heard them yet.
+  cold_shot: 0.27, cold_slow: 0.4, gym_pulse: 0.9, gym_overcharge: 0.29,
+  scrapper_heal: 0.56, scrapper_hit: 0.38, scrapper_die: 0.3, boss_landlord_intro: 0.19,
+  boss_inspector_intro: 0.13, boss_crew_intro: 0.23, boss_hit: 0.24, boss_defeated: 0.27,
+  boss_leak: 0.15, wave_warning: 0.12, early_call: 0.57, repair_tick: 0.94,
+  upgrade_tier3: 0.3, campaign_clear: 0.2, endless_best: 0.23, tower_grows: 0.32,
 };
 const FAST = new Set(['shot_laundry', 'shot_bowling', 'shot_pizza', 'kill_pop', PIGEON_CUE]);
 // Least time between two plays of one cue, in ms. An overcharged coop fires every 267 ms: at 240 a single

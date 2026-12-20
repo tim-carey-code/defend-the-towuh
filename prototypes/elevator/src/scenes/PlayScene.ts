@@ -328,6 +328,7 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     const aim = aims[0]!;
+    if (ev.kind === 'gym') return; // the Gym never shoots
     const key = `shot_${ev.kind}` as const;
     const s = this.art(key, from.x, from.y, D.shot);
     if (ev.kind === 'pigeon') s.setFlipX(side === -1);

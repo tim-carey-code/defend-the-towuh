@@ -43,5 +43,16 @@
   "ui_card_pigeon": "3f000d7de3441fe7",
   "ui_bullet": "b71a95249c21e53b",
   "ui_logo": "1b5b86c60fd3b258",
-  "ui_icons": "5e3ca2fe223c0e97"
+  "ui_icons": "5e3ca2fe223c0e97",
+  "floor_freezer": "29977ff79b752565",
+  "floor_gym": "d793718d6a301d63",
+  "ui_card_freezer": "addd4cc581bed1ec",
+  "ui_card_gym": "60d58f0e298bcb13",
+  "scrapper": "aebf9c713ed4e140",
+  "landlord": "3f5926014c7f8a39",
+  "inspector": "28a8e5d648e2ecea",
+  "crew": "3842579153b8f918",
+  "icon_freezer": "d0deaaa8ce62e135",
+  "icon_gym": "a18ab70952801f61",
+  "shot_freezer": "836c808c1f357ebd"
 }

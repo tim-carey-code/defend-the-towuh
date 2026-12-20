@@ -13,6 +13,8 @@ const ROOMS = {
   laundry: ['l', 'k', 'm', 'm', 'l', 'n'],
   bowling: ['o', '2', 'p', 'p', 'o', 'v'],
   pigeon: ['r', '2', 's', 's', 'r', 'i'],
+  freezer: ['9', '8', 'n', 'a', '9', 'b'],
+  gym: ['4', '3', 'f', '5', '4', 'g'],
 };
 
 /** One tower floor: brick edges, tinted room, sign board, charge slot and elevator shaft. */
@@ -24,6 +26,8 @@ function room(g, args) {
   if (kind === 'pizza') for (let y = 2; y < 27; y += 4) for (let x = 3; x < 86; x++) if (x % 6 === (y % 8 === 2 ? 0 : 3)) g.rect(x, y, 1, 3, shade);
   if (kind === 'laundry') { for (let x = 8; x < 86; x += 6) g.rect(x, 1, 1, 26, shade); for (let y = 6; y < 27; y += 6) g.rect(3, y, 83, 1, shade); }
   if (kind === 'bowling') for (let y = 2; y < 27; y += 5) for (let x = 5 + (y % 2) * 4; x < 86; x += 8) { g.rect(x, y, 2, 1, shade); g.rect(x + 1, y + 1, 2, 1, shade); }
+  if (kind === 'freezer') { for (let x = 6; x < 86; x += 8) g.rect(x, 1, 1, 26, shade); for (let y = 2; y < 27; y += 5) for (let x = 3; x < 86; x += 8) g.set(x + 3, y, lit ? 'b' : 'a'); }
+  if (kind === 'gym') { for (let y = 5; y < 27; y += 7) g.rect(3, y, 83, 1, shade); for (let x = 3; x < 86; x += 12) g.rect(x, 1, 1, 26, shade); }
   if (kind === 'pigeon') for (let x = 7; x < 86; x += 5) g.rect(x, 1, 1, 26, shade);
   g.rect(3, 1, 83, 1, trim);
   g.rect(3, 26, 83, 1, shade);
@@ -267,7 +271,7 @@ function uifocus(g) {
   for (let y = 2; y < g.h - 2; y++) for (let x = 2; x < g.w - 2; x++) g.set(x, y, '.');
 }
 
-const SHOPS = { pizza: ['e', 'b', 'd'], laundry: ['m', 'b', 'l'], bowling: ['p', 'j', 'o'], pigeon: ['s', 'b', 'r'] };
+const SHOPS = { pizza: ['e', 'b', 'd'], laundry: ['m', 'b', 'l'], bowling: ['p', 'j', 'o'], pigeon: ['s', 'b', 'r'], freezer: ['n', 'b', 'm'], gym: ['f', 'g', 'c'] };
 /** A shopfront build card: striped awning with a scalloped hem over a dark window. */
 function uicard(g, [kind]) {
   const [a, b, dark] = SHOPS[kind];

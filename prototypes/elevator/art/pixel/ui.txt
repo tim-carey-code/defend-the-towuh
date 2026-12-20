@@ -31,6 +31,10 @@ sprite ui_card_bowling size=118x46 origin=0,0
 frame gen.uicard@0,0:bowling
 sprite ui_card_pigeon size=118x46 origin=0,0
 frame gen.uicard@0,0:pigeon
+sprite ui_card_freezer size=118x46 origin=0,0
+frame gen.uicard@0,0:freezer
+sprite ui_card_gym size=118x46 origin=0,0
+frame gen.uicard@0,0:gym
 sprite ui_bullet size=16x16 origin=0.5,0.5
 frame gen.uibullet@0,0:next
 frame gen.uibullet@0,0:now
