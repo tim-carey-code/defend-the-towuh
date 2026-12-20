@@ -3,20 +3,21 @@ import type Phaser from 'phaser';
 import { CHARGE_SECONDS, FLOORS, MAX_TIER, OVERCHARGE_RATE, UPGRADE_DAMAGE_BONUS, UPGRADES } from '../../sim/config.ts';
 import { canSell, damageScale, floorRange, floorStats, sellValue, upgradeCost } from '../../sim/sim.ts';
 import type { Run } from '../../sim/sim.ts';
+import { isTouchUi } from '../../ui/device.ts';
 import { COLOR } from '../../ui/theme.ts';
 import { Ui } from '../../ui/widgets.ts';
 import type { Button } from '../../ui/widgets.ts';
-import { PANEL } from '../layout.ts';
+import { PANEL, TOUCH_PANEL } from '../layout.ts';
 import type { PlayScene } from '../PlayScene.ts';
 
 const CONFIRM_MS = 2500; // how long "Sure?" waits for the second click
 const DOUBLE_MS = 300; // a second click this soon is a double-click, not an answer
-const { x: X, y: Y, w: W } = PANEL;
 const num = (v: number) => (v >= 100 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, ''));
 
 export class FloorPanel {
   readonly ui: Ui;
   private readonly play: PlayScene;
+  private readonly touch = isTouchUi();
   private readonly title: Phaser.GameObjects.Text;
   private readonly sub: Phaser.GameObjects.Text;
   private readonly stars: Phaser.GameObjects.Sprite[];
@@ -36,6 +37,27 @@ export class FloorPanel {
     this.play = play;
     const ui = this.ui = new Ui(scene);
     const act = (fn: () => void) => () => { if (play.touchable) fn(); };
+    if (this.touch) {
+      const { x: X, y: Y, w: W, h: H } = TOUCH_PANEL;
+      ui.panel(X, Y, W, H);
+      this.title = ui.text(X + 18, Y + 14, 32);
+      this.stars = Array.from({ length: MAX_TIER }, (_, i) => ui.icon('star', X + W - 160 + i * 28, Y + 36));
+      ui.button({ x: X + W - 100, y: Y + 8, w: 92, h: 92, size: 34, text: 'x', onClick: () => { play.selected = null; } });
+      this.sub = ui.text(X + 18, Y + 62, 20, '', { body: true, color: COLOR.dim });
+      this.rows = [0, 1, 2, 3, 4].map((i) => {
+        const y = Y + 106 + i * 32;
+        return { name: ui.text(X + 18, y, 21, '', { body: true, color: COLOR.dim }), now: ui.text(X + 210, y - 1, 23), next: ui.text(X + 330, y - 1, 23, '', { color: COLOR.good }) };
+      });
+      this.upNote = ui.text(X + W / 2, Y + 268, 19, '', { body: true, ox: 0.5, color: COLOR.dim });
+      this.up = ui.button({ x: X + 10, y: Y + 298, w: W - 20, h: 96, size: 30, color: 'green', onClick: act(() => this.upgrade()) });
+      const b = (i: number, o: { text?: string; onClick: () => void }) => ui.button({ x: X + 10 + i * 160, y: Y + 400, w: 156, h: 94, size: 22, ...o });
+      this.lower = b(0, { text: 'Move down', onClick: act(() => play.move(-1)) });
+      this.higher = b(1, { text: 'Move up', onClick: act(() => play.move(1)) });
+      this.sellBtn = b(2, { onClick: act(() => this.sell()) });
+      ui.show(false);
+      return;
+    }
+    const { x: X, y: Y, w: W } = PANEL;
     ui.panel(X, Y, W, PANEL.h);
     this.title = ui.text(X + 20, Y + 18, 28);
     this.stars = Array.from({ length: MAX_TIER }, (_, i) => ui.icon('star', X + W - 108 + i * 28, Y + 34));
@@ -107,7 +129,7 @@ export class FloorPanel {
     if (!floor) { this.armed = null; return; }
     const def = FLOORS[floor.kind];
     this.title.setText(def.name);
-    this.sub.setText(`Floor ${level + 1} of ${run.floors.length}.  Tier ${floor.tier} of ${MAX_TIER}.  ${def.hits === 'air' ? 'Hits flyers only.' : 'Hits walkers only.'}`);
+    this.sub.setText(`Floor ${level + 1} of ${run.floors.length}.  ${this.touch ? '' : `Tier ${floor.tier} of ${MAX_TIER}.  `}${def.hits === 'air' ? 'Hits flyers only.' : 'Hits walkers only.'}`);
     this.stars.forEach((s, i) => s.setAlpha(i < floor.tier ? 1 : 0.25));
 
     const cost = upgradeCost(run, level);
@@ -146,8 +168,8 @@ export class FloorPanel {
     const sure = this.sure;
     const can = canSell(run, level);
     this.sellBtn.setEnabled(can).setColor(sure ? 'red' : 'purple')
-      .setText(!can ? 'Your last floor' : sure ? `Sure? $${sellValue(run, level)}` : `Sell $${sellValue(run, level)}`);
-    if (this.armed && !this.sellBtn.hovered && this.byPointer) this.armed = null;
+      .setText(!can ? (this.touch ? 'Last floor' : 'Your last floor') : sure ? `Sure? $${sellValue(run, level)}` : `Sell $${sellValue(run, level)}`);
+    if (!this.touch && this.armed && !this.sellBtn.hovered && this.byPointer) this.armed = null;
     this.byPointer = this.sellBtn.hovered;
   }
   private byPointer = false; // the pointer was on Sell last frame: leaving it takes the question back

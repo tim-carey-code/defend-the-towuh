@@ -13,7 +13,59 @@ const ART_LINES = [
   'Everything else (code, layout, design): this prototype.',
 ];
 
-export function creditsScreen({ ui, play, go }: ScreenContext): Built {
+/** Bigger text that wraps instead of being cut, so two tracks to a page. */
+function touchCredits({ ui, play, go }: ScreenContext): Built {
+  const { tracks } = play.music;
+  const left = 70, wide = 1140, perPage = 2, music = Math.ceil(tracks.length / perPage), pages = music + 2;
+  let page = 0;
+  let sheet = new Ui(ui.scene, ui.depth);
+  ui.panel(30, 6, 1220, 708);
+  ui.text(left, 20, 38, 'Credits');
+  const label = ui.text(640, 654, 24, '', { ox: 0.5, oy: 0.5, color: COLOR.dim });
+  const render = () => {
+    sheet.destroy();
+    sheet = new Ui(ui.scene, ui.depth);
+    label.setText(`Page ${page + 1} of ${pages}`);
+    let y = 84;
+    const line = (text: string, color: string = COLOR.text) => {
+      const t = sheet.text(left, y, 21, text, { body: true, color, wrap: wide });
+      t.setWordWrapWidth(wide, true); // links have no spaces to break at
+      y += t.height + 6;
+    };
+    const head = (text: string) => { fit(sheet.text(left, y, 27, '', { color: COLOR.gold }), text, wide); y += 42; };
+    if (page < music) {
+      const first = page * perPage, list = tracks.slice(first, first + perPage);
+      for (const t of list) {
+        head(`${t.title}  by  ${t.artist}`);
+        line(`Credit: ${t.creditLine || `${t.title} by ${t.artist}`}`);
+        line(`Licence: ${t.license}${t.licenseUrl ? `   ${t.licenseUrl}` : ''}`);
+        if (!t.sourceUrl || !t.creditLine.includes(t.sourceUrl)) line(`Source: ${t.sourceUrl || 'not recorded'}`, COLOR.dim);
+        y += 26;
+      }
+    } else if (page === music) {
+      head('Sound effects');
+      SFX_LINES.forEach((l) => line(l));
+      y += 26;
+      head('Music');
+      line(tracks.length ? `${tracks.length} tracks on the earlier pages, each credited to its artist under its own licence.` : 'No music is installed.');
+    } else {
+      head('Art');
+      ART_LINES.forEach((l) => line(l));
+    }
+  };
+  const turn = (by: number) => { page = (page + by + pages) % pages; render(); };
+  render();
+  const b = (x: number, text: string, onClick: () => void, green = false) => ui.button({ x, y: 606, w: 220, h: 96, size: 28, text, color: green ? 'green' : 'purple', onClick });
+  return {
+    controls: [b(1018, 'Close', () => go.back(), true), b(42, 'Prev', () => turn(-1)), b(270, 'Next', () => turn(1))],
+    key: (k) => { if (k !== 'ArrowLeft' && k !== 'ArrowRight') return false; turn(k === 'ArrowRight' ? 1 : -1); return true; },
+    destroy: () => sheet.destroy(),
+  };
+}
+
+export function creditsScreen(c: ScreenContext): Built {
+  if (c.touch) return touchCredits(c);
+  const { ui, play, go } = c;
   const { tracks } = play.music;
   const pages = Math.ceil(tracks.length / PER_PAGE) + 1; // the last one is sound effects and art
   const left = 84, wide = 1112;

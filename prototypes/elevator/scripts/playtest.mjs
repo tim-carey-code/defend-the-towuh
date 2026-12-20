@@ -755,6 +755,8 @@ try {
     assert.equal(m.history.length, 1);
     await untilMusic((m) => m.preloaded && m.preloaded !== m.trackId);
     m = await musicNow();
+    // The player can name the next track a moment before its request gets here.
+    if (!REAL_MUSIC) for (let i = 0; i < 100 && new Set(askedMusic.filter((n) => n.endsWith('.ogg'))).size < 2; i++) await page.waitForTimeout(30);
     if (!REAL_MUSIC) assert.deepEqual([...new Set(askedMusic.filter((n) => n.endsWith('.ogg')))].sort(), [...new Set([...m.history, m.preloaded])].map((i) => `${i}.ogg`).sort(), `only the current and the next track are fetched: ${askedMusic} vs ${JSON.stringify(m)}`);
     await untilMusic((m) => Math.abs(m.volume - 0.25) < 0.02, null, 8000); // the default step 5 is 0.25 once faded in
     await enter();

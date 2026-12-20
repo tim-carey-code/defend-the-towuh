@@ -3,6 +3,7 @@ import { ENEMIES, FLOORS, MAX_FLOORS, MAX_TIER, STEP } from '../sim/config.ts';
 import type { EnemyKind, FloorKind, Side } from '../sim/config.ts';
 import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, upgradeCost, upgradeFloor } from '../sim/sim.ts';
 import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
+import { isTouchUi } from '../ui/device.ts';
 import { FONT_FILE } from '../ui/theme.ts';
 import { ScreenStack } from '../ui/stack.ts';
 import type { ScreenId } from './Screens.ts';
@@ -98,7 +99,8 @@ export class PlayScene extends Phaser.Scene {
       this.floorZones.push(this.add.zone(W / 2, floorY(i), TOWER_W, FLOOR_H).setInteractive()
         .on('pointerdown', () => { if (this.touchable && i < this.run.floors.length) this.pick(i); })
         .on('pointerover', () => { this.hovered = i; })
-        .on('pointerout', () => { if (this.hovered === i) this.hovered = -1; }));
+        .on('pointerout', () => { if (this.hovered === i) this.hovered = -1; })
+        .on('pointerup', (p: Phaser.Input.Pointer) => { if (p.wasTouch) this.hovered = -1; })); // a lifted finger points at nothing
     }
 
     const kb = this.input.keyboard!;
@@ -260,7 +262,7 @@ export class PlayScene extends Phaser.Scene {
   /** Text that rises and fades, with a coin beside it for money. */
   private float(text: string, x: number, y: number, rise: number, time: number, size: number, color: string, coin = false): void {
     const label = this.add.text(x, y, text, {
-      fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#14101f', strokeThickness: size > 20 ? 6 : 4,
+      fontFamily: FONT, fontSize: `${isTouchUi() && size < 24 ? 24 : size}px`, fontStyle: 'bold', color, stroke: '#14101f', strokeThickness: size > 20 ? 6 : 4,
     }).setOrigin(0.5).setDepth(D.text);
     const c = coin ? this.art('coin', x - label.width / 2 - 10, y, D.text) : undefined;
     this.addFx(time, (t) => {

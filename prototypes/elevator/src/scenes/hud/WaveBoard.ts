@@ -3,31 +3,36 @@ import type Phaser from 'phaser';
 import { animFrame, snap } from '../../art/index.ts';
 import { ENEMIES, FLOORS, WAVES } from '../../sim/config.ts';
 import type { EnemyKind } from '../../sim/config.ts';
+import { isTouchUi } from '../../ui/device.ts';
 import { COLOR } from '../../ui/theme.ts';
 import { Ui } from '../../ui/widgets.ts';
 import type { PlayScene } from '../PlayScene.ts';
 
-const X = 16, Y = 76, ROW = 62, TOP = 56;
-const LEFT = X + 258, RIGHT = X + 346; // the two count columns
+const X = 16;
+// l and r are the centres of the two count columns.
+const SMALL = { y: 76, w: 400, row: 62, top: 56, l: X + 258, r: X + 346, title: 22, side: 14, name: 19, trait: 13, n: 24, wrap: 140 };
+const BIG = { y: 108, w: 496, row: 74, top: 60, l: X + 350, r: X + 444, title: 28, side: 20, name: 25, trait: 20, n: 34, wrap: 0 };
 
 export class WaveBoard {
   readonly ui: Ui;
   private readonly play: PlayScene;
   private readonly board: ReturnType<Ui['panel']>;
   private readonly rows;
+  private readonly z = isTouchUi() ? BIG : SMALL;
 
   constructor(scene: Phaser.Scene, play: PlayScene) {
     this.play = play;
     const ui = this.ui = new Ui(scene);
-    this.board = ui.panel(X, Y, 400, TOP + 4 * ROW);
-    ui.text(X + 18, Y + 18, 22, 'Coming next');
-    for (const [x, side] of [[LEFT, 'From left'], [RIGHT, 'From right']] as const) ui.text(x, Y + 24, 14, side, { body: true, ox: 0.5, color: COLOR.dim });
+    const { z } = this;
+    this.board = ui.panel(X, z.y, z.w, z.top + 4 * z.row);
+    ui.text(X + 18, z.y + 18, z.title, 'Coming next');
+    for (const [x, side] of [[z.l, 'From left'], [z.r, 'From right']] as const) ui.text(x, z.y + 24, z.side, z === BIG ? side.slice(5) : side, { body: true, ox: 0.5, color: COLOR.dim });
     this.rows = [0, 1, 2, 3].map((i) => {
-      const y = Y + TOP + i * ROW;
+      const y = z.y + z.top + i * z.row;
       return {
         y, art: ui.art('goon', X + 48, y),
-        name: ui.text(X + 94, y + 4, 19), trait: ui.text(X + 94, y + 27, 13, '', { body: true, color: COLOR.dim, wrap: 140 }),
-        l: ui.text(LEFT, y + 26, 24, '', { ox: 0.5, oy: 0.5 }), r: ui.text(RIGHT, y + 26, 24, '', { ox: 0.5, oy: 0.5 }),
+        name: ui.text(X + 94, y + 4, z.name), trait: ui.text(X + 94, y + z.name + 8, z.trait, '', { body: true, color: COLOR.dim, wrap: z.wrap }),
+        l: ui.text(z.l, y + 26, z.n, '', { ox: 0.5, oy: 0.5 }), r: ui.text(z.r, y + 26, z.n, '', { ox: 0.5, oy: 0.5 }),
       };
     });
   }
@@ -41,7 +46,7 @@ export class WaveBoard {
       totals.set(kind, t);
     }
     const list = [...totals];
-    this.board.resize(TOP + list.length * ROW + 8);
+    this.board.resize(this.z.top + list.length * this.z.row + 8);
     this.rows.forEach((row, i) => {
       const entry = list[i];
       for (const o of [row.art, row.name, row.trait]) o.setVisible(!!entry);

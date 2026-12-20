@@ -3,10 +3,13 @@ import Phaser from 'phaser';
 import { FLOOR_KINDS } from '../sim/config.ts';
 import type { Run } from '../sim/sim.ts';
 import { BuildBar } from './hud/BuildBar.ts';
+import { FloorButtons } from './hud/FloorButtons.ts';
 import { FloorPanel } from './hud/FloorPanel.ts';
 import { TipSign } from './hud/TipSign.ts';
 import { TopBar } from './hud/TopBar.ts';
+import { TouchTopBar } from './hud/TouchTopBar.ts';
 import { WaveBoard } from './hud/WaveBoard.ts';
+import { isTouchUi } from '../ui/device.ts';
 import type { PlayScene } from './PlayScene.ts';
 import { Screens } from './Screens.ts';
 
@@ -14,7 +17,8 @@ const END_DELAY = 900; // let the last hit be seen before the results cover it
 
 export class HudScene extends Phaser.Scene {
   private play!: PlayScene;
-  private top!: TopBar;
+  private top!: TopBar | TouchTopBar;
+  private floors: FloorButtons | null = null; // touch only
   private board!: WaveBoard;
   private bar!: BuildBar;
   private panel!: FloorPanel;
@@ -27,7 +31,9 @@ export class HudScene extends Phaser.Scene {
   create(): void {
     this.play = this.scene.get('play') as PlayScene;
     this.screens = new Screens(this, this.play);
-    this.top = new TopBar(this, this.play, this.screens);
+    const touch = isTouchUi();
+    this.top = new (touch ? TouchTopBar : TopBar)(this, this.play, this.screens);
+    this.floors = touch ? new FloorButtons(this, this.play) : null;
     this.board = new WaveBoard(this, this.play);
     this.bar = new BuildBar(this, this.play);
     this.panel = new FloorPanel(this, this.play);
@@ -81,10 +87,13 @@ export class HudScene extends Phaser.Scene {
     this.top.ui.show(!title);
     this.board.ui.show(building);
     this.bar.ui.show(building);
+    const fighting = !title && run.phase === 'fight';
+    this.floors?.ui.show(fighting);
+    if (fighting) this.floors?.update(now);
     if (!title) this.top.update(now);
     if (building) { this.board.update(now); this.bar.update(); }
     this.panel.update();
-    this.tip.update(!title, now);
+    this.tip.update(!title && !this.bar.explaining, now);
     screens.update();
   }
 }
