@@ -1,0 +1,112 @@
+# Tower pieces that are not rooms. door faces right (x0 touches the wall): frame 0 shut, 1 being hit.
+sprite roof size=118x52 origin=0.5,1
+part tower
+...........hh...........
+..........hffC..........
+........hhfffCC.........
+......hhffffffCCC.......
+....hhfffffffffCCCC.....
+..hhfffffffffffffCCCC...
+.CCCCCCCCCCCCCCCCCCCCC..
+..hgffhfffhfffhffCffCC..
+..hgffhfffhfffhffCffCC..
+..88888888888888888888..
+..hgffhfffhfffhffCffCC..
+..hgffhfffhfffhffCffCC..
+..hgffhfffhfffhffCffCC..
+..hgffhfffhfffhffCffCC..
+..88888888888888888888..
+..hgffhfffhfffhffCffCC..
+..hgffhfffhfffhffCffCC..
+..hgffhfffhfffhffCffCC..
+.8888888888888888888888.
+...99...9......8...88...
+...99....9....8....88...
+...99.....9..8.....88...
+...99......98......88...
+...99......89......88...
+...99.....8..9.....88...
+...99....8....9....88...
+...99999999999999998888.
+part pigeon
+.......aaa..
+......aa0aa.
+......aaaagg
+......srsa..
+.....ppssa..
+999999aaaa..
+.9889aaaaaa.
+..9998aaaaa.
+88.999aaaa..
+....9aaa....
+.....e.e....
+part antenna
+......e......
+......9......
+a.....9.....a
+a99999999999a
+a.....9.....a
+......9......
+..a...9...a..
+..a9999999a..
+..a...9...a..
+......9......
+......9......
+......9......
+.....999.....
+....9.9.9....
+...9..9..9...
+part dish
+..9999....
+..9889....
+aaaaaaaaaa
+abbbbbbb99
+ab0808ba99
+ab8080ba99
+ab0808ba99
+aaaaaaaa99
+.8......8.
+frame tower@12,16:o antenna@52,26:o dish@72,32:o pigeon@37,33:o gen.parapet@0,0
+
+sprite door size=14x26 fps=10 origin=0,1
+part awning
+999999999999
+ddbbddbbddbb
+ddbbddbbddbb
+ddbbddbbddbb
+cdabcdabcdab
+.d..b..d..b.
+part door
+5555555
+5rrrrr5
+5rnnnr5
+5rnnnr5
+5rnnnr5
+5rrrrr5
+5rrrir5
+5rrrir5
+5rrrrr5
+5rsssr5
+5rsssr5
+5rrrrr5
+5555555
+part step
+aaaaaaaaaa
+5555555555
+44444444444
+part burst
+i...j...
+.ij.j.i.
+..jjjj..
+jjjbbjjj
+..jjjj..
+.i.j.ij.
+i..j...i
+frame door@0,10 awning@0,3:o step@0,23
+frame door@1,10:m=rd+se+nj+5b awning@1,4:o step@0,23 burst@5,11
+
+sprite scaffold size=110x33 origin=0,0
+frame gen.scaffold@0,0
+
+sprite lot size=134x33 origin=0.5,1
+frame gen.lot@0,0

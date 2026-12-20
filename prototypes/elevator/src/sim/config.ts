@@ -8,7 +8,18 @@ export const STEP = 1 / 60;
 export const SPAWN_DIST = 530; // how far from the tower wall enemies start
 export const MAX_FLOORS = 6;
 export const START_GOLD = 220;
+// Share of the price you get back for a floor that has fought. One that has not sells at full price.
+// Above 0.72, trading a used bowling alley for a pigeon coop would pay the player.
+export const SELL_REFUND = 0.7;
 export const TOWER_HP = 20;
+
+// Floor upgrades: a gold sink for the late waves. Build phase only, per floor, kept through swaps.
+export const MAX_TIER = 2;
+// Price of tier 1 and tier 2 as a share of the floor's cost.
+export const UPGRADE_COST_SHARE = [0.7, 1.2] as const;
+// Every upgrade also adds this much damage, on top of the kind's own improvement.
+export const UPGRADE_DAMAGE_BONUS = 0.05;
+
 
 export const ELEVATOR_SECONDS_PER_FLOOR = 0.5;
 export const OVERCHARGE_RATE = 2.5; // fire rate multiplier
@@ -49,10 +60,38 @@ export const FLOORS: Record<FloorKind, FloorDef> = {
     damage: 34, rate: 0.6, range: 240, hits: 'ground', ignoresArmor: true, color: 0x9b5de5,
   },
   pigeon: {
-    name: 'Pigeon Coop', blurb: 'air only', cost: 80,
+    name: 'Pigeon Coop', blurb: 'flyers only', cost: 80,
     damage: 12, rate: 1.5, range: 260, hits: 'air', color: 0x8ac926,
   },
 };
+export interface UpgradeStep {
+  label: string; // short, for a button
+  blurb: string;
+  damage?: number; // adds to the damage multiplier (0.25 is +25%)
+  rate?: number; // adds to the fire rate multiplier
+  splash?: number; // pixels of splash radius
+  chain?: number; // extra chain targets
+}
+// Each kind improves in its own way, per tier (index 0 is tier 1).
+export const UPGRADES: Record<FloorKind, readonly [UpgradeStep, UpgradeStep]> = {
+  pizza: [
+    { label: 'Wider splash', blurb: '+20 splash radius', splash: 20 },
+    { label: 'Huge splash', blurb: '+20 more splash radius', splash: 20 },
+  ],
+  laundry: [
+    { label: '+1 chain target', blurb: 'zaps one more enemy', chain: 1 },
+    { label: '+1 chain target', blurb: 'zaps one more enemy', chain: 1 },
+  ],
+  bowling: [
+    { label: '+20% damage', blurb: 'heavier balls', damage: 0.2 },
+    { label: '+20% damage', blurb: 'even heavier balls', damage: 0.2 },
+  ],
+  pigeon: [
+    { label: '+15% fire rate', blurb: 'hungrier birds', rate: 0.15 },
+    { label: '+15% fire rate', blurb: 'hungriest birds', rate: 0.15 },
+  ],
+};
+
 export const FLOOR_KINDS = Object.keys(FLOORS) as FloorKind[];
 
 export interface EnemyDef {
@@ -71,7 +110,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   goon: { name: 'Goon', blurb: 'basic', hp: 38, speed: 45, armor: 0, bounty: 4, doorDamage: 1, air: false, color: 0xf4a259 },
   scooter: { name: 'Scooter Kid', blurb: 'fast', hp: 26, speed: 115, armor: 0, bounty: 3, doorDamage: 1, air: false, color: 0xffe66d },
   mover: { name: 'Mover', blurb: 'armored', hp: 120, speed: 30, armor: 8, bounty: 10, doorDamage: 3, air: false, color: 0xa9b4c2 },
-  drone: { name: 'Drone', blurb: 'flying, only pigeons hit it', hp: 40, speed: 62, armor: 0, bounty: 6, doorDamage: 2, air: true, color: 0xff6b9d },
+  drone: { name: 'Drone', blurb: 'only pigeons hit it', hp: 40, speed: 62, armor: 0, bounty: 6, doorDamage: 2, air: true, color: 0xff6b9d },
 };
 
 export interface Group {

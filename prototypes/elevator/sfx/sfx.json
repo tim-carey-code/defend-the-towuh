@@ -15,9 +15,55 @@
       "prompt": "A heavy bowling ball striking wooden pins with a sharp crack and a low thud, short, dry, no reverb, no music",
       "max_seconds": 1.0
     },
-    "shot_pigeon": {
-      "prompt": "A quick flutter of pigeon wings with a soft coo, short and light, dry, no reverb, no music",
-      "max_seconds": 0.8
+    "shot_pigeon_slingshot_1": {
+      "prompt": "A single toy bow string twang and release, warm, low, short decay, dry, close microphone, no reverb, no music, no voice",
+      "duration": 1.0,
+      "max_seconds": 0.35,
+      "gain_db": -10.5
+    },
+    "shot_pigeon_slingshot_2": {
+      "prompt": "A single toy bow string twang and release, warm, low, short decay, dry, close microphone, no reverb, no music, no voice",
+      "duration": 1.0,
+      "max_seconds": 0.35,
+      "gain_db": -10.3
+    },
+    "shot_pigeon_slingshot_3": {
+      "prompt": "A single toy bow string twang and release, warm, low, short decay, dry, close microphone, no reverb, no music, no voice",
+      "duration": 1.0,
+      "max_seconds": 0.35,
+      "gain_db": -9.2
+    },
+    "shot_pigeon_splat_1": {
+      "prompt": "A single small wet splat of a soft blob landing on a flat surface, light and comic, dull, quick decay, dry, close microphone, no reverb, no music, no voice",
+      "max_seconds": 0.32,
+      "gain_db": -4
+    },
+    "shot_pigeon_splat_2": {
+      "prompt": "A single small wet splat of a soft blob landing on a flat surface, light and comic, dull, quick decay, dry, close microphone, no reverb, no music, no voice",
+      "max_seconds": 0.32
+    },
+    "shot_pigeon_splat_3": {
+      "prompt": "A single small wet splat of a soft blob landing on a flat surface, light and comic, dull, quick decay, dry, close microphone, no reverb, no music, no voice",
+      "max_seconds": 0.32,
+      "gain_db": -1.5
+    },
+    "shot_pigeon_swoosh_1": {
+      "prompt": "A very short gentle air swoosh passing by, soft breathy puff of wind, quick fade out, dry, close microphone, no reverb, no music, no voice",
+      "duration": 1.0,
+      "max_seconds": 0.4,
+      "gain_db": -10.2
+    },
+    "shot_pigeon_swoosh_2": {
+      "prompt": "A very short gentle air swoosh passing by, soft breathy puff of wind, quick fade out, dry, close microphone, no reverb, no music, no voice",
+      "duration": 1.0,
+      "max_seconds": 0.4,
+      "gain_db": -10.5
+    },
+    "shot_pigeon_swoosh_3": {
+      "prompt": "A very short gentle air swoosh passing by, soft breathy puff of wind, quick fade out, dry, close microphone, no reverb, no music, no voice",
+      "duration": 1.0,
+      "max_seconds": 0.4,
+      "gain_db": -12.9
     },
     "kill_pop": {
       "prompt": "A small crisp cartoon pop with a tiny coin clink, bright and very short, dry, no reverb, no music",

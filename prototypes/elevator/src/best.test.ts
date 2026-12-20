@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { isBetter, parseBest } from './best.ts';
+import type { Best } from './best.ts';
+
+const b = (won: boolean, wave: number, hp: number, kills: number): Best => ({ won, wave, hp, kills });
+describe('best run', () => {
+  it('ranks a win, then the wave, then health, then kills', () => {
+    const order = [b(true, 5, 20, 160), b(true, 5, 14, 161), b(true, 5, 14, 100), b(false, 5, 0, 150), b(false, 3, 0, 200), b(false, 3, 0, 60)];
+    order.forEach((x, i) => order.forEach((y, j) => expect(isBetter(x, y)).toBe(i < j)));
+    expect(isBetter(order[5]!, null)).toBe(true);
+  });
+  it('reads back what was saved and ignores junk', () => {
+    const x = b(true, 5, 14, 161);
+    expect(parseBest(JSON.stringify(x))).toEqual(x);
+    for (const junk of [null, '', 'nope', '5', '{}', '[]', '{"won":true}', '{"won":"yes","wave":1,"hp":1,"kills":1}', '{"won":true,"wave":-1,"hp":1,"kills":1}', '{"won":true,"wave":1.5,"hp":1,"kills":1}']) expect(parseBest(junk)).toBeNull();
+  });
+});

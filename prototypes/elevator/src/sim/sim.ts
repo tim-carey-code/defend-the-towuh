@@ -7,6 +7,10 @@ export interface Floor {
   kind: FloorKind;
   charge: number; // 0..1
   cooldown: number;
+  tier: number; // upgrades bought, 0..MAX_TIER
+  damage: number; // health this floor has taken off enemies, for the end screen only
+  kills: number;
+  fought: boolean; // has been through a fight, so it no longer sells at full price
 }
 export interface Enemy {
   id: number;
@@ -98,7 +102,7 @@ export function addFloor(run: Run, kind: FloorKind): boolean {
   const { cost } = C.FLOORS[kind];
   if (run.phase !== 'build' || run.floors.length >= C.MAX_FLOORS || run.gold < cost) return false;
   run.gold -= cost;
-  run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0 });
+  run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0, tier: 0, damage: 0, kills: 0, fought: false });
   return true;
 }
 
@@ -109,6 +113,79 @@ export function swapUp(run: Run, level: number): boolean {
   if (run.phase !== 'build' || !a || !b) return false;
   run.floors[level] = b;
   run.floors[level + 1] = a;
+  return true;
+}
+
+/** What a floor of this kind and tier actually does, before the height tradeoff. */
+export function floorStats(kind: FloorKind, tier: number) {
+  const def = C.FLOORS[kind];
+  const steps = C.UPGRADES[kind].slice(0, Math.max(0, Math.min(C.MAX_TIER, tier)));
+  const sum = (key: 'damage' | 'rate' | 'splash' | 'chain') => steps.reduce((t, s) => t + (s[key] ?? 0), 0);
+  return {
+    damage: def.damage * (1 + C.UPGRADE_DAMAGE_BONUS * steps.length + sum('damage')),
+    rate: def.rate * (1 + sum('rate')),
+    splash: def.splash ? def.splash + sum('splash') : 0,
+    chainTargets: def.chain ? def.chain.targets + sum('chain') : 0,
+  };
+}
+
+/** Text for the button that buys this tier (1 or 2). */
+export function upgradeInfo(kind: FloorKind, tier: number): { label: string; blurb: string } {
+  const step = C.UPGRADES[kind][tier - 1];
+  const bonus = `+${Math.round(C.UPGRADE_DAMAGE_BONUS * 100)}% damage`;
+  return step ? { label: step.label, blurb: `${step.blurb}, ${bonus}` } : { label: 'Maxed', blurb: '' };
+}
+
+/** Price of the next upgrade, or null at the top tier or with no such floor. */
+export function upgradeCost(run: Run, level: number): number | null {
+  const floor = run.floors[level];
+  if (!floor || floor.tier >= C.MAX_TIER) return null;
+  return Math.round(C.FLOORS[floor.kind].cost * C.UPGRADE_COST_SHARE[floor.tier]!);
+}
+
+export function canUpgrade(run: Run, level: number): boolean {
+  const cost = upgradeCost(run, level);
+  return run.phase === 'build' && cost !== null && run.gold >= cost;
+}
+
+export function upgradeFloor(run: Run, level: number): boolean {
+  if (!canUpgrade(run, level)) return false;
+  run.gold -= upgradeCost(run, level)!;
+  run.floors[level]!.tier++;
+  return true;
+}
+
+/** Everything paid for this floor: its price and its upgrades. */
+export function totalPaid(floor: Floor): number {
+  let paid = C.FLOORS[floor.kind].cost;
+  for (let t = 0; t < floor.tier; t++) paid += Math.round(C.FLOORS[floor.kind].cost * C.UPGRADE_COST_SHARE[t]!);
+  return paid;
+}
+
+/** Gold returned for selling this floor, or 0 if there is no such floor. */
+export function sellValue(run: Run, level: number): number {
+  const floor = run.floors[level];
+  if (!floor) return 0;
+  const paid = totalPaid(floor);
+  return floor.fought ? Math.floor(paid * C.SELL_REFUND + 1e-9) : paid;
+}
+
+/** Build phase only. Refuses a sale that would leave no floors and no way to buy one. */
+export function canSell(run: Run, level: number): boolean {
+  if (run.phase !== 'build' || !run.floors[level]) return false;
+  const cheapest = Math.min(...C.FLOOR_KINDS.map((k) => C.FLOORS[k].cost));
+  return run.floors.length > 1 || run.gold + sellValue(run, level) >= cheapest;
+}
+
+/** Sell a floor. The ones above drop a level, and the Super drops with them. */
+export function sellFloor(run: Run, level: number): boolean {
+  if (!canSell(run, level)) return false;
+  run.gold += sellValue(run, level);
+  run.floors.splice(level, 1);
+  const top = Math.max(0, run.floors.length - 1);
+  const drop = (at: number) => Math.min(top, at > level ? Math.max(level, at - 1) : at);
+  run.elevator.pos = drop(run.elevator.pos);
+  run.elevator.target = drop(run.elevator.target);
   return true;
 }
 
@@ -135,7 +212,7 @@ export function startWave(run: Run): boolean {
     })))
     .sort((a, b) => a.at - b.at);
   run.waveTime = 0;
-  for (const f of run.floors) { f.charge = 1; f.cooldown = 0; }
+  for (const f of run.floors) { f.charge = 1; f.cooldown = 0; f.fought = true; }
   setPhase(run, 'fight');
   return true;
 }
@@ -202,18 +279,20 @@ function updateFloor(run: Run, level: number, dt: number): void {
   floor.cooldown = Math.max(0, floor.cooldown - dt * (over ? C.OVERCHARGE_RATE : 1));
   const first = targets[0];
   if (floor.cooldown > 0 || !first) return;
-  floor.cooldown = 1 / def.rate;
+  const stats = floorStats(floor.kind, floor.tier);
+  floor.cooldown = 1 / stats.rate;
 
-  const damage = def.damage * damageScale(level);
+  const damage = stats.damage * damageScale(level);
   const hits: { enemy: Enemy; damage: number }[] = [{ enemy: first, damage }];
   const reachable = run.enemies.filter(
     (e) => e !== first && e.hp > 0 && e.side === first.side && C.ENEMIES[e.kind].air === C.ENEMIES[first.kind].air);
-  if (def.splash) {
-    const radius = def.splash;
+  if (stats.splash) {
+    const radius = stats.splash;
     for (const e of reachable) if (Math.abs(e.dist - first.dist) <= radius) hits.push({ enemy: e, damage });
   }
   if (def.chain) {
-    const { targets: max, reach, falloff } = def.chain;
+    const { reach, falloff } = def.chain;
+    const max = stats.chainTargets;
     let from = first;
     let power = damage;
     while (hits.length < max) {
@@ -227,15 +306,18 @@ function updateFloor(run: Run, level: number, dt: number): void {
     }
   }
   run.events.push({ type: 'shot', floor: level, kind: floor.kind, overcharged: over, targets: hits.map((h) => point(h.enemy)) });
-  for (const h of hits) hurt(run, h.enemy, h.damage, def.ignoresArmor ?? false);
+  for (const h of hits) hurt(run, floor, h.enemy, h.damage, def.ignoresArmor ?? false);
   run.enemies = run.enemies.filter((e) => e.hp > 0);
 }
 
-function hurt(run: Run, enemy: Enemy, damage: number, ignoresArmor: boolean): void {
+function hurt(run: Run, by: Floor, enemy: Enemy, damage: number, ignoresArmor: boolean): void {
   if (enemy.hp <= 0) return; // already dead: never pay twice
   const def = C.ENEMIES[enemy.kind];
-  enemy.hp -= ignoresArmor ? damage : Math.max(1, damage - def.armor);
+  const dealt = ignoresArmor ? damage : Math.max(1, damage - def.armor);
+  by.damage += Math.min(enemy.hp, dealt); // overkill does not count
+  enemy.hp -= dealt;
   if (enemy.hp > 0) return;
+  by.kills++;
   run.gold += def.bounty;
   run.stats.kills++;
   run.events.push({ type: 'kill', kind: enemy.kind, at: point(enemy), bounty: def.bounty });

@@ -1,0 +1,9 @@
+# Dusk street, 640 wide. Layers wrap left to right.
+sprite bg_sky size=640x302 origin=0,0
+frame gen.sky@0,0
+sprite bg_far size=640x112 origin=0,1
+frame gen.far@0,0
+sprite bg_near size=640x124 origin=0,1
+frame gen.near@0,0
+sprite bg_street size=640x58 origin=0,0
+frame gen.street@0,0

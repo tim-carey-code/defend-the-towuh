@@ -1,0 +1,66 @@
+# The Super: grey flat cap with a long peak, big white beard, green coverall, tool belt. Stands on the car floor.
+sprite super size=16x25 fps=3 origin=0.5,1 outline=0
+anim idle 0-1 fps=2
+anim ride 2-3 fps=8
+anim cheer 4-5 fps=6
+part head
+...99999.....
+..9aaa9999...
+.999999999999
+8888888888888
+.KK00K00K....
+.KKK0KK0K....
+.bKKKKKKKK...
+.bbbKKKbbb...
+.bbbbbbbbb...
+.abbbbbbba...
+..abbbbba....
+...aabaa.....
+part torso
+.rrrrrrr.
+.rrrrrrr.
+.rrrrrrr.
+.rsrrrrr.
+.rrrrrrr.
+.hhhjhhh.
+.rrhrrhr.
+part legs
+.rrrrrrr.
+.rrr.rrr.
+.2rr.2rr.
+.2rr.2rr.
+.2rr.2rr.
+CCCC.CCCC
+part armDown
+rr
+rr
+rr
+22
+KK
+KK
+part armUp
+.KK
+.KK
+.KK
+rrr
+rr.
+part wrench
+a.a
+aaa
+.a.
+.a.
+part wrenchBig
+b.a
+baa
+.a.
+.a.
+.9.
+frame legs@4,19 armDown@2,12 armDown@13,12:h torso@4,12 head@2,2:o wrench@1,17
+frame legs@4,19 armDown@2,13 armDown@13,13:h torso@4,12 head@2,3:o wrench@1,18
+frame legs@4,19 armDown@2,12 torso@4,12 head@1,2:o armUp@12,9:o
+frame legs@4,19 armDown@2,12 torso@4,12 head@1,2:o armUp@12,8:o
+frame legs@4,19 torso@4,12 head@2,3:o armUp@1,9:h:o armUp@12,9:o wrenchBig@13,4:o
+frame legs@4,18 torso@4,11 head@2,2:o armUp@1,7:h:o armUp@12,7:o wrenchBig@13,2:o
+
+sprite elevator_car size=20x32 origin=0.5,0.5
+frame gen.car@0,0
