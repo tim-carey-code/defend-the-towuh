@@ -1,6 +1,7 @@
 {
   // Static files only: Cloudflare serves dist/ as it is. `npm run deploy` tests, builds and uploads.
   "name": "defend-the-towuh",
+  "account_id": "a29cb41ff0d447fd74768cf30982be22", // the timcarey1989 account: uploads can go nowhere else
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist" }
 }
