@@ -2,7 +2,7 @@
 import { recall, remember } from '../storage.ts';
 import type { Run } from '../sim/sim.ts';
 
-export const TIPS_KEY = 'towuh-tips';
+export const TIPS_KEY = 'floored-tips';
 export const TIP_IDS = ['build', 'start', 'ride', 'manage'] as const;
 export type TipId = (typeof TIP_IDS)[number];
 

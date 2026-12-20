@@ -600,7 +600,7 @@ try {
   for (const k of ['r', 'Space', 'Enter', 'r']) await page.keyboard.press(k);
   assert.equal(await top(), 'end', 'keys mashed as the fight ends do not skip the results');
   await page.waitForTimeout(1100);
-  await untilShowing('The Towuh fell');
+  await untilShowing('Floored.');
   await untilShowing('New best!');
   await checkLayout('lost');
   await shot('05-lost');
@@ -673,7 +673,7 @@ try {
   });
   await untilTop('end');
   await page.waitForTimeout(1100);
-  await untilShowing('The Towuh stands!');
+  await untilShowing('The building stands!');
   await untilShowing(' stopped', MAX_FLOORS);
   await checkLayout('won');
   await shot('08-end');
@@ -827,7 +827,7 @@ try {
     assert.equal((await musicNow()).playing, true, 'volume 0 is silent but not stopped');
     await press(page, ']', 6);
     await untilShowing('Volume 6/10');
-    assert.equal(await page.evaluate(() => localStorage.getItem('towuh-music-volume')), '6');
+    assert.equal(await page.evaluate(() => localStorage.getItem('floored-music-volume')), '6');
     await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
     await checkLayout('music volume');
     log('ok  [ ] change the volume (0 to 10, squared), clamped and saved');
@@ -919,7 +919,7 @@ try {
       await press(pg, ']', 3);
       await press(pg, 't');
       await untilMusic((m) => !m.enabled && m.step === 8, null, 15000, pg);
-      assert.deepEqual(await pg.evaluate(() => [localStorage.getItem('towuh-music-on'), localStorage.getItem('towuh-music-volume')]), ['0', '8']);
+      assert.deepEqual(await pg.evaluate(() => [localStorage.getItem('floored-music-on'), localStorage.getItem('floored-music-volume')]), ['0', '8']);
       await pg.reload();
       await ready(pg);
       await untilMusic((m) => m.status === 'ready', null, 15000, pg);
@@ -931,13 +931,13 @@ try {
       assert.ok((await texts(pg)).some((t) => t.text === 'Music off'));
       await press(pg, 't');
       await untilMusic((m) => m.playing && m.enabled, null, 15000, pg);
-      assert.equal(await pg.evaluate(() => localStorage.getItem('towuh-music-on')), '1');
+      assert.equal(await pg.evaluate(() => localStorage.getItem('floored-music-on')), '1');
       assert.deepEqual(errors, []);
       await ctx.close();
       log('ok  T and the volume are remembered after a reload');
     }
     // 2. Junk in storage, storage that throws, and storage that is full
-    const junk = () => { localStorage.setItem('towuh-music-volume', 'loud'); localStorage.setItem('towuh-music-on', 'banana'); };
+    const junk = () => { localStorage.setItem('floored-music-volume', 'loud'); localStorage.setItem('floored-music-on', 'banana'); };
     const throwing = () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });
     const full = () => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; };
     await Promise.all([['junk values', junk], ['blocked storage', throwing], ['full storage', full]].map(async ([name, init]) => {

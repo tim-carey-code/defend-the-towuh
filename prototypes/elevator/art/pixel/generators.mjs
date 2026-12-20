@@ -295,15 +295,17 @@ function uibullet(g, [state]) {
   }
 }
 
-/** TOWUH in brick, each letter a building with a few lights on. */
+/** FLOORED in brick, each letter a building with a few lights on. */
 function logo(g) {
   const r = rng(11), H = 44, S = 13, TOP = 4;
   const letters = [
-    [40, [[0, 0, 40, S], [13, 0, 14, H]]],
-    [40, [[0, 0, 40, S], [0, 0, S, H], [27, 0, S, H], [0, H - S, 40, S]]],
-    [53, [[0, 0, S, H], [20, 12, S, H - 12], [40, 0, S, H], [0, H - S, 53, S]]],
-    [40, [[0, 0, S, H], [27, 0, S, H], [0, H - S, 40, S]]],
-    [40, [[0, 0, S, H], [27, 0, S, H], [0, 16, 40, S]]],
+    [40, [[0, 0, S, H], [0, 0, 40, S], [0, 16, 34, S]]],                                   // F
+    [40, [[0, 0, S, H], [0, H - S, 40, S]]],                                               // L
+    [40, [[0, 0, 40, S], [0, 0, S, H], [27, 0, S, H], [0, H - S, 40, S]]],                 // O
+    [40, [[0, 0, 40, S], [0, 0, S, H], [27, 0, S, H], [0, H - S, 40, S]]],                 // O
+    [40, [[0, 0, S, H], [0, 0, 40, S], [27, 0, S, 29], [0, 16, 40, S], [24, 29, S, 15]]],  // R
+    [40, [[0, 0, S, H], [0, 0, 40, S], [0, 16, 34, S], [0, H - S, 40, S]]],                // E
+    [40, [[0, 0, S, H], [0, 0, 33, S], [27, 0, S, H], [0, H - S, 33, S]]],                 // D
   ];
   let x0 = 3;
   for (const [w, bars] of letters) {

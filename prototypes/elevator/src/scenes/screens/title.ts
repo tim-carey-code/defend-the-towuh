@@ -2,9 +2,7 @@ import type { Built, ScreenContext } from '../Screens.ts';
 import { W } from '../layout.ts';
 
 export function titleScreen({ ui, go }: ScreenContext): Built {
-  ui.slice('ui_green', W / 2 - 130, 84, 260, 52, 5);
-  ui.text(W / 2, 108, 28, 'Defend the', { ox: 0.5, oy: 0.5 });
-  ui.art('ui_logo', W / 2, 142);
+  ui.art('ui_logo', W / 2, 94);
   ui.text(W / 2, 272, 18, 'One building. Six floors. One very busy elevator.', { ox: 0.5, color: '#fff8cf' }).setShadow(0, 2, '#14101f', 0, true, true);
   const x = W / 2 - 120;
   return { controls: [

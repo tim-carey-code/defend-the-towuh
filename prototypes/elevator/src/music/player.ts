@@ -13,8 +13,8 @@ import type { Rng } from './shuffle.ts';
 import { ampForStep, MAX_STEP, parseOn, parseStep, parseTracks } from './tracks.ts';
 import type { Track } from './tracks.ts';
 
-export const ON_KEY = 'towuh-music-on';
-export const VOLUME_KEY = 'towuh-music-volume';
+export const ON_KEY = 'floored-music-on';
+export const VOLUME_KEY = 'floored-music-volume';
 const CROSSFADE = 3; // seconds: the end of one track runs into the start of the next
 const SKIP_FADE = 1; // seconds, for N and B
 const RESTART_AFTER = 3; // Back restarts a track that has played longer than this

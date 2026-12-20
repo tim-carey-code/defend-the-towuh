@@ -49,7 +49,7 @@ export const ART = {
   ui_card_bowling: {"file":"art/ui_card_bowling.png","w":118,"h":46,"frames":1,"originX":0,"originY":0,"anims":{}},
   ui_card_pigeon: {"file":"art/ui_card_pigeon.png","w":118,"h":46,"frames":1,"originX":0,"originY":0,"anims":{}},
   ui_bullet: {"file":"art/ui_bullet.png","w":16,"h":16,"frames":3,"originX":0.5,"originY":0.5,"anims":{"play":{"start":0,"end":2,"fps":0}}},
-  ui_logo: {"file":"art/ui_logo.png","w":242,"h":54,"frames":1,"originX":0.5,"originY":0,"anims":{}},
+  ui_logo: {"file":"art/ui_logo.png","w":322,"h":54,"frames":1,"originX":0.5,"originY":0,"anims":{}},
   ui_icons: {"file":"art/ui_icons.png","w":11,"h":11,"frames":12,"originX":0.5,"originY":0.5,"anims":{"play":{"start":0,"end":11,"fps":0}}},
 } as const satisfies Record<string, ArtDef>;
 

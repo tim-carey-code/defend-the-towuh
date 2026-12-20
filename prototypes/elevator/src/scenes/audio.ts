@@ -36,10 +36,10 @@ const FAST = new Set(['shot_laundry', 'shot_bowling', 'shot_pizza', 'kill_pop', 
 // coop is heard on every shot, and any number of coops at 2x speed stays near 4 sounds a second.
 const gapFor = (cue: string): number => (cue === PIGEON_CUE ? 240 : FAST.has(cue) ? 60 : 200);
 
-const MUTE_KEY = 'towuh-muted';
-const PIGEON_KEY = 'towuh-pigeon-sound';
+const MUTE_KEY = 'floored-muted';
+const PIGEON_KEY = 'floored-pigeon-sound';
 
-const VOLUME_KEY = 'towuh-sound-volume';
+const VOLUME_KEY = 'floored-sound-volume';
 
 export class Sfx {
   /** How many times each cue was triggered. Used by the browser playtest. */
