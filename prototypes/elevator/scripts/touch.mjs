@@ -75,7 +75,7 @@ try {
     await shot(when);
   };
   const card = (kind) => [CARD.x + FLOOR_KINDS.indexOf(kind) * CARD.step + 118, CARD.y + 46];
-  const buy = async (kind) => { const n = (await run()).floors.length; await tap(...card(kind)); await until((p, want) => p.run.floors.length === want, n + 1); await page.waitForTimeout(320); };
+  const buy = async (kind) => { const n = (await run()).floors.length; await until((p) => p.shopSettled); await tap(...card(kind)); await until((p, want) => p.run.floors.length === want, n + 1); await page.waitForTimeout(320); };
   const start = async () => { await until((p) => p.canStart); await press('Start wave'); await until((p) => p.run.phase !== 'build'); };
   const rideTo = async (i, count) => { const b = floorButton(i, count); await tap(b.x + b.w / 2, b.y + b.h / 2); };
 
@@ -135,6 +135,17 @@ try {
   await press('Restart'); await untilTop('restart'); await check('restart'); await press('Go back'); await untilTop('menu');
   await press('Resume'); await untilTop(null);
   log('ok  floor buttons and the tower both send the Super; speed, menu and confirm work');
+
+  // The floor buttons and the shop share a spot: taps meant for the fight must not buy a floor as the wave ends
+  await page.evaluate(() => { window.game.scene.getScene('play').speed = 4; });
+  for (const t0 = Date.now(); (await run()).phase === 'fight' && Date.now() - t0 < 120_000;) await rideTo(Math.round(Math.random()), 2);
+  const ended = await run();
+  assert.equal(ended.phase, 'build', 'the wave ended');
+  await rideTo(0, 2); await rideTo(1, 2); await page.waitForTimeout(400);
+  const after = await run();
+  assert.equal(after.floors.length, ended.floors.length, 'a tap just after the wave buys no floor');
+  assert.equal(after.gold, ended.gold, 'a tap just after the wave spends no gold');
+  log('ok  taps through the end of a wave buy nothing');
   }
 
   // A whole run by taps

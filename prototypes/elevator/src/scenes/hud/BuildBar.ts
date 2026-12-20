@@ -49,7 +49,7 @@ export class BuildBar {
     const zone = ui.zone(x, y, CARD.w, CARD.h, 4).setInteractive({ useHandCursor: true });
     // A finger has no hover: a tap buys when it lifts, and holding shows what the shop would do instead.
     if (this.touch) {
-      zone.on('pointerdown', () => { this.press = this.play.touchable ? { i, at: performance.now() } : null; })
+      zone.on('pointerdown', () => { this.press = this.play.touchable && this.play.shopSettled ? { i, at: performance.now() } : null; })
         .on('pointerout', () => { this.press = null; })
         .on('pointerup', () => {
           const quick = this.press?.i === i && performance.now() - this.press.at < HOLD_MS;
@@ -82,10 +82,11 @@ export class BuildBar {
     this.cards.forEach((c, i) => {
       const short = FLOORS[c.kind].cost - run.gold;
       const why = full ? 'Full: sell a floor' : short > 0 ? `Need $${short} more` : '';
-      c.parts.forEach((p, n) => p.setAlpha(why ? (n === 0 ? 0.8 : 0.7) : 1));
+      const settling = this.touch && !this.play.shopSettled;
+      c.parts.forEach((p, n) => p.setAlpha(settling ? 0.4 : why ? (n === 0 ? 0.8 : 0.7) : 1));
       if (this.touch) c.why.setText(full ? 'Full' : short > 0 ? `$${short} short` : FLOORS[c.kind].hits === 'air' ? 'flyers' : 'walkers').setColor(full ? '#ffb86b' : short > 0 ? COLOR.bad : COLOR.text);
       else c.why.setText(why).setColor(full ? '#ffb86b' : COLOR.dim);
-      c.ring.setVisible(this.over === i && !why);
+      c.ring.setVisible(this.over === i && !why && !settling);
     });
     // What the shop under the pointer would do on the floor it would get.
     const kind = full ? undefined : FLOOR_KINDS[this.over];
