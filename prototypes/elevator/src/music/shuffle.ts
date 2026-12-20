@@ -77,3 +77,47 @@ export class Shuffler {
     this.bag = bag;
   }
 }
+
+/** The shuffle with a memory, so the player can go back and then forward again through the same tracks. */
+export class PlayOrder {
+  private past: string[] = [];
+  private ahead: string[] = []; // tracks stepped back over, nearest first
+  private cur: string | null = null;
+  private readonly shuffler: Shuffler;
+  private static readonly KEEP = 200;
+
+  constructor(ids: readonly string[], rng: Rng) { this.shuffler = new Shuffler(ids, rng); }
+
+  get current(): string | null { return this.cur; }
+  get canBack(): boolean { return this.past.length > 0; }
+
+  /** What next() would give, without taking it. */
+  peek(): string | null { return this.ahead[0] ?? this.shuffler.peek(); }
+
+  /** Forward: first through tracks stepped back over, then on with the shuffle. Null when nothing can play. */
+  next(): string | null {
+    const id = this.ahead.shift() ?? this.shuffler.next();
+    if (id === null) return null;
+    if (this.cur !== null) this.past.push(this.cur);
+    if (this.past.length > PlayOrder.KEEP) this.past.shift();
+    this.cur = id;
+    return id;
+  }
+
+  /** The track before this one, or null at the first. */
+  back(): string | null {
+    const id = this.past.pop();
+    if (id === undefined) return null;
+    if (this.cur !== null) this.ahead.unshift(this.cur);
+    this.cur = id;
+    return id;
+  }
+
+  /** A track that would not load disappears from both directions. */
+  fail(id: string): void {
+    this.past = this.past.filter((p) => p !== id);
+    this.ahead = this.ahead.filter((a) => a !== id);
+    if (this.cur === id) this.cur = null;
+    this.shuffler.fail(id);
+  }
+}

@@ -45,10 +45,10 @@ export const DEFAULT_STEP = 5;
 export const ampForStep = (step: number): number => (Math.max(0, Math.min(MAX_STEP, step)) / MAX_STEP) ** 2;
 
 /** A saved volume step. Anything that is not a whole number from 0 to 10 falls back to the default. */
-export function parseStep(raw: string | null): number {
-  if (raw === null || !/^\d{1,2}$/.test(raw.trim())) return DEFAULT_STEP;
+export function parseStep(raw: string | null, fallback = DEFAULT_STEP): number {
+  if (raw === null || !/^\d{1,2}$/.test(raw.trim())) return fallback;
   const n = Number(raw);
-  return n >= 0 && n <= MAX_STEP ? n : DEFAULT_STEP;
+  return n >= 0 && n <= MAX_STEP ? n : fallback;
 }
 
 /** A saved on/off choice. Only an explicit '0' turns music off. */

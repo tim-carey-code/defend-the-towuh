@@ -7,7 +7,8 @@
 // follows the mute and pause state itself.
 //
 // A failed load, a missing tracks.json or blocked storage must never break the game: every path ends in "music off".
-import { randomSeed, seededRng, Shuffler } from './shuffle.ts';
+import { recall, remember } from '../storage.ts';
+import { PlayOrder, randomSeed, seededRng } from './shuffle.ts';
 import type { Rng } from './shuffle.ts';
 import { ampForStep, MAX_STEP, parseOn, parseStep, parseTracks } from './tracks.ts';
 import type { Track } from './tracks.ts';
@@ -15,16 +16,13 @@ import type { Track } from './tracks.ts';
 export const ON_KEY = 'towuh-music-on';
 export const VOLUME_KEY = 'towuh-music-volume';
 const CROSSFADE = 3; // seconds: the end of one track runs into the start of the next
-const SKIP_FADE = 1; // seconds, for N
+const SKIP_FADE = 1; // seconds, for N and B
+const RESTART_AFTER = 3; // Back restarts a track that has played longer than this
 const START_FADE = 2; // seconds, for the first track and after turning music back on
 const QUIET = 0.35; // paused: the music stays, at this share of its level
 const LEVEL_RATE = 8; // how fast the level follows a change: it closes 1 - e^-8 = 99.97% of the gap in a second, most of it in 0.3 s
 const TICK_MS = 100;
 const FETCH_TIMEOUT_MS = 10_000;
-
-// A browser can refuse to store site data. The game still has to run, it just forgets the choice.
-const recall = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
-const remember = (key: string, value: string): void => { try { localStorage.setItem(key, value); } catch { /* not saved */ } };
 
 interface Slot { track: Track; el: HTMLAudioElement; fade: number; goal: number; secs: number; chained: boolean; playing: boolean }
 
@@ -54,7 +52,7 @@ export class MusicPlayer {
   private readonly baseUrl: string;
   private readonly opts: MusicOptions;
   private readonly rng: Rng;
-  private shuffler = new Shuffler([], () => 0);
+  private order = new PlayOrder([], () => 0);
   private byId = new Map<string, Track>();
   private cur: Slot | null = null;
   private prev: Slot | null = null;
@@ -123,6 +121,17 @@ export class MusicPlayer {
     this.startNext(SKIP_FADE);
   }
 
+  /** The track before this one, or the start of this one once it has played a few seconds (or is the first). */
+  back(): void {
+    if (!this.enabled || !this.cur || this.status !== 'ready') return;
+    const { el } = this.cur;
+    const id = el.currentTime > RESTART_AFTER ? null : this.order.back();
+    if (id) { this.start(id, SKIP_FADE); return; }
+    this.cur.fade = 0; // run the start in, or the jump would click
+    this.cur.secs = SKIP_FADE;
+    try { el.currentTime = 0; } catch { /* not loaded yet, so it is at the start anyway */ }
+  }
+
   /** Stops everything and frees the audio. Only the playtest and hot reload use it. */
   destroy(): void {
     this.gone = true;
@@ -147,7 +156,7 @@ export class MusicPlayer {
     } catch { this.tracks = []; }
     if (this.gone) return;
     this.byId = new Map(this.tracks.map((t) => [t.id, t]));
-    this.shuffler = new Shuffler(this.tracks.map((t) => t.id), this.rng);
+    this.order = new PlayOrder(this.tracks.map((t) => t.id), this.rng);
     this.status = this.tracks.length > 0 ? 'ready' : 'none';
     this.tick();
   }
@@ -201,8 +210,9 @@ export class MusicPlayer {
   private playPending = new WeakSet<HTMLAudioElement>();
 
   // ---- Moving between tracks ----
-  private startNext(fadeSecs: number): void {
-    const id = this.shuffler.next();
+  private startNext(fadeSecs: number): void { this.start(this.order.next(), fadeSecs); }
+
+  private start(id: string | null, fadeSecs: number): void {
     const track = id ? this.byId.get(id) : undefined;
     if (!track) {
       // Everything failed: leave what is playing alone, and give up quietly if nothing is.
@@ -232,8 +242,10 @@ export class MusicPlayer {
 
   /** Reads ahead: only the next track, and only once the current one is playing, so the two never fight for the network. */
   private preload(): void {
-    if (this.pre || !this.cur || this.cur.el.readyState < 3) return;
-    const id = this.shuffler.peek();
+    if (!this.cur) return;
+    const id = this.order.peek();
+    if (this.pre && this.pre.track.id !== id) { this.free(this.pre.el); this.pre = null; } // Back changed what comes next
+    if (this.pre || this.cur.el.readyState < 3) return;
     const track = id ? this.byId.get(id) : undefined;
     if (!track || track.id === this.cur.track.id) return;
     this.pre = { track, el: this.makeEl(track) };
@@ -242,7 +254,7 @@ export class MusicPlayer {
   private broken(id: string, el: HTMLAudioElement): void {
     if (this.freed.has(el) || this.gone) return;
     if (!this.failed.includes(id)) this.failed.push(id);
-    this.shuffler.fail(id);
+    this.order.fail(id);
     this.free(el);
     if (this.pre?.el === el) this.pre = null;
     if (this.prev?.el === el) this.prev = null;

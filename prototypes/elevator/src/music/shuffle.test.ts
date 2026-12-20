@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { randomSeed, seededRng, Shuffler, shuffled } from './shuffle.ts';
+import { randomSeed, seededRng, Shuffler, shuffled, PlayOrder } from './shuffle.ts';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
 const take = (s: Shuffler, n: number) => Array.from({ length: n }, () => s.next());
@@ -111,5 +111,47 @@ describe('Shuffler', () => {
     const first = two.next()!;
     two.fail(first);
     expect(take(two, 3)).toEqual(['b', 'b', 'b']);
+  });
+});
+
+describe('going back and forward', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  const fresh = (seed = 3) => new PlayOrder(ids, seededRng(seed));
+
+  it('has nothing before the first track', () => {
+    const o = fresh();
+    expect([o.canBack, o.back()]).toEqual([false, null]);
+    const first = o.next();
+    expect([o.canBack, o.back(), o.current]).toEqual([false, null, first]);
+  });
+  it('retraces the same tracks, then carries on with the same shuffle', () => {
+    const plain = fresh(), o = fresh();
+    const expected = Array.from({ length: 12 }, () => plain.next());
+    const got = [o.next(), o.next(), o.next(), o.next()];
+    expect([o.back(), o.back(), o.back()]).toEqual([got[2], got[1], got[0]]);
+    expect(o.back()).toBeNull();
+    for (let i = 1; i < 4; i++) { expect(o.peek()).toBe(got[i]); expect(o.next()).toBe(got[i]); }
+    while (got.length < 12) { const up = o.peek(); got.push(o.next()); expect(got.at(-1)).toBe(up); }
+    expect(got).toEqual(expected);
+  });
+  it('forgets a broken track in both directions', () => {
+    const o = fresh();
+    const [a, b, c] = [o.next()!, o.next()!, o.next()!];
+    o.fail(b);
+    expect(o.back()).toBe(a);
+    expect(o.next()).toBe(c);
+    o.back();
+    o.fail(a); // the one now playing breaks: forward goes to the track stepped back over
+    expect(o.current).toBeNull();
+    expect(o.next()).toBe(c);
+    expect(o.canBack).toBe(false);
+  });
+  it('keeps playing the last one standing, and gives up when none is', () => {
+    const o = new PlayOrder(['x', 'y'], seededRng(1));
+    const x = o.next()!;
+    o.fail(x === 'x' ? 'y' : 'x');
+    expect(o.next()).toBe(x);
+    o.fail(x);
+    expect([o.peek(), o.next(), o.back()]).toEqual([null, null, null]);
   });
 });
