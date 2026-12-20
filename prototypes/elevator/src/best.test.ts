@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isBetter, parseBest } from './best.ts';
+import { gotIn, isBetter, parseBest } from './best.ts';
+import { createRun } from './sim/sim.ts';
 import type { Best } from './best.ts';
 
 const b = (won: boolean, wave: number, hp: number, kills: number): Best => ({ won, wave, hp, kills });
@@ -13,5 +14,16 @@ describe('best run', () => {
     const x = b(true, 5, 14, 161);
     expect(parseBest(JSON.stringify(x))).toEqual(x);
     for (const junk of [null, '', 'nope', '5', '{}', '[]', '{"won":true}', '{"won":"yes","wave":1,"hp":1,"kills":1}', '{"won":true,"wave":-1,"hp":1,"kills":1}', '{"won":true,"wave":1.5,"hp":1,"kills":1}']) expect(parseBest(junk)).toBeNull();
+  });
+});
+
+describe('what got in, for the end screen', () => {
+  it('names the kind that took the most health', () => {
+    const run = createRun();
+    expect(gotIn(run)).toBe('0');
+    Object.assign(run.stats, { leaks: 9, leakDamage: { goon: 3, scooter: 1, mover: 9, drone: 2 } });
+    expect(gotIn(run)).toBe('9, mostly Movers');
+    Object.assign(run.stats, { leaks: 2, leakDamage: { goon: 2, scooter: 0, mover: 0, drone: 0 } });
+    expect(gotIn(run)).toBe('2, mostly Goons');
   });
 });

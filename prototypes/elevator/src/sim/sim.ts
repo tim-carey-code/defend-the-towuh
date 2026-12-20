@@ -37,6 +37,8 @@ export interface Stats {
   overchargeTime: number;
   kills: number;
   leaks: number;
+  /** Health taken from the tower, by the kind of enemy that got in. */
+  leakDamage: Record<C.EnemyKind, number>;
 }
 
 export interface Run {
@@ -62,7 +64,7 @@ export function createRun(opts: { superEnabled?: boolean } = {}): Run {
     elevator: { pos: 0, target: 0 },
     superEnabled: opts.superEnabled ?? true,
     nextId: 1,
-    stats: { fightTime: 0, rides: 0, firstRideAt: null, overchargeTime: 0, kills: 0, leaks: 0 },
+    stats: { fightTime: 0, rides: 0, firstRideAt: null, overchargeTime: 0, kills: 0, leaks: 0, leakDamage: { goon: 0, scooter: 0, mover: 0, drone: 0 } },
     events: [],
   };
 }
@@ -330,6 +332,7 @@ function moveEnemies(run: Run, dt: number): void {
     if (e.dist > 0) continue;
     run.hp -= def.doorDamage;
     run.stats.leaks++;
+    run.stats.leakDamage[e.kind] += def.doorDamage;
     run.events.push({ type: 'leak', kind: e.kind, side: e.side, damage: def.doorDamage });
   }
   run.enemies = run.enemies.filter((e) => e.dist > 0);

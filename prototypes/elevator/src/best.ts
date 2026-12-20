@@ -1,4 +1,6 @@
 // The best run so far. Pure: the end screen loads and saves it.
+import { ENEMIES } from './sim/config.ts';
+import type { EnemyKind } from './sim/config.ts';
 import type { Run } from './sim/sim.ts';
 
 export const BEST_KEY = 'floored-best';
@@ -21,4 +23,12 @@ export function parseBest(raw: string | null): Best | null {
     const whole = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
     return whole(b.wave) && whole(b.hp) && whole(b.kills) ? { won: b.won, wave: b.wave, hp: b.hp, kills: b.kills } : null;
   } catch { return null; }
+}
+
+/** "9, mostly Movers": how many got in, and the kind that took the most health. */
+export function gotIn(run: Run): string {
+  const { leaks, leakDamage } = run.stats;
+  if (!leaks) return '0';
+  const worst = (Object.keys(leakDamage) as EnemyKind[]).reduce((a, b) => (leakDamage[b] > leakDamage[a] ? b : a));
+  return `${leaks}, mostly ${ENEMIES[worst].name}s`;
 }

@@ -477,9 +477,11 @@ export class PlayScene extends Phaser.Scene {
     // Between waves every floor shows full: starting the wave refills them all, so a half-empty bar would only mislead.
     const charge = run.phase === 'fight' ? floor.charge : 1;
     const empty = here && charge <= 0 && run.phase === 'fight';
-    if (empty) { g.fillStyle(reduceMotion() || Math.floor(this.clock * 3) % 2 ? 0xe4572e : 0xb03336).fillRect(x, top + my, w, h); return; }
-    g.fillStyle(over ? 0xffe66d : charge >= 1 ? 0xd1953a : 0xc06a35).fillRect(x, top + my, snap(w * charge), h);
-    if (charge >= 1 && !over) g.fillStyle(0xffe66d).fillRect(x + w - 10, top + my, 10, h);
+    // A dark track behind the bar, so how empty it is shows: the bar alone was a 6 px strip that vanished into the floor.
+    g.fillStyle(0x14101f).fillRect(x - 2, top + my - 2, w + 4, h + 4);
+    if (empty) { g.fillStyle(reduceMotion() || Math.floor(this.clock * 3) % 2 ? 0xe4572e : 0xb03336).fillRect(x, top + my - 1, w, h + 2); return; }
+    g.fillStyle(over ? 0xffe66d : charge >= 1 ? 0xd1953a : 0xc06a35).fillRect(x, top + my - 1, snap(w * charge), h + 2);
+    if (charge >= 1 && !over) g.fillStyle(0xffe66d).fillRect(x + w - 10, top + my - 1, 10, h + 2);
   }
 
   /** A frame around a floor, outside the floor's own border so an upgrade's silver or gold edge stays visible. */

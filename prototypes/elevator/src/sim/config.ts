@@ -109,7 +109,7 @@ export interface EnemyDef {
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   goon: { name: 'Goon', blurb: 'basic', hp: 38, speed: 45, armor: 0, bounty: 4, doorDamage: 1, air: false, color: 0xf4a259 },
   scooter: { name: 'Scooter Kid', blurb: 'fast', hp: 26, speed: 115, armor: 0, bounty: 3, doorDamage: 1, air: false, color: 0xffe66d },
-  mover: { name: 'Mover', blurb: 'armored', hp: 120, speed: 30, armor: 8, bounty: 10, doorDamage: 3, air: false, color: 0xa9b4c2 },
+  mover: { name: 'Mover', blurb: 'armor 8 per hit', hp: 120, speed: 30, armor: 8, bounty: 10, doorDamage: 3, air: false, color: 0xa9b4c2 },
   drone: { name: 'Drone', blurb: 'only pigeons hit it', hp: 40, speed: 62, armor: 0, bounty: 6, doorDamage: 2, air: true, color: 0xff6b9d },
 };
 

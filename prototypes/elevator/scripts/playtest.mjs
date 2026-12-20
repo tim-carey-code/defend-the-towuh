@@ -449,7 +449,8 @@ try {
     for (const t0 = Date.now(); Date.now() - t0 < 120_000;) {
       const r = await state();
       assert.ok(r.phase === 'build' || r.phase === 'fight', `run ended early: ${r.phase}`);
-      if (r.phase === 'build') { if (enough(r)) return r; await startWave(); continue; }
+      // This helper earns gold, it does not test survival: top health up so the busier early waves cannot end the run.
+      if (r.phase === 'build') { if (enough(r)) return r; await page.evaluate(() => { const { run } = window.game.scene.getScene('play'); run.hp = Math.max(run.hp, 14); }); await startWave(); continue; }
       if (r.elevator.pos === r.elevator.target) {
         const gap = bestFloor(r) - r.elevator.target;
         for (let i = 0; i < Math.abs(gap); i++) await page.keyboard.press(gap > 0 ? 'w' : 's');

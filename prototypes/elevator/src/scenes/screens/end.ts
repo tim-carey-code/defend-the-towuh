@@ -1,6 +1,6 @@
 // How the run went: the tower floor by floor, the totals and the best run so far.
 import type { Built, ScreenContext } from '../Screens.ts';
-import { BEST_KEY, isBetter, parseBest, resultOf } from '../../best.ts';
+import { BEST_KEY, gotIn, isBetter, parseBest, resultOf } from '../../best.ts';
 import type { Best } from '../../best.ts';
 import { recall, remember } from '../../storage.ts';
 import { FLOORS, TOWER_HP, WAVES } from '../../sim/config.ts';
@@ -63,7 +63,7 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
 
   ui.text(z.x2, ...z.head, 'This run', { color: COLOR.gold });
   const lines: [string, string][] = [
-    ['Wave', `${run.wave + 1} of ${WAVES.length}`], ['Health left', `${run.hp} of ${TOWER_HP}`], ['Stopped', String(s.kills)], ['Got in', String(s.leaks)],
+    ['Wave', `${run.wave + 1} of ${WAVES.length}`], ['Health left', `${run.hp} of ${TOWER_HP}`], ['Unspent gold', `$${run.gold}`], ['Got in', gotIn(run)],
     ['Elevator rides', String(s.rides)], ['Boosted by the Super', `${Math.round((100 * s.overchargeTime) / Math.max(1, s.fightTime))}%`],
   ];
   lines.forEach(([k, v], i) => {
