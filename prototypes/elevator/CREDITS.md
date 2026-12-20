@@ -33,7 +33,7 @@ Credit as Zander Noriega; link his name to https://opengameart.org/users/zander-
 - Untitled Metal Track by Kistol, https://opengameart.org/content/untitled-metal-track
 
 ## Sound effects
-The in-game sound effects were generated with Stable Audio 3 Small-SFX (Stability AI) and are AI-generated. Prompts, seeds, model and code version for each sound are recorded in `public/audio/sfx-credits.json`. The model weights are under the Stability AI Community License (https://stability.ai/license) and the T5Gemma text encoder is from Google (Gemma terms); confirm current terms before release.
+The in-game sound effects were generated with Stable Audio 3 Small-SFX (Stability AI) and are AI-generated. Prompts, seeds, model and code version for each sound are recorded in `public/audio/sfx-credits.json`. The model weights are under the Stability AI Community License (https://stability.ai/license) and the T5Gemma text encoder is from Google (Gemma terms of use). Checked 2026-12-20 against Stability's published pages: the Community License is free for commercial use while annual revenue stays under USD 1M, Stability says you own the outputs, and the Stable Audio 3 model card says outputs are commercially usable if you follow the licence and the Gemma terms. That wording comes from Stability's own pages, not from a lawyer: if the game ever earns money, read the current licence text again.
 
 ## Font
 Titles and buttons use Jersey 10, copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey), under the SIL Open Font License 1.1. The licence is in `public/fonts/Jersey10-OFL.txt` and must stay with the font file.

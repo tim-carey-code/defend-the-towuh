@@ -1,4 +1,21 @@
-# Elevator prototype
+# Floored: the elevator game
+
+The prototype below answered its question well enough in simulation to be built out (code kept, not rewritten: the rules in `src/sim` are separate from the screen, tested, and tuned as data). Its original record follows the release notes.
+
+## Release candidate results (2026-12-20)
+
+MEASURED BY SIMULATED PLAYERS (`npm run gate`, `npm run gate:campaign`):
+- Classic: a rider who moves on purpose wins 72.2% of 920 tip-following builds, parked riders 15.2%, a player who never rides 8.3%; the first ride comes a median 6.6 s into the first fight.
+- Campaign, Normal (200 builds): the smart rider wins 65.5%; never riding 0%; parked riders 0%. Free full upgrades still cost 8.7 health at wave 10 and 8.2 at wave 15. Median gold left before wave 15 is $69. Cold Storage and the Gym help without being required (85.9% vs 66.1%, 76.9% vs 73.0% win rate with versus without). Hard (100 builds) is about 19%.
+- Frame time (`npm run perf`, software-rendered Chromium): median 16.7 ms and 99th percentile 28 ms on the heaviest wave at 4x speed.
+
+NOT MEASURED: whether it is fun, whether riding feels like a chore, how real people read the tips, real iPhone behaviour. The KEEP and KILL tests below still need a person; `PLAYTEST.md` says how.
+
+DEVIATIONS FROM THE PLAN: the curve checker could not model the floor cap, so its 0.6 to 0.95 band is unconfirmed and the bots are the evidence. "No kind in over 70% of winners" became "no kind is required except the forced counters" (the Pigeon Coop and Bowling Alley are forced by flyers and armour). Repairs between waves, a campaign gold bonus and a third upgrade tier were added to make the campaign winnable. One new regular enemy instead of three or four.
+
+---
+
+## Original prototype brief
 
 QUESTION:   Does riding the elevator to overcharge floors make defending active and fun?
 CORE VERB:  Move the Super to the floor that matters right now.

@@ -1,8 +1,8 @@
-# Defend the Towuh
+# Floored (Defend the Towuh)
 
 A tower defense game about one Brooklyn high-rise, built floor by floor. You are the Super: ride the elevator to the floor that matters right now and overcharge it while pizza, laundry, bowling and pigeon floors hold off the street.
 
-**Status:** early prototype. The elevator prototype answers one question: does riding the elevator to overcharge floors make defending active and fun? It is throwaway; if the idea stays, the real game is a rewrite.
+**Status:** release candidate, not yet published. A free browser game with three ways to play: a 15-wave **campaign** (three bosses, a tower that grows to nine floors, two shops that unlock along the way, Normal and Hard), an **endless** mode, and the original five-wave **classic**. Progress is saved in the browser. Automated players measure balance and bugs; whether riding the elevator is *fun* has not been tested by a person (see `prototypes/elevator/PLAYTEST.md`).
 
 ## Play it
 
@@ -14,7 +14,7 @@ npm install
 npm run dev        # http://127.0.0.1:5173
 ```
 
-Controls: click a floor between waves to upgrade, move or sell it. `W`/`S` (or a click) ride the elevator. `Space` starts the wave, `Esc` opens the menu, which lists every key. `B` and `N` go back and forward a music track.
+Controls: `1` to `6` (or a click on a card) build a floor, click a floor between waves to upgrade, move or sell it. `W`/`S` (or a click) ride the elevator. `Space` starts the wave, `G` calls the next wave early for a bonus, `Esc` opens the menu, which lists every key. `B` and `N` go back and forward a music track. Phones and tablets get a touch layout.
 
 ## Develop
 
@@ -25,12 +25,24 @@ All commands run in `prototypes/elevator`.
 | `npm run dev` | Vite dev server |
 | `npm run build` | Type-check and production build to `dist/` |
 | `npm test` | Rule checks and simulated players (Vitest) |
-| `npm run playtest` | Automated browser run, screenshots in `playtest-out/` |
+| `npm run playtest` | Automated browser run (about 5 minutes), screenshots in `playtest-out/` |
+| `npm run playtest:touch` | The touch layouts, played with taps only |
+| `npm run gate` and `npm run gate:campaign` | Balance gates: riding must matter, and the campaign must be winnable but not trivial |
+| `npm run perf` | Frame times on the heaviest waves |
+| `npm run smoke` and `npm run smoke:hosting` | The production build and the music worker |
 | `node scripts/balance.mjs` | Balance table for different builds and riding styles |
 
-Tuning values live in `src/sim/config.ts`. `BRIEF.md` has the prototype's question, scope, results and balance notes.
+Tuning values live in `src/sim/config.ts`. `BRIEF.md` has the game's question, results and balance notes. `CHANGELOG.md` lists what the release contains.
 
 Stack: Phaser 4, TypeScript, Vite. Pixel art is authored as text in `art/pixel/` and built to PNGs in `public/art/` with `node scripts/build-art.mjs`.
+
+## Privacy
+
+The game collects nothing and sends nothing anywhere. It stores only your settings, tips seen and progress in your browser's own storage on your device.
+
+## Hosting
+
+The game is static files plus one small Cloudflare Worker that serves the music in pieces (`worker/`). Cloudflare's Workers Free plan allows 100,000 requests a day (checked 2026-12-20); a Cloudflare preview page says static asset requests are free and unlimited, which I could not confirm on the main pricing page. Each music track is fetched in a few ranged requests, so a few thousand players a day is the rough ceiling before music requests would hit that cap. Publishing is done by the owner with `npm run deploy`.
 
 ## Credits and licences
 
