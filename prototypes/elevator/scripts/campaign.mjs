@@ -1,0 +1,74 @@
+// Balance gates for the 15-wave campaign: node scripts/campaign.mjs [builds] [--hard] [--quiet]   (exits 1 if a gate fails)
+// Plays random 9-floor build orders as the tips advise: the first two shops hit walkers, a Pigeon Coop in the first five, a Bowling Alley in the first six with several kinds of player.
+import { playOn, playRun, tradeAndUpgrade, tradeForNextWave } from '../src/sim/bots.ts';
+import { CAMPAIGN, FLOOR_KINDS, FLOORS } from '../src/sim/config.ts';
+import { createRun, totalWaves } from '../src/sim/sim.ts';
+
+const N = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 200);
+const difficulty = process.argv.includes('--hard') ? 'hard' : 'normal';
+const quiet = process.argv.includes('--quiet');
+let seed = 12345; // mulberry32, so every run of this script sees the same builds
+const rand = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const builds = [];
+while (builds.length < N) {
+  const b = Array.from({ length: 9 }, () => FLOOR_KINDS[Math.floor(rand() * 4)]);
+  // The wave board names Drones and Movers a wave ahead, so a player has anti-air and armor in the tower by the time they come.
+  if (b.slice(0, 5).includes('pigeon') && b.slice(0, 6).includes('bowling') && FLOORS[b[0]].hits === 'ground' && FLOORS[b[1]].hits === 'ground') builds.push(b);
+}
+const opts = { mode: 'campaign', difficulty };
+const pct = (v) => `${(100 * v).toFixed(1)}%`;
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+
+const play = (b, rider, parked = 0, trade = tradeAndUpgrade, extra = {}) => playRun(b, rider, parked, trade, { ...opts, ...extra });
+const rate = (runs) => runs.filter((r) => r.phase === 'won').length / runs.length;
+
+const hpAt = Array.from({ length: 16 }, () => []);
+const goldBeforeLast = []; // gold left after shopping, entering wave 15: what the player could not find a use for
+const smart = builds.map((b) => play(b, 'moving', 0, (r) => { hpAt[r.wave].push(r.hp); tradeAndUpgrade(r); if (r.wave === 14) goldBeforeLast.push(r.gold); }));
+const never = builds.map((b) => play(b, 'none'));
+const parkedRates = [0, 2, 4].map((k) => rate(builds.map((b) => play(b, 'parked', k))));
+const early = builds.map((b) => play(b, 'moving', 0, tradeAndUpgrade, { early: true }));
+
+// Does any one kind rule? Win rate of towers without a kind, against towers with it.
+const kinds = ['pizza', 'laundry', 'bowling', 'pigeon'];
+const spread = kinds.map((k) => {
+  const withK = smart.filter((r) => r.floors.some((f) => f.kind === k)), without = smart.filter((r) => !r.floors.some((f) => f.kind === k));
+  return { k, with: withK.length, without: without.length, wRate: rate(withK), woRate: without.length ? rate(without) : NaN };
+});
+
+// Free full upgrades: every floor starts at the top tier. Waves 10 and 15 must still hurt.
+const free = builds.map((b) => {
+  const run = createRun({ mode: 'campaign', difficulty });
+  const leaked = {}; // health taken from the tower so far, entering each wave (repairs do not hide it)
+  const total = (r) => Object.values(r.stats.leakDamage).reduce((t, v) => t + v, 0);
+  const tradeFree = (r) => { for (const f of r.floors) f.tier = 3; tradeAndUpgrade(r); leaked[r.wave] = total(r); };
+  const r = playOn(run, b, 'moving', 0, tradeFree);
+  return { leaked, end: total(r) };
+});
+const lostAt10 = free.filter((x) => x.leaked[9] !== undefined && x.leaked[10] !== undefined).map((x) => x.leaked[10] - x.leaked[9]);
+const lostAt15 = free.filter((x) => x.leaked[14] !== undefined).map((x) => x.end - x.leaked[14]);
+
+const wonSmart = smart.filter((r) => r.phase === 'won');
+const lateGold = goldBeforeLast;
+const byWave = Array(totalWaves(createRun({ mode: 'campaign' }))).fill(0);
+for (const r of smart) if (r.phase === 'lost') byWave[r.wave]++;
+
+const checks = [
+  [`smart rider wins 60-85%: ${pct(rate(smart))}`, rate(smart) >= 0.6 && rate(smart) <= 0.85],
+  [`never-rides wins under 15%: ${pct(rate(never))}`, rate(never) < 0.15],
+  [`parked riders win under 30%: ${parkedRates.map(pct).join(', ')} (floors 1, 3, 5)`, Math.max(...parkedRates) < 0.3],
+  [`no kind is required except the forced counters: ${spread.filter((s) => s.k === 'pizza' || s.k === 'laundry').map((s) => `no ${s.k} ${pct(s.woRate)} vs with ${pct(s.wRate)}`).join('; ')}`,
+    spread.filter((s) => s.k === 'pizza' || s.k === 'laundry').every((s) => Number.isNaN(s.woRate) || s.woRate >= 0.5 * s.wRate)],
+  [`free full upgrades still hurt at wave 10 and 15: health lost ${mean(lostAt10).toFixed(1)} and ${mean(lostAt15).toFixed(1)} (need 1+ and 2+)`, mean(lostAt10) >= 1 && mean(lostAt15) >= 2],
+  [`late gold has a use: median gold left after shopping before wave 15 is $${median(lateGold)} (need under $250)`, median(lateGold) < 250],
+];
+if (!quiet) {
+  console.log(`${N} builds, ${difficulty}, ${CAMPAIGN.length} waves`);
+  console.log(`early-call smart rider wins ${pct(rate(early))}, calls ${mean(early.map((r) => r.stats.earlyCalls)).toFixed(1)} a run`);
+  console.log(`smart rider's losses by wave: ${byWave.map((n, i) => (n ? `${i + 1}:${n}` : '')).filter(Boolean).join(' ')}`);
+  console.log(`smart rider's mean health entering each wave: ${hpAt.map((a, i) => (a.length ? `${i + 1}:${mean(a).toFixed(0)}` : '')).filter(Boolean).join(' ')}`);
+  console.log(`kind presence in smart winners: ${spread.map((s) => `${s.k} ${pct(wonSmart.filter((r) => r.floors.some((f) => f.kind === s.k)).length / Math.max(1, wonSmart.length))}`).join(', ')}`);
+}
+for (const [text, ok] of checks) console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`);
+process.exit(checks.every(([, ok]) => ok) ? 0 : 1);

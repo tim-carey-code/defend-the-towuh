@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ENEMIES, FLOORS, MAX_FLOORS, MAX_TIER, STEP } from '../sim/config.ts';
-import type { EnemyKind, FloorKind, Side } from '../sim/config.ts';
+import type { FloorKind, Look, Side } from '../sim/config.ts';
 import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, upgradeCost, upgradeFloor } from '../sim/sim.ts';
 import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
 import { isTouchUi } from '../ui/device.ts';
@@ -26,7 +26,7 @@ interface View { enemy: Enemy; sprite: Sprite; hp: number; hurtAt: number; lane:
 
 const FLIGHT = 0.18; // the sim hits at once; the picture of the shot takes this long to land
 const FLASH = 0.08;
-const STRIDE: Record<EnemyKind, number> = { goon: 8, scooter: 13, mover: 7, drone: 0 }; // pixels walked per frame
+const STRIDE: Record<Look, number> = { goon: 8, scooter: 13, mover: 7, drone: 0 }; // pixels walked per frame, by the sprite an enemy uses
 const LANES = [0, 8, 4]; // pixels nearer to the camera, so a crowd does not merge into one shape
 // Draw order
 const D = { sky: 0, range: 5, lot: 6, floor: 10, meter: 11, car: 12, frame: 14, ground: 18, enemy: 20, shot: 40, top: 50, text: 60 };
@@ -378,7 +378,7 @@ export class PlayScene extends Phaser.Scene {
     for (const enemy of this.run.enemies) {
       if (this.views.has(enemy)) continue;
       const lane = LANES[enemy.id % LANES.length]!;
-      const sprite = this.art(enemy.kind, 0, 0, D.enemy + lane + (enemy.id % 50) / 100).setFlipX(enemy.side === 1);
+      const sprite = this.art(ENEMIES[enemy.kind].look, 0, 0, D.enemy + lane + (enemy.id % 50) / 100).setFlipX(enemy.side === 1);
       this.views.set(enemy, { enemy, sprite, hp: enemy.hp, hurtAt: -1, lane });
     }
     const here = new Set(this.run.enemies);
@@ -411,7 +411,8 @@ export class PlayScene extends Phaser.Scene {
     const bob = air ? Math.sin(this.clock * 5 + e.id) * 4 - 4 + lane : lane;
     sprite.setPosition(snap(enemyX(e.side, e.dist)), snap((air ? AIR_Y : FEET_Y) + bob));
     // Walkers step by distance covered, so feet keep up with the ground at any speed.
-    sprite.setFrame(air ? animFrame(e.kind, this.clock) : (Math.floor((1000 - e.dist) / STRIDE[e.kind]) + e.id) % ART[e.kind].frames);
+    const look = ENEMIES[e.kind].look;
+    sprite.setFrame(air ? animFrame(look, this.clock) : (Math.floor((1000 - e.dist) / STRIDE[look]) + e.id) % ART[look].frames);
   }
 
   // ---- Drawing: sprites and bars are set from the run each frame ----
@@ -445,9 +446,10 @@ export class PlayScene extends Phaser.Scene {
       this.placeEnemy(e, sprite, lane);
       const white = this.clock >= hurtAt && this.clock < hurtAt + FLASH && hurtAt > 0 && !reduceMotion();
       sprite.setTintMode(white ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY);
-      const full = ENEMIES[e.kind].hp;
+      const full = e.maxHp;
       if (e.hp < full) {
-        const y = sprite.y - (ENEMIES[e.kind].air ? ART[e.kind].h : ART[e.kind].h * PX) - 8;
+        const art = ART[ENEMIES[e.kind].look];
+        const y = sprite.y - (ENEMIES[e.kind].air ? art.h : art.h * PX) - 8;
         this.top.fillStyle(0x14101f).fillRect(sprite.x - 18, y, 36, 8);
         this.top.fillStyle(0x8ac926).fillRect(sprite.x - 16, y + 2, snap(32 * Math.max(0, e.hp / full)), 4);
       }

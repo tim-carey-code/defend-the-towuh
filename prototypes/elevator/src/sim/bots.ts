@@ -1,7 +1,7 @@
 // Simulated players, used to check that riding the elevator actually matters.
-import { ENEMIES, FLOORS, MAX_FLOORS, STEP, WAVES } from './config.ts';
-import type { FloorKind } from './config.ts';
-import { addFloor, canUpgrade, createRun, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor, upgradeCost, upgradeFloor } from './sim.ts';
+import { ENEMIES, FLOORS, STEP } from './config.ts';
+import type { Difficulty, FloorKind, Mode } from './config.ts';
+import { addFloor, callEarly, canUpgrade, createRun, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor, totalWaves, upgradeCost, upgradeFloor, waveAt } from './sim.ts';
 import type { Run } from './sim.ts';
 
 export type Rider = 'none' | 'parked' | 'moving';
@@ -16,7 +16,7 @@ export function bestFloor(run: Run): number {
     if (targets.length === 0 || f.charge < (level === here ? 0.01 : 0.3)) return;
     const def = FLOORS[f.kind];
     const hits = def.splash || def.chain ? Math.min(3, targets.length) : 1;
-    const armored = targets[0]!.kind === 'mover' && !def.ignoresArmor ? 0.2 : 1;
+    const armored = ENEMIES[targets[0]!.kind].armor >= 6 && !def.ignoresArmor ? 0.2 : 1;
     const urgency = 1 + (500 - targets[0]!.dist) / 250;
     const travel = 1 + Math.abs(level - run.elevator.pos) * 0.15;
     const score = (def.damage * def.rate * hits * armored * urgency * f.charge ** 0.5) / travel;
@@ -28,15 +28,17 @@ export function bestFloor(run: Run): number {
 /** Called in each build phase, after the build order has bought what it can. */
 export type Trader = (run: Run) => void;
 
-export function playRun(build: FloorKind[], rider: Rider, parkedOn = 0, trade?: Trader): Run {
-  return playOn(createRun({ superEnabled: rider !== 'none' }), build, rider, parkedOn, trade);
+export interface PlayOptions { mode?: Mode; difficulty?: Difficulty; early?: boolean }
+
+export function playRun(build: FloorKind[], rider: Rider, parkedOn = 0, trade?: Trader, opts: PlayOptions = {}): Run {
+  return playOn(createRun({ superEnabled: rider !== 'none', mode: opts.mode, difficulty: opts.difficulty }), build, rider, parkedOn, trade, opts.early);
 }
 
 /** Plays this run from wherever it is to its end. */
-export function playOn(run: Run, build: FloorKind[], rider: Rider, parkedOn = 0, trade?: Trader): Run {
+export function playOn(run: Run, build: FloorKind[], rider: Rider, parkedOn = 0, trade?: Trader, early = false): Run {
   const queue = [...build];
   let nextThink = run.stats.fightTime;
-  for (let guard = 0; guard < 60 * 60 * 20 && (run.phase === 'build' || run.phase === 'fight'); guard++) {
+  for (let guard = 0; guard < 60 * 60 * 60 && (run.phase === 'build' || run.phase === 'fight'); guard++) {
     if (run.phase === 'build') {
       while (queue[0] && addFloor(run, queue[0])) queue.shift();
       trade?.(run);
@@ -48,6 +50,8 @@ export function playOn(run: Run, build: FloorKind[], rider: Rider, parkedOn = 0,
       sendElevator(run, bestFloor(run));
       nextThink = run.stats.fightTime + 0.4;
     }
+    // A confident player calls the next wave once the field is nearly empty and the tower is fine.
+    if (early && run.enemies.length <= 2 && run.hp >= 12) callEarly(run);
     step(run, STEP);
     run.events.length = 0;
   }
@@ -69,17 +73,23 @@ const ROLE: Record<FloorKind, Role> = { pigeon: 'air', bowling: 'armor', pizza: 
  * How many floors of each role the coming wave calls for. Weighs health by speed, since fast enemies
  * leave less time to shoot them, and counts a crowd floor as hitting three enemies at once.
  */
-function rolesWanted(wave: number): Record<Role, number> {
+function rolesWanted(run: Run): Record<Role, number> {
+  // The largest demand over the coming three waves, not the next wave alone: selling a Pigeon Coop after a wave
+  // with no flyers and buying it back a wave later would lose a third of its price each time.
   const load: Record<Role, number> = { air: 0, armor: 0, crowd: 0 };
-  for (const g of WAVES[wave]!.groups) {
-    const e = ENEMIES[g.kind];
-    const role = e.air ? 'air' : e.armor > 0 ? 'armor' : 'crowd';
-    load[role] += (e.hp * e.speed * g.count) / (role === 'crowd' ? 3 : 1);
+  for (let w = run.wave; w < Math.min(totalWaves(run), run.wave + 3); w++) {
+    const now: Record<Role, number> = { air: 0, armor: 0, crowd: 0 };
+    for (const g of waveAt(run, w)!.groups) {
+      const e = ENEMIES[g.kind];
+      const role = e.air ? 'air' : e.armor > 0 ? 'armor' : 'crowd';
+      now[role] += (e.hp * e.speed * g.count) / (role === 'crowd' ? 3 : 1);
+    }
+    for (const r of Object.keys(now) as Role[]) load[r] = Math.max(load[r], now[r]);
   }
   const present = (Object.keys(load) as Role[]).filter((r) => load[r] > 0);
   const want: Record<Role, number> = { air: 0, armor: 0, crowd: 0 };
   for (const r of present) want[r] = 1;
-  for (let i = present.length; i < MAX_FLOORS; i++) {
+  for (let i = present.length; i < run.maxFloors; i++) {
     want[present.reduce((a, b) => (load[b] / want[b] > load[a] / want[a] ? b : a))]++;
   }
   return want;
@@ -87,10 +97,10 @@ function rolesWanted(wave: number): Record<Role, number> {
 
 /** With a full tower, swaps floors the next wave has too many of for ones it has too few of. */
 export const tradeForNextWave: Trader = (run) => {
-  if (run.floors.length < MAX_FLOORS) return;
-  const want = rolesWanted(run.wave);
+  if (run.floors.length < run.maxFloors) return;
+  const want = rolesWanted(run);
   const have = (r: Role) => run.floors.filter((f) => ROLE[f.kind] === r).length;
-  for (let guard = 0; guard < MAX_FLOORS; guard++) {
+  for (let guard = 0; guard < run.maxFloors; guard++) {
     const missing = (Object.keys(want) as Role[]).find((r) => have(r) < want[r]);
     const level = run.floors.findIndex((f) => have(ROLE[f.kind]) > want[ROLE[f.kind]]);
     if (!missing || level < 0) return;
@@ -105,7 +115,7 @@ export const tradeForNextWave: Trader = (run) => {
  * then lower tiers (cheaper), then the lower floor.
  */
 export const upgradeWhenFull: Trader = (run) => {
-  if (run.floors.length < MAX_FLOORS) return;
+  if (run.floors.length < run.maxFloors) return;
   upgradeBest(run);
 };
 
@@ -113,8 +123,8 @@ export const upgradeWhenFull: Trader = (run) => {
 export const upgradeSpare: Trader = (run) => upgradeBest(run);
 
 function upgradeBest(run: Run): void {
-  const want = rolesWanted(run.wave);
-  for (let guard = 0; guard < MAX_FLOORS * 2; guard++) {
+  const want = rolesWanted(run);
+  for (let guard = 0; guard < run.maxFloors * 2; guard++) {
     const level = run.floors
       .map((f, i) => ({ f, i }))
       .filter(({ i }) => canUpgrade(run, i))
@@ -128,5 +138,5 @@ function upgradeBest(run: Run): void {
 export const tradeAndUpgrade: Trader = (run) => { tradeForNextWave(run); upgradeWhenFull(run); };
 
 export const summary = (r: Run) =>
-  `${r.phase.padEnd(5)} wave ${r.wave + 1}/${WAVES.length} hp ${String(r.hp).padStart(2)} leaks ${String(r.stats.leaks).padStart(2)} ` +
+  `${r.phase.padEnd(5)} wave ${r.wave + 1}/${totalWaves(r)} hp ${String(r.hp).padStart(2)} leaks ${String(r.stats.leaks).padStart(2)} ` +
   `kills ${r.stats.kills} gold ${r.gold} rides ${r.stats.rides} overcharge ${Math.round((100 * r.stats.overchargeTime) / r.stats.fightTime)}% time ${Math.round(r.stats.fightTime)}s`;

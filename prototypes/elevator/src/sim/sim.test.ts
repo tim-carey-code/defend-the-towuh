@@ -3,8 +3,8 @@ import * as C from './config.ts';
 import type { EnemyKind, FloorKind, Side } from './config.ts';
 import { playRun, replaceFloor, tradeAndUpgrade, tradeForNextWave, upgradeWhenFull } from './bots.ts';
 import {
-  addFloor, canSell, canUpgrade, createRun, damageScale, floorRange, floorStats, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor,
-  totalPaid, upgradeCost, upgradeFloor, upgradeInfo,
+  addFloor, callEarly, canCallEarly, canSell, canUpgrade, createRun, goldScale, hpScale, damageScale, floorRange, floorStats, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, targetsFor,
+  totalPaid, totalWaves, upgradeCost, upgradeFloor, upgradeInfo,
 } from './sim.ts';
 import type { Run } from './sim.ts';
 
@@ -14,12 +14,12 @@ function arena(kinds: FloorKind[], superEnabled = true): Run {
   run.gold = 10_000;
   for (const k of kinds) expect(addFloor(run, k)).toBe(true);
   startWave(run);
-  run.spawnQueue = [{ at: 1e9, kind: 'goon', side: 1 }];
+  run.spawnQueue = [{ at: 1e9, kind: 'goon', side: 1, wave: 0 }];
   run.events = [];
   return run;
 }
 function enemy(run: Run, kind: EnemyKind, dist: number, side: Side = 1, hp = C.ENEMIES[kind].hp) {
-  const e = { id: run.nextId++, kind, side, dist, hp };
+  const e = { id: run.nextId++, kind, side, dist, hp, maxHp: C.ENEMIES[kind].hp, bounty: C.ENEMIES[kind].bounty };
   run.enemies.push(e);
   return e;
 }
@@ -439,7 +439,7 @@ describe('upgrades', () => {
     expect(floorStats('bowling', 2).rate).toBe(C.FLOORS.bowling.rate);
     expect(floorStats('pigeon', 2).rate).toBeGreaterThan(floorStats('pigeon', 1).rate);
     expect(floorStats('pigeon', 2).damage).toBeCloseTo(C.FLOORS.pigeon.damage * bump(2));
-    expect(floorStats('pizza', 99)).toEqual(floorStats('pizza', C.MAX_TIER)); // never reads past the table
+    expect(floorStats('pizza', 99)).toEqual(floorStats('pizza', 3)); // never reads past the table
   });
 
   it('really splashes wider and chains further once upgraded', () => {
@@ -630,5 +630,122 @@ describe('does riding matter?', () => {
       // (scripts/balance.mjs) checks that riding wins by a wide margin across hundreds of builds.
       for (let i = 0; i < 4; i++) expect(score(moving)).toBeGreaterThanOrEqual(score(playRun(build, 'parked', i, trader)));
     }
+  });
+});
+
+describe('campaign, endless and difficulty', () => {
+  const bossWaves = (waves: C.Wave[]) => waves.map((w, i) => (w.groups.some((g) => C.ENEMIES[g.kind].boss) ? i + 1 : 0)).filter(Boolean);
+
+  it('leaves the classic game alone: five waves, six floors, normal health', () => {
+    const run = createRun();
+    expect([run.mode, totalWaves(run), run.maxFloors, hpScale(run)]).toEqual(['classic', 5, 6, 1]);
+  });
+  it('has fifteen waves with a boss on the fifth, tenth and fifteenth, and only then', () => {
+    expect(C.CAMPAIGN).toHaveLength(15);
+    expect(bossWaves(C.CAMPAIGN)).toEqual([5, 10, 15]);
+    for (const i of [4, 9, 14]) expect(C.CAMPAIGN[i]!.warn).toMatch(/^Boss/);
+  });
+  it('grows the tower from six floors to nine, one step at a time', () => {
+    expect([0, 4, 5, 8, 9, 11, 12, 14].map((w) => C.floorCap('campaign', w))).toEqual([6, 6, 7, 7, 8, 8, 9, 9]);
+    const run = createRun({ mode: 'campaign' });
+    run.gold = 100_000;
+    for (let i = 0; i < 9; i++) addFloor(run, 'pizza');
+    expect(run.floors).toHaveLength(6);
+    run.wave = 5; run.maxFloors = C.floorCap('campaign', 5);
+    expect(addFloor(run, 'pizza')).toBe(true);
+    expect(addFloor(run, 'pizza')).toBe(false);
+  });
+  it('raises the cap when a wave is cleared, not only when it is called early', () => {
+    const run = createRun({ mode: 'campaign' });
+    run.gold = 1000; addFloor(run, 'pizza');
+    run.wave = 4; startWave(run); run.spawnQueue = []; run.enemies = [];
+    step(run);
+    expect([run.wave, run.maxFloors, run.phase]).toEqual([5, 7, 'build']);
+  });
+  it('wins a campaign only after wave fifteen, and never wins endless', () => {
+    const last = createRun({ mode: 'campaign' });
+    last.gold = 1000; addFloor(last, 'pizza');
+    last.wave = 14; startWave(last); last.spawnQueue = []; last.enemies = [];
+    step(last);
+    expect(last.phase).toBe('won');
+    const endless = createRun({ mode: 'endless' });
+    endless.gold = 1000; addFloor(endless, 'pizza');
+    endless.wave = 14; startWave(endless); endless.spawnQueue = []; endless.enemies = [];
+    step(endless);
+    expect([endless.phase, endless.wave]).toEqual(['build', 15]);
+  });
+
+  it('lets a scrapper heal, up to its full health and no further', () => {
+    const run = arena(['pizza']);
+    const s = enemy(run, 'scrapper', 400, 1, 20);
+    seconds(run, 1);
+    expect(s.hp).toBeGreaterThan(25);
+    seconds(run, 30);
+    expect(s.hp).toBeLessThanOrEqual(s.maxHp);
+  });
+  it('scales health and gold with the difficulty', () => {
+    const run = createRun({ difficulty: 'hard' });
+    run.gold = 1000; addFloor(run, 'pizza'); startWave(run);
+    run.spawnQueue = [{ at: 0, kind: 'goon', side: 1, wave: 0 }];
+    step(run);
+    const e = run.enemies[0]!;
+    const { hp, gold } = C.DIFFICULTY.hard;
+    expect([e.maxHp, e.bounty]).toEqual([Math.round(38 * hp), Math.round(4 * gold * C.MODE_GOLD.classic)]);
+    expect(hp).toBeGreaterThan(1);
+    expect(gold).toBeLessThanOrEqual(1);
+  });
+  it('pays a kill the bounty it was spawned with', () => {
+    const run = arena(['pizza']);
+    const e = enemy(run, 'goon', 100, 1, 1);
+    e.bounty = 17;
+    const before = run.gold;
+    seconds(run, 1);
+    expect(run.gold - before).toBe(17);
+  });
+
+  it('makes endless waves the same way every time, bigger each lap, with a boss that multiplies', () => {
+    expect(C.endlessWave(3)).toEqual(C.endlessWave(3));
+    expect(C.endlessWave(4).groups[0]).toMatchObject({ kind: 'landlord', count: 1 });
+    expect(C.endlessWave(19).groups[0]).toMatchObject({ kind: 'landlord', count: 2 });
+    const count = (w: C.Wave) => w.groups.reduce((t, g) => t + g.count, 0);
+    expect(count(C.endlessWave(15 + 6))).toBeGreaterThan(count(C.endlessWave(6)));
+    const run = createRun({ mode: 'endless' });
+    expect(hpScale(run, 14)).toBe(1);
+    expect(hpScale(run, 24)).toBeCloseTo(1.06 ** 10);
+    expect(goldScale(run, 24)).toBeLessThan(hpScale(run, 24) * C.MODE_GOLD.endless);
+  });
+
+  describe('calling the next wave early', () => {
+    const ready = () => {
+      const run = createRun({ mode: 'campaign' });
+      run.gold = 1000; addFloor(run, 'pizza'); startWave(run);
+      run.spawnQueue = []; enemy(run, 'goon', 400);
+      return run;
+    };
+    it('needs every enemy spawned, one still walking, and a wave left', () => {
+      const run = ready();
+      expect(canCallEarly(run)).toBe(true);
+      run.spawnQueue = [{ at: 99, kind: 'goon', side: 1, wave: 0 }];
+      expect(canCallEarly(run)).toBe(false);
+      run.spawnQueue = []; run.enemies = [];
+      expect(canCallEarly(run)).toBe(false);
+      const last = ready(); last.wave = 14;
+      expect(canCallEarly(last)).toBe(false);
+      const wrongPhase = ready(); wrongPhase.phase = 'build';
+      expect(callEarly(wrongPhase)).toBe(false);
+    });
+    it('pays the clear bonus and the early bonus, and queues the next wave behind the one in progress', () => {
+      const run = ready();
+      run.waveTime = 30;
+      const gold = run.gold;
+      expect(callEarly(run)).toBe(true);
+      expect(run.gold - gold).toBe(Math.round(C.CAMPAIGN[0]!.clearBonus * C.MODE_GOLD.campaign) + Math.round(C.EARLY_CALL_BONUS * C.MODE_GOLD.campaign));
+      expect(run.wave).toBe(1);
+      expect(run.stats.earlyCalls).toBe(1);
+      expect(run.spawnQueue[0]!.at).toBeGreaterThanOrEqual(30);
+      expect(run.spawnQueue.every((s) => s.wave === 1)).toBe(true);
+      expect(run.spawnQueue.length).toBe(C.CAMPAIGN[1]!.groups.reduce((t, g) => t + g.count, 0));
+      expect(canCallEarly(run)).toBe(false);
+    });
   });
 });

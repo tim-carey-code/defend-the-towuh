@@ -1,7 +1,7 @@
 // Every number worth tuning lives here. Distances are pixels, times are seconds.
 
 export type FloorKind = 'pizza' | 'laundry' | 'bowling' | 'pigeon';
-export type EnemyKind = 'goon' | 'scooter' | 'mover' | 'drone';
+export type EnemyKind = 'goon' | 'scooter' | 'mover' | 'drone' | 'scrapper' | 'landlord' | 'inspector' | 'crew';
 export type Side = -1 | 1;
 
 export const STEP = 1 / 60;
@@ -14,9 +14,11 @@ export const SELL_REFUND = 0.7;
 export const TOWER_HP = 20;
 
 // Floor upgrades: a gold sink for the late waves. Build phase only, per floor, kept through swaps.
+// The classic game stops at tier 2. The campaign and endless modes add a third, so gold earned late still has a use.
 export const MAX_TIER = 2;
-// Price of tier 1 and tier 2 as a share of the floor's cost.
-export const UPGRADE_COST_SHARE = [0.7, 1.2] as const;
+export const maxTier = (mode: Mode): number => (mode === 'classic' ? MAX_TIER : 3);
+// Price of tiers 1, 2 and 3 as a share of the floor's cost.
+export const UPGRADE_COST_SHARE = [0.7, 1.2, 1.9] as const;
 // Every upgrade also adds this much damage, on top of the kind's own improvement.
 export const UPGRADE_DAMAGE_BONUS = 0.05;
 
@@ -73,27 +75,33 @@ export interface UpgradeStep {
   chain?: number; // extra chain targets
 }
 // Each kind improves in its own way, per tier (index 0 is tier 1).
-export const UPGRADES: Record<FloorKind, readonly [UpgradeStep, UpgradeStep]> = {
+export const UPGRADES: Record<FloorKind, readonly [UpgradeStep, UpgradeStep, UpgradeStep]> = {
   pizza: [
     { label: 'Wider splash', blurb: '+20 splash radius', splash: 20 },
     { label: 'Huge splash', blurb: '+20 more splash radius', splash: 20 },
+    { label: 'Blast radius', blurb: '+15 splash radius', splash: 15 },
   ],
   laundry: [
     { label: '+1 chain target', blurb: 'zaps one more enemy', chain: 1 },
     { label: '+1 chain target', blurb: 'zaps one more enemy', chain: 1 },
+    { label: 'Surge', blurb: 'zaps one more enemy', chain: 1 },
   ],
   bowling: [
     { label: '+20% damage', blurb: 'heavier balls', damage: 0.2 },
     { label: '+20% damage', blurb: 'even heavier balls', damage: 0.2 },
+    { label: 'Perfect strike', blurb: '+10% damage', damage: 0.1 },
   ],
   pigeon: [
     { label: '+15% fire rate', blurb: 'hungrier birds', rate: 0.15 },
     { label: '+15% fire rate', blurb: 'hungriest birds', rate: 0.15 },
+    { label: 'Flock frenzy', blurb: '+10% fire rate', rate: 0.1 },
   ],
 };
 
 export const FLOOR_KINDS = Object.keys(FLOORS) as FloorKind[];
 
+/** The sprites that exist today; the newer kinds borrow one until their own art is drawn. */
+export type Look = 'goon' | 'scooter' | 'mover' | 'drone';
 export interface EnemyDef {
   name: string;
   blurb: string;
@@ -104,13 +112,21 @@ export interface EnemyDef {
   doorDamage: number;
   air: boolean;
   color: number;
+  look: Look;
+  regen?: number; // health back per second, so slow chip damage never finishes it
+  boss?: boolean;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  goon: { name: 'Goon', blurb: 'basic', hp: 38, speed: 45, armor: 0, bounty: 4, doorDamage: 1, air: false, color: 0xf4a259 },
-  scooter: { name: 'Scooter Kid', blurb: 'fast', hp: 26, speed: 115, armor: 0, bounty: 3, doorDamage: 1, air: false, color: 0xffe66d },
-  mover: { name: 'Mover', blurb: 'armor 8 per hit', hp: 120, speed: 30, armor: 8, bounty: 10, doorDamage: 3, air: false, color: 0xa9b4c2 },
-  drone: { name: 'Drone', blurb: 'only pigeons hit it', hp: 40, speed: 62, armor: 0, bounty: 6, doorDamage: 2, air: true, color: 0xff6b9d },
+  goon: { name: 'Goon', blurb: 'basic', hp: 38, speed: 45, armor: 0, bounty: 4, doorDamage: 1, air: false, color: 0xf4a259, look: 'goon' },
+  scooter: { name: 'Scooter Kid', blurb: 'fast', hp: 26, speed: 115, armor: 0, bounty: 3, doorDamage: 1, air: false, color: 0xffe66d, look: 'scooter' },
+  mover: { name: 'Mover', blurb: 'armor 8 per hit', hp: 120, speed: 30, armor: 8, bounty: 10, doorDamage: 3, air: false, color: 0xa9b4c2, look: 'mover' },
+  drone: { name: 'Drone', blurb: 'only pigeons hit it', hp: 40, speed: 62, armor: 0, bounty: 6, doorDamage: 2, air: true, color: 0xff6b9d, look: 'drone' },
+  // Names and looks of the four below are placeholders until M3 art and the taste review.
+  scrapper: { name: 'Scrapper', blurb: 'heals 6 a second', hp: 80, speed: 50, armor: 0, regen: 6, bounty: 6, doorDamage: 1, air: false, color: 0x6a994e, look: 'goon' },
+  landlord: { name: 'The Landlord', blurb: 'boss, armor 6', hp: 1000, speed: 22, armor: 6, bounty: 60, doorDamage: 8, air: false, color: 0xbc4749, look: 'mover', boss: true },
+  inspector: { name: 'The Inspector', blurb: 'boss, flies', hp: 1200, speed: 34, armor: 0, bounty: 80, doorDamage: 8, air: true, color: 0xf2e8cf, look: 'drone', boss: true },
+  crew: { name: 'Demolition Crew', blurb: 'boss, armor 8, heals', hp: 2400, speed: 20, armor: 8, regen: 3, bounty: 150, doorDamage: 12, air: false, color: 0x386641, look: 'mover', boss: true },
 };
 
 export interface Group {
@@ -123,6 +139,8 @@ export interface Group {
 export interface Wave {
   groups: Group[];
   clearBonus: number;
+  /** Shown a wave ahead, for a wave that needs a warning. */
+  warn?: string;
 }
 
 // Each wave opens with its new enemy alone, then mixes it with what came before.
@@ -178,3 +196,67 @@ export const WAVES: Wave[] = [
     ],
   },
 ];
+
+// ---- Campaign, endless mode and difficulty ---------------------------------
+
+/** classic: the original five waves. campaign: CAMPAIGN below. endless: waves made up as you go, until you lose. */
+export type Mode = 'classic' | 'campaign' | 'endless';
+export type Difficulty = 'normal' | 'hard';
+export const DIFFICULTY: Record<Difficulty, { name: string; hp: number; gold: number }> = {
+  normal: { name: 'Normal', hp: 1, gold: 1 },
+  hard: { name: 'Hard', hp: 1.05, gold: 0.97 },
+};
+
+/** Gold from kills and cleared waves, by mode. The campaign pays more so a player is close to fully built by its last waves. */
+export const MODE_GOLD: Record<Mode, number> = { classic: 1, campaign: 1.1, endless: 1.1 };
+
+/** Health the tower gets back when a wave is cleared, by mode, and extra after a boss wave. A long run cannot live on one health bar. */
+export const REPAIR: Record<Mode, { wave: number; boss: number }> = { classic: { wave: 0, boss: 0 }, campaign: { wave: 1, boss: 4 }, endless: { wave: 1, boss: 4 } };
+
+/** Calling the next wave while the last enemy of this one is still walking: this much gold, plus the wave's clear bonus. */
+export const EARLY_CALL_BONUS = 25;
+
+/** How many floors the tower may have, from which wave on (0 is the first). The tower grows as the campaign goes on. */
+export const FLOOR_CAP: Record<Mode, readonly (readonly [wave: number, cap: number])[]> = {
+  classic: [[0, 6]],
+  campaign: [[0, 6], [5, 7], [9, 8], [12, 9]],
+  endless: [[0, 6], [5, 7], [9, 8], [12, 9]],
+};
+export const floorCap = (mode: Mode, wave: number): number =>
+  FLOOR_CAP[mode].reduce((cap, [from, n]) => (wave >= from ? n : cap), 6);
+
+const g = (kind: EnemyKind, count: number, spacing: number, at: number, side: Side | 0 = 0): Group => ({ kind, count, spacing, at, side });
+
+// Fifteen waves with a boss on every fifth. Waves 1 to 4 are the classic ones, so the opening teaches the same things.
+// Each new enemy arrives nearly alone, and a lighter wave follows each boss.
+export const CAMPAIGN: Wave[] = [
+  WAVES[0]!, WAVES[1]!, WAVES[2]!, WAVES[3]!,
+  { clearBonus: 70, warn: 'Boss: The Landlord', groups: [g('landlord', 1, 1, 0, 1), g('goon', 14, 0.7, 4, 0), g('mover', 4, 2, 12, -1), g('scooter', 10, 0.4, 24, 0)] },
+  { clearBonus: 60, warn: 'New: Scrappers heal', groups: [g('scrapper', 12, 1.2, 0, -1), g('goon', 14, 0.6, 8, 1), g('drone', 7, 1, 14, 0)] },
+  { clearBonus: 65, groups: [g('mover', 10, 1.6, 0, 0), g('scrapper', 10, 1, 10, 1), g('scooter', 17, 0.4, 22, -1)] },
+  { clearBonus: 70, groups: [g('drone', 14, 0.9, 0, 0), g('goon', 19, 0.6, 6, -1), g('scrapper', 7, 1.2, 16, 1), g('mover', 5, 2, 24, 0)] },
+  { clearBonus: 75, groups: [g('scooter', 28, 0.35, 0, 0), g('mover', 10, 1.4, 6, 1), g('drone', 8, 1, 16, -1), g('scrapper', 10, 1, 24, 0)] },
+  { clearBonus: 90, warn: 'Boss: The Inspector (flies)', groups: [g('inspector', 1, 1, 0, -1), g('drone', 10, 0.9, 4, 1), g('goon', 18, 0.6, 10, 0), g('mover', 7, 1.6, 20, -1)] },
+  { clearBonus: 80, groups: [g('scrapper', 13, 0.9, 0, 0), g('goon', 21, 0.5, 8, 0)] },
+  { clearBonus: 85, groups: [g('mover', 13, 1.2, 0, 0), g('scrapper', 11, 0.9, 8, 1), g('drone', 9, 0.9, 16, -1), g('scooter', 17, 0.35, 26, 0)] },
+  { clearBonus: 90, groups: [g('drone', 14, 0.7, 0, 0), g('scooter', 31, 0.3, 8, 0), g('scrapper', 15, 0.7, 18, 1), g('mover', 8, 1.3, 26, -1)] },
+  { clearBonus: 100, groups: [g('goon', 32, 0.4, 0, 0), g('mover', 17, 0.9, 8, 0), g('scrapper', 14, 0.8, 18, 1), g('drone', 12, 0.8, 26, -1)] },
+  { clearBonus: 0, warn: 'Boss: Demolition Crew', groups: [g('crew', 1, 1, 0, 1), g('mover', 13, 1.2, 4, -1), g('scrapper', 15, 0.8, 12, 1), g('drone', 10, 0.9, 20, 0), g('goon', 31, 0.4, 28, 0)] },
+];
+
+export const wavesFor = (mode: Mode): Wave[] => (mode === 'campaign' ? CAMPAIGN : WAVES);
+
+/**
+ * Endless mode: the campaign's shapes again and again, each lap bigger and tougher. Wave 0 is the first.
+ * Pure: the same number gives the same wave.
+ */
+export function endlessWave(n: number): Wave {
+  const lap = Math.floor(n / CAMPAIGN.length);
+  const base = CAMPAIGN[n % CAMPAIGN.length]!;
+  const more = 1 + 0.15 * lap;
+  return {
+    clearBonus: Math.round(base.clearBonus * (1 + 0.3 * lap)) + 20,
+    warn: base.warn,
+    groups: base.groups.map((x) => ({ ...x, count: ENEMIES[x.kind].boss ? x.count + lap : Math.round(x.count * more) })),
+  };
+}

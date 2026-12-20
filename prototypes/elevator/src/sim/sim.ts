@@ -7,7 +7,7 @@ export interface Floor {
   kind: FloorKind;
   charge: number; // 0..1
   cooldown: number;
-  tier: number; // upgrades bought, 0..MAX_TIER
+  tier: number; // upgrades bought, 0 to the mode's top tier
   damage: number; // health this floor has taken off enemies, for the end screen only
   kills: number;
   fought: boolean; // has been through a fight, so it no longer sells at full price
@@ -18,6 +18,8 @@ export interface Enemy {
   side: Side;
   dist: number; // to the tower wall; 0 means it reached the door
   hp: number;
+  maxHp: number; // the kind's health times the difficulty and, in endless mode, the lap
+  bounty: number; // gold for a kill, scaled the same way
 }
 export type Phase = 'build' | 'fight' | 'won' | 'lost';
 
@@ -37,19 +39,23 @@ export interface Stats {
   overchargeTime: number;
   kills: number;
   leaks: number;
+  earlyCalls: number;
   /** Health taken from the tower, by the kind of enemy that got in. */
   leakDamage: Record<C.EnemyKind, number>;
 }
 
 export interface Run {
+  mode: C.Mode;
+  difficulty: C.Difficulty;
   phase: Phase;
-  wave: number; // index into WAVES
+  wave: number; // index into the mode's waves
+  maxFloors: number; // grows as a campaign goes on
   waveTime: number;
   gold: number;
   hp: number;
   floors: Floor[]; // 0 is the bottom
   enemies: Enemy[];
-  spawnQueue: { at: number; kind: EnemyKind; side: Side }[];
+  spawnQueue: { at: number; kind: EnemyKind; side: Side; wave: number }[];
   elevator: { pos: number; target: number };
   superEnabled: boolean; // off only for the "never rides" comparison
   nextId: number;
@@ -57,17 +63,37 @@ export interface Run {
   events: SimEvent[]; // filled during play, emptied by whoever draws them
 }
 
-export function createRun(opts: { superEnabled?: boolean } = {}): Run {
+export function createRun(opts: { superEnabled?: boolean; mode?: C.Mode; difficulty?: C.Difficulty } = {}): Run {
+  const mode = opts.mode ?? 'classic';
   return {
+    mode, difficulty: opts.difficulty ?? 'normal', maxFloors: C.floorCap(mode, 0),
     phase: 'build', wave: 0, waveTime: 0, gold: C.START_GOLD, hp: C.TOWER_HP,
     floors: [], enemies: [], spawnQueue: [],
     elevator: { pos: 0, target: 0 },
     superEnabled: opts.superEnabled ?? true,
     nextId: 1,
-    stats: { fightTime: 0, rides: 0, firstRideAt: null, overchargeTime: 0, kills: 0, leaks: 0, leakDamage: { goon: 0, scooter: 0, mover: 0, drone: 0 } },
+    stats: { fightTime: 0, rides: 0, firstRideAt: null, overchargeTime: 0, kills: 0, leaks: 0, earlyCalls: 0, leakDamage: Object.fromEntries(Object.keys(C.ENEMIES).map((k) => [k, 0])) as Record<EnemyKind, number> },
     events: [],
   };
 }
+
+// ---- Waves ---------------------------------------------------------------
+
+/** How many waves this run has, or Infinity in endless mode. */
+export const totalWaves = (run: Run): number => (run.mode === 'endless' ? Infinity : C.wavesFor(run.mode).length);
+
+/** The wave with this index, or undefined past the last of a campaign. */
+export function waveAt(run: Run, index: number): C.Wave | undefined {
+  return run.mode === 'endless' ? C.endlessWave(index) : C.wavesFor(run.mode)[index];
+}
+
+/** Health multiplier for enemies spawned in this wave: difficulty, and in endless mode six percent a wave after the fifteenth. */
+export const hpScale = (run: Run, wave: number = run.wave): number =>
+  C.DIFFICULTY[run.difficulty].hp * (run.mode === 'endless' ? 1.06 ** Math.max(0, wave - 14) : 1);
+
+/** Bounty multiplier: difficulty, and in endless mode nearly the same growth as health, so income keeps pace. */
+export const goldScale = (run: Run, wave: number = run.wave): number =>
+  C.DIFFICULTY[run.difficulty].gold * C.MODE_GOLD[run.mode] * (run.mode === 'endless' ? 1.06 ** (0.9 * Math.max(0, wave - 14)) : 1);
 
 // ---- Derived values -------------------------------------------------------
 
@@ -102,7 +128,7 @@ export function isOvercharged(run: Run, level: number): boolean {
 
 export function addFloor(run: Run, kind: FloorKind): boolean {
   const { cost } = C.FLOORS[kind];
-  if (run.phase !== 'build' || run.floors.length >= C.MAX_FLOORS || run.gold < cost) return false;
+  if (run.phase !== 'build' || run.floors.length >= run.maxFloors || run.gold < cost) return false;
   run.gold -= cost;
   run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0, tier: 0, damage: 0, kills: 0, fought: false });
   return true;
@@ -121,7 +147,7 @@ export function swapUp(run: Run, level: number): boolean {
 /** What a floor of this kind and tier actually does, before the height tradeoff. */
 export function floorStats(kind: FloorKind, tier: number) {
   const def = C.FLOORS[kind];
-  const steps = C.UPGRADES[kind].slice(0, Math.max(0, Math.min(C.MAX_TIER, tier)));
+  const steps = C.UPGRADES[kind].slice(0, Math.max(0, Math.min(C.UPGRADES[kind].length, tier)));
   const sum = (key: 'damage' | 'rate' | 'splash' | 'chain') => steps.reduce((t, s) => t + (s[key] ?? 0), 0);
   return {
     damage: def.damage * (1 + C.UPGRADE_DAMAGE_BONUS * steps.length + sum('damage')),
@@ -141,7 +167,7 @@ export function upgradeInfo(kind: FloorKind, tier: number): { label: string; blu
 /** Price of the next upgrade, or null at the top tier or with no such floor. */
 export function upgradeCost(run: Run, level: number): number | null {
   const floor = run.floors[level];
-  if (!floor || floor.tier >= C.MAX_TIER) return null;
+  if (!floor || floor.tier >= C.maxTier(run.mode)) return null;
   return Math.round(C.FLOORS[floor.kind].cost * C.UPGRADE_COST_SHARE[floor.tier]!);
 }
 
@@ -203,19 +229,51 @@ export function sendElevator(run: Run, level: number): boolean {
   return true;
 }
 
+/** Adds a wave's enemies to the queue, starting this many seconds into the fight. */
+function queueWave(run: Run, wave: C.Wave, from: number, index: number): void {
+  const spawns = wave.groups.flatMap((g) => Array.from({ length: g.count }, (_, i) => ({
+    at: from + g.at + i * g.spacing,
+    kind: g.kind,
+    side: (g.side || (i % 2 ? 1 : -1)) as Side,
+    wave: index,
+  })));
+  run.spawnQueue = [...run.spawnQueue, ...spawns].sort((a, b) => a.at - b.at);
+}
+
 export function startWave(run: Run): boolean {
-  const wave = C.WAVES[run.wave];
+  const wave = waveAt(run, run.wave);
   if (run.phase !== 'build' || run.floors.length === 0 || !wave) return false;
-  run.spawnQueue = wave.groups
-    .flatMap((g) => Array.from({ length: g.count }, (_, i) => ({
-      at: g.at + i * g.spacing,
-      kind: g.kind,
-      side: (g.side || (i % 2 ? 1 : -1)) as Side,
-    })))
-    .sort((a, b) => a.at - b.at);
+  run.spawnQueue = [];
+  queueWave(run, wave, 0, run.wave);
   run.waveTime = 0;
   for (const f of run.floors) { f.charge = 1; f.cooldown = 0; f.fought = true; }
   setPhase(run, 'fight');
+  return true;
+}
+
+/** Gold and repairs for a cleared wave. */
+function clearWave(run: Run, index: number): void {
+  const wave = waveAt(run, index)!;
+  run.gold += Math.round(wave.clearBonus * goldScale(run, index));
+  const repair = C.REPAIR[run.mode];
+  const boss = wave.groups.some((g) => C.ENEMIES[g.kind].boss);
+  run.hp = Math.min(C.TOWER_HP, run.hp + repair.wave + (boss ? repair.boss : 0));
+}
+
+/** True while the last enemy of this wave has spawned and there is a next wave to call. */
+export function canCallEarly(run: Run): boolean {
+  return run.phase === 'fight' && run.spawnQueue.length === 0 && run.wave < totalWaves(run) - 1 && run.enemies.length > 0;
+}
+
+/** Brings the next wave in now, for its clear bonus and a little extra. The enemies still walking keep walking. */
+export function callEarly(run: Run): boolean {
+  if (!canCallEarly(run)) return false;
+  run.gold += Math.round(C.EARLY_CALL_BONUS * goldScale(run));
+  clearWave(run, run.wave);
+  run.wave++;
+  run.maxFloors = Math.max(run.maxFloors, C.floorCap(run.mode, run.wave));
+  queueWave(run, waveAt(run, run.wave)!, run.waveTime, run.wave);
+  run.stats.earlyCalls++;
   return true;
 }
 
@@ -230,8 +288,11 @@ export function step(run: Run, dt: number = C.STEP): void {
   run.stats.fightTime += dt;
   while (run.spawnQueue[0] && run.spawnQueue[0].at <= run.waveTime) {
     const s = run.spawnQueue.shift()!;
-    run.enemies.push({ id: run.nextId++, kind: s.kind, side: s.side, dist: C.SPAWN_DIST, hp: C.ENEMIES[s.kind].hp });
+    const def = C.ENEMIES[s.kind];
+    const maxHp = Math.round(def.hp * hpScale(run, s.wave));
+    run.enemies.push({ id: run.nextId++, kind: s.kind, side: s.side, dist: C.SPAWN_DIST, hp: maxHp, maxHp, bounty: Math.round(def.bounty * goldScale(run, s.wave)) });
   }
+  for (const e of run.enemies) { const regen = C.ENEMIES[e.kind].regen; if (regen) e.hp = Math.min(e.maxHp, e.hp + (regen * e.maxHp * dt) / C.ENEMIES[e.kind].hp); }
   run.floors.forEach((_, level) => updateFloor(run, level, dt));
   moveEnemies(run, dt);
 
@@ -239,9 +300,9 @@ export function step(run: Run, dt: number = C.STEP): void {
     run.hp = 0;
     setPhase(run, 'lost');
   } else if (run.spawnQueue.length === 0 && run.enemies.length === 0) {
-    run.gold += C.WAVES[run.wave]!.clearBonus;
-    if (run.wave === C.WAVES.length - 1) setPhase(run, 'won');
-    else { run.wave++; setPhase(run, 'build'); }
+    clearWave(run, run.wave);
+    if (run.wave >= totalWaves(run) - 1) setPhase(run, 'won');
+    else { run.wave++; run.maxFloors = Math.max(run.maxFloors, C.floorCap(run.mode, run.wave)); setPhase(run, 'build'); }
   }
 }
 
@@ -320,9 +381,9 @@ function hurt(run: Run, by: Floor, enemy: Enemy, damage: number, ignoresArmor: b
   enemy.hp -= dealt;
   if (enemy.hp > 0) return;
   by.kills++;
-  run.gold += def.bounty;
+  run.gold += enemy.bounty;
   run.stats.kills++;
-  run.events.push({ type: 'kill', kind: enemy.kind, at: point(enemy), bounty: def.bounty });
+  run.events.push({ type: 'kill', kind: enemy.kind, at: point(enemy), bounty: enemy.bounty });
 }
 
 function moveEnemies(run: Run, dt: number): void {
