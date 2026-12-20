@@ -56,7 +56,8 @@ const untilMusic = (page, test, what) => page.waitForFunction(
 /** Puts a floor up and starts the fight through the rules, so these checks do not depend on where the buttons are. */
 const fight = (page) => page.evaluate(async () => {
   const sim = await import('/src/sim/sim.ts');
-  const { run } = window.game.scene.getScene('play');
+  const { run, screens } = window.game.scene.getScene('play');
+  screens.reset(); // leave the title screen
   sim.addFloor(run, 'pizza');
   sim.startWave(run);
 });

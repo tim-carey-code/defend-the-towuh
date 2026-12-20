@@ -15,10 +15,10 @@ const game = new Phaser.Game({
   scene: [PlayScene, HudScene],
 });
 
-// A phone in a pocket, or turned upright, must not lose the fight. The player presses Pause to go on.
+// A phone in a pocket, or turned upright, must not lose the fight: the pause menu opens.
 game.events.once(Phaser.Core.Events.READY, () => onInterrupted(() => {
   const play = game.scene.getScene('play') as PlayScene | null;
-  if (play && !play.paused) play.togglePause(); // only pauses during a fight
+  if (play && !play.paused && play.run.phase === 'fight') play.screens.open('menu');
 }));
 // Safari's toolbar slides in and out without always sending a window resize.
 window.visualViewport?.addEventListener('resize', () => game.scale.refresh());
