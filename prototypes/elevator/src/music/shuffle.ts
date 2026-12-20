@@ -59,10 +59,17 @@ export class Shuffler {
     return id;
   }
 
-  /** A track that would not load: it is dropped from this bag and every later one, and play carries on. */
+  /** A track that would not load: it is dropped from this bag and every later one until forgive(), and play carries on. */
   fail(id: string): void {
     this.bad.add(id);
     this.bag = this.bag.filter((b) => b !== id);
+  }
+
+  /** Gives every failed track another chance, later in this bag. */
+  forgive(): void {
+    this.bag.push(...shuffled([...this.bad], this.rng));
+    this.bad.clear();
+    if (this.bag.length > 1 && this.bag[0] === this.last) this.bag.push(this.bag.shift()!);
   }
 
   private fill(): void {
@@ -120,4 +127,7 @@ export class PlayOrder {
     if (this.cur === id) this.cur = null;
     this.shuffler.fail(id);
   }
+
+  /** Failed tracks may come up in the shuffle again. */
+  forgive(): void { this.shuffler.forgive(); }
 }

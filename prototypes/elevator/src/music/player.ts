@@ -23,6 +23,9 @@ const QUIET = 0.35; // paused: the music stays, at this share of its level
 const LEVEL_RATE = 8; // how fast the level follows a change: it closes 1 - e^-8 = 99.97% of the gap in a second, most of it in 0.3 s
 const TICK_MS = 100;
 const FETCH_TIMEOUT_MS = 10_000;
+// A lost connection looks the same as a missing file, so no failure is final. Each wait doubles up to its maximum.
+const PRELOAD_WAIT_MS = { first: 2_000, max: 30_000 }; // before reading ahead again, so a short drop costs one track and not all
+const RETRY_WAIT_MS = { first: 30_000, max: 300_000 }; // before the failed tracks get another chance
 
 interface Slot { track: Track; el: HTMLAudioElement; fade: number; goal: number; secs: number; chained: boolean; playing: boolean }
 
@@ -44,6 +47,7 @@ export class MusicPlayer {
   step = parseStep(recall(VOLUME_KEY));
   /** Ids in the order they started, for the playtest. */
   readonly history: string[] = [];
+  /** Ids that would not load, until they are given another chance. */
   readonly failed: string[] = [];
   /** performance.now() of the first input that unlocked playback, and of the first sound after it. */
   unlockedAt = -1;
@@ -63,7 +67,18 @@ export class MusicPlayer {
   private timer: ReturnType<typeof setInterval> | null = null;
   private last = 0;
   private gone = false;
+  private preloadAt = 0;
+  private preloadWait = PRELOAD_WAIT_MS.first;
+  private retryAt = Infinity;
+  private retryWait = RETRY_WAIT_MS.first;
   private readonly onVisibility = () => this.tick();
+  private readonly onOnline = () => {
+    this.preloadAt = 0;
+    this.preloadWait = PRELOAD_WAIT_MS.first;
+    this.retryWait = RETRY_WAIT_MS.first;
+    this.retryFailed();
+    this.tick();
+  };
 
   constructor(opts: MusicOptions) {
     this.opts = opts;
@@ -72,6 +87,7 @@ export class MusicPlayer {
     this.last = performance.now();
     this.timer = setInterval(() => this.tick(), TICK_MS);
     document.addEventListener('visibilitychange', this.onVisibility);
+    window.addEventListener('online', this.onOnline);
     void this.load();
   }
 
@@ -137,6 +153,7 @@ export class MusicPlayer {
   destroy(): void {
     this.gone = true;
     document.removeEventListener('visibilitychange', this.onVisibility);
+    window.removeEventListener('online', this.onOnline);
     if (this.timer) clearInterval(this.timer);
     for (const s of [this.cur, this.prev]) if (s) this.free(s.el);
     if (this.pre) this.free(this.pre.el);
@@ -169,6 +186,7 @@ export class MusicPlayer {
     const now = performance.now();
     const dt = Math.min(0.5, (now - this.last) / 1000);
     this.last = now;
+    if (now >= this.retryAt) this.retryFailed();
     const want = this.enabled && this.unlocked && !document.hidden;
 
     if (want && this.status === 'ready' && !this.cur) this.startNext(START_FADE);
@@ -247,10 +265,12 @@ export class MusicPlayer {
     if (!this.cur) return;
     const id = this.order.peek();
     if (this.pre && this.pre.track.id !== id) { this.free(this.pre.el); this.pre = null; } // Back changed what comes next
-    if (this.pre || this.cur.el.readyState < 3) return;
+    if (this.pre || this.cur.el.readyState < 3 || performance.now() < this.preloadAt) return;
     const track = id ? this.byId.get(id) : undefined;
     if (!track || track.id === this.cur.track.id) return;
-    this.pre = { track, el: this.makeEl(track) };
+    const el = this.makeEl(track);
+    el.addEventListener('canplay', () => { this.preloadWait = PRELOAD_WAIT_MS.first; }, { once: true });
+    this.pre = { track, el };
   }
 
   private broken(id: string, el: HTMLAudioElement): void {
@@ -258,12 +278,29 @@ export class MusicPlayer {
     if (!this.failed.includes(id)) this.failed.push(id);
     this.order.fail(id);
     this.free(el);
-    if (this.pre?.el === el) this.pre = null;
+    const now = performance.now();
+    if (this.retryAt === Infinity) {
+      this.retryAt = now + this.retryWait;
+      this.retryWait = Math.min(RETRY_WAIT_MS.max, this.retryWait * 2);
+    }
+    if (this.pre?.el === el) {
+      this.pre = null;
+      this.preloadAt = now + this.preloadWait;
+      this.preloadWait = Math.min(PRELOAD_WAIT_MS.max, this.preloadWait * 2);
+    }
     if (this.prev?.el === el) this.prev = null;
     if (this.cur?.el === el) {
       this.cur = null;
       this.startNext(0.5); // the next shuffled track, now
     }
+  }
+
+  private retryFailed(): void {
+    this.retryAt = Infinity;
+    if (!this.failed.length) return;
+    this.failed.length = 0;
+    this.order.forgive();
+    if (this.status === 'none') this.status = 'ready'; // the next tick starts a track
   }
 
   private free(el: HTMLAudioElement): void {

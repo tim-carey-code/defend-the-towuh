@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { FLOOR_KINDS } from '../sim/config.ts';
 import type { Run } from '../sim/sim.ts';
+import { shortcutKey } from '../ui/keys.ts';
 import { BuildBar } from './hud/BuildBar.ts';
 import { FloorPanel } from './hud/FloorPanel.ts';
 import { TipSign } from './hud/TipSign.ts';
@@ -41,7 +42,7 @@ export class HudScene extends Phaser.Scene {
     if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+R, Ctrl+S and friends belong to the browser
     const { play, screens, panel } = this;
     const { music, sfx } = play;
-    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const key = shortcutKey(e);
     if (key === '[' || key === ']') { music.stepVolume(key === ']' ? 1 : -1); return; }
     if (e.repeat && !(screens.top && key.startsWith('Arrow'))) return;
     // These work everywhere.

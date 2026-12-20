@@ -982,8 +982,8 @@ try {
     }));
     log('ok  missing, empty or broken tracks.json: no music, no errors, game plays');
 
-    // 4. Tracks that will not load are skipped and play carries on
-    {
+    // 4. Tracks that will not load are skipped and play carries on. Side by side with the next check: both mostly wait
+    const skipsBroken = async () => {
       const missing = ['stub1.ogg', 'stub2.ogg', 'stub3.ogg', 'stub4.ogg', 'stub5.ogg', 'stub6.ogg'];
       const { ctx, pg, errors } = await freshPage({ missing });
       await untilMusic((m) => m.status === 'ready', null, 15000, pg);
@@ -995,7 +995,8 @@ try {
       assert.ok(m.failed.length >= 1 && m.failed.every((id) => missing.includes(`${id}.ogg`)), `only broken files fail: ${m.failed}`);
       assert.deepEqual(errors, []);
       await ctx.close();
-      const all = await freshPage({ missing: stubTracks.map((t) => t.file) });
+      const gone = stubTracks.map((t) => t.file);
+      const all = await freshPage({ missing: gone });
       await untilMusic((m) => m.status === 'ready', null, 15000, all.pg);
       await all.pg.mouse.click(5, 400);
       await untilMusic((m) => m.status === 'none' && m.failed.length === 8, null, 20000, all.pg);
@@ -1003,10 +1004,36 @@ try {
       await enter(all.pg);
       await press(all.pg, '1');
       await all.pg.waitForFunction(() => window.game.scene.getScene('play').run.floors.length === 1);
+      gone.length = 0; // the files are back, and nothing tells the page
+      await untilMusic((m) => m.playing && m.failed.length === 0, null, 60000, all.pg);
       assert.deepEqual(all.errors, []);
       await all.ctx.close();
-    }
-    log('ok  tracks that fail to load are skipped; if all fail the music just stays off');
+      log('ok  tracks that fail to load are skipped; if all fail the music stays off until a later retry works');
+    };
+
+    // A lost connection mid-session: reading ahead does not burn through the list, and music returns with the connection
+    const survivesDrop = async () => {
+      const gone = [];
+      const { ctx, pg, errors } = await freshPage({ missing: gone });
+      await untilMusic((m) => m.status === 'ready', null, 15000, pg);
+      await pg.mouse.click(5, 400);
+      // Fully read ahead, not just asked for
+      await pg.waitForFunction(() => { const { music } = window.game.scene.getScene('play'); return music.playing && music.pre?.el.readyState === 4; }, null, { timeout: 20000 });
+      gone.push(...stubTracks.map((t) => t.file));
+      await ctx.setOffline(true);
+      await press(pg, 'n'); // onto the track already read ahead; the one after it cannot load
+      await untilMusic((m) => m.failed.length >= 1, null, 5000, pg);
+      await pg.waitForTimeout(1000);
+      assert.equal((await musicNow(pg)).failed.length, 1, 'a second offline costs one track, not all');
+      await untilMusic((m) => m.status === 'none', null, 30000, pg);
+      gone.length = 0;
+      await ctx.setOffline(false);
+      await untilMusic((m) => m.status === 'ready' && m.playing && m.failed.length === 0, null, 5000, pg);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+      log('ok  music comes back after a lost connection');
+    };
+    await Promise.all([skipsBroken(), survivesDrop()]);
 
     // 5. Fresh sessions shuffle differently
     const sessions = await Promise.all([1, 2, 3, 4].map(async () => {
@@ -1276,12 +1303,16 @@ try {
       await page.evaluate(([w, h]) => { const { run } = window.game.scene.getScene('play'); run.phase = w ? 'won' : 'lost'; run.hp = h; run.wave = w ? 4 : 2; }, [won, hp]);
       await page.keyboard.press('Escape');
       assert.notEqual(await top(), 'menu', 'no pause menu over a finished run');
+      assert.equal(await top(), null, 'still waiting for the results');
+      await page.keyboard.press('r');
+      assert.equal((await state()).phase, won ? 'won' : 'lost', 'R before the results show does not throw them away');
       await untilTop('end');
       await page.waitForTimeout(1100);
     };
     await key('Enter');
     await finish(true, 12);
     await untilShowing('New best!'); await untilShowing('Won with 12/20 health');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('floored-best')).hp), 12, 'the best run is saved');
     await key('c'); await untilTop('credits'); await key('Escape'); await untilTop('end');
     await untilShowing('New best!'); // still, after a look at the credits
     await key('Escape'); assert.equal(await top(), 'end', 'Esc does not close the results');
@@ -1298,6 +1329,17 @@ try {
     await page.waitForTimeout(300);
     await shot('57-title-1024');
     log('ok  best run is kept and only beaten by a better one');
+
+    // Other keyboard layouts: the French 1 key types "&", the Russian W key types "ц"
+    await key('Enter'); await untilTop(null); await page.waitForTimeout(250);
+    const typed = (k, keyCode) => page.evaluate((init) => {
+      for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { ...init, bubbles: true, cancelable: true }));
+    }, { key: k, keyCode });
+    await typed('&', 49); await until((r) => r.floors.length === 1);
+    await typed('é', 50); await until((r) => r.floors.length === 2);
+    assert.equal((await state()).elevator.target, 0);
+    await typed('ц', 87); await until((r) => r.elevator.target === 1);
+    log('ok  shortcuts work on French and Russian layouts');
   }
 
   if (part === 'tips') {

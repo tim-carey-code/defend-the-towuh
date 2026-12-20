@@ -8,7 +8,7 @@ export function settingsScreen({ ui, play, go }: ScreenContext): Built {
   ui.text(350, 142, 34, 'Settings');
   const row = (i: number, o: Omit<RowOptions, 'x' | 'y' | 'w'>) => new Row(ui, { x: 344, y: 200 + i * 54, w: 592, ...o });
   const rows = [
-    row(0, { label: 'Music', value: () => (music.status === 'none' ? 'None installed' : music.enabled ? 'On' : 'Off'), adjust: () => music.toggle() }),
+    row(0, { label: 'Music', value: () => (music.status === 'none' ? 'Unavailable' : music.enabled ? 'On' : 'Off'), adjust: () => music.toggle() }),
     row(1, { label: 'Music volume', value: () => String(music.step), level: () => music.step, adjust: (by) => music.stepVolume(by) }),
     row(2, { label: 'All sound', value: () => (sfx.muted ? 'Muted' : 'On'), adjust: () => sfx.toggleMute() }),
     row(3, { label: 'Effects volume', value: () => String(sfx.step), level: () => sfx.step, adjust: (by) => { sfx.stepVolume(by); sfx.play('kill_pop'); } }),
