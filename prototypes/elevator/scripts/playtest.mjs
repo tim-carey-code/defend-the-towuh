@@ -1347,7 +1347,7 @@ try {
   }
 
   if (part === 'tips') {
-    const tip = { build: 'Pick a shop', start: 'then start the wave', ride: 'press W and S, to ride', manage: 'upgrade, move or sell it', second: 'Build a second shop' };
+    const tip = { build: 'Pick a shop', start: 'Start the wave', ride: 'press W and S, to ride', manage: 'upgrade, move or sell it', second: 'Build a second shop' };
     const only = async (id) => { for (const [k, text] of Object.entries(tip)) await untilShowing(text, k === id ? 1 : 0); await checkLayout(`tip ${id}`); };
     await only('build');
     await shot('60-tip-build');

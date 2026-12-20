@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { addFloor, createRun, sellFloor, sendElevator, startWave } from '../sim/sim.ts';
-import { shopsFor, Tips } from './tips.ts';
+import { canBuildMore, shopsFor, Tips } from './tips.ts';
+
+describe('canBuildMore, which decides whether the start tip suggests another shop', () => {
+  it('needs gold for the cheapest shop and a free floor', () => {
+    const run = createRun();
+    expect(canBuildMore(run)).toBe(true);
+    run.gold = 79;
+    expect(canBuildMore(run)).toBe(false);
+    run.gold = 80;
+    expect(canBuildMore(run)).toBe(true);
+    for (let i = 0; i < 6; i++) run.floors.push({ id: i, kind: 'pizza', charge: 1, cooldown: 0, tier: 0, damage: 0, kills: 0, fought: false });
+    run.gold = 999;
+    expect(canBuildMore(run)).toBe(false);
+  });
+});
 
 describe('first-run tips', () => {
   it('follow the player through building, starting, riding and managing, once each', () => {

@@ -27,6 +27,8 @@ export class FloorPanel {
   private readonly higher: Button;
   private readonly lower: Button;
   private readonly sellBtn: Button;
+  /** Touch only: what moving up or down gains, under the label of each move button. */
+  private readonly captions: Phaser.GameObjects.Text[] = [];
   /** The sale waiting for a second click. `tower` is how everything looked when it was armed. */
   private armed: { run: Run; tower: string; id: number; at: number } | null = null;
   private tower = '';
@@ -56,6 +58,10 @@ export class FloorPanel {
       this.lower = b(0, { text: 'Move down', onClick: act(() => play.move(-1)) });
       this.higher = b(1, { text: 'Move up', onClick: act(() => play.move(1)) });
       this.sellBtn = b(2, { onClick: act(() => this.sell()) });
+      // Moving up reaches farther and hits softer; moving down is the other way round. Say so where the finger is.
+      for (const [i, words] of [[0, 'more damage'], [1, 'more range']] as const) {
+        this.captions.push(ui.text(X + 10 + i * 160 + 78, Y + 400 + 64, sized(18, 20), words, { body: true, ox: 0.5, color: COLOR.gold }));
+      }
       ui.show(false);
       return;
     }
@@ -170,6 +176,8 @@ export class FloorPanel {
     }
     this.higher.setEnabled(level < run.floors.length - 1);
     this.lower.setEnabled(level > 0);
+    this.captions[0]?.setAlpha(level > 0 ? 1 : 0.35);
+    this.captions[1]?.setAlpha(level < run.floors.length - 1 ? 1 : 0.35);
     const sure = this.sure;
     const can = canSell(run, level);
     this.sellBtn.setEnabled(can).setColor(sure ? 'red' : 'purple')

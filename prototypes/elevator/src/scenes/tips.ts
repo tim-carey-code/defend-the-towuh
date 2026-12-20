@@ -1,6 +1,6 @@
 // Tips: which one applies right now, and which are done. A tip is done when the player does the thing.
 import { recall, remember } from '../storage.ts';
-import { FLOORS, FLOOR_KINDS, WAVES } from '../sim/config.ts';
+import { FLOORS, FLOOR_KINDS, MAX_FLOORS, WAVES } from '../sim/config.ts';
 import type { EnemyKind, FloorKind } from '../sim/config.ts';
 import type { Run } from '../sim/sim.ts';
 
@@ -12,6 +12,8 @@ const COUNTERS = { mover: 'bowling', drone: 'pigeon' } as const satisfies Partia
 type EnemyTip = keyof typeof COUNTERS;
 const ENEMY_TIPS = Object.keys(COUNTERS) as EnemyTip[];
 const WALKER_SHOPS = FLOOR_KINDS.filter((k) => FLOORS[k].hits === 'ground');
+/** True when the tower has room and the player has gold for at least the cheapest shop. */
+export const canBuildMore = (run: Run): boolean => run.floors.length < MAX_FLOORS && run.gold >= Math.min(...FLOOR_KINDS.map((k) => FLOORS[k].cost));
 const hitsWalkers = (run: Run): number => run.floors.filter((f) => FLOORS[f.kind].hits === 'ground').length;
 const affordable = (run: Run): FloorKind[] => WALKER_SHOPS.filter((k) => FLOORS[k].cost <= run.gold);
 /** The shops a tip tells the player to build, if it is about any. */

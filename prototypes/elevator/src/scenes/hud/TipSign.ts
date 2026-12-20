@@ -8,11 +8,13 @@ import type { PlayScene } from '../PlayScene.ts';
 import { FLOORS, MAX_FLOORS } from '../../sim/config.ts';
 import type { FloorKind } from '../../sim/config.ts';
 import type { Run } from '../../sim/sim.ts';
-import { shopsFor } from '../tips.ts';
+import { canBuildMore, shopsFor } from '../tips.ts';
 import type { TipId } from '../tips.ts';
 
 const W = 440, H = 62;
 type Sign = { x: number; y: number; w?: number; h?: number; text: string | ((run: Run) => string); arrow?: [number, number, 'down' | 'right'] };
+/** The tip before the first wave: suggests more shops only if one can be bought. */
+const start = (more: string, none: string) => (run: Run) => (canBuildMore(run) ? more : none);
 const second = (run: Run) => `You have $${run.gold} left.\nBuild a second shop!`;
 /** With no gold for another shop, the way out is selling: a shop that has not fought sells for its full price. */
 const walkers = (run: Run) => (shopsFor('walkers', run).length ? 'No flyers yet. Build a\nshop that hits walkers.' : 'No flyers yet. Sell one\nand build another shop.');
@@ -21,7 +23,7 @@ const mover = (run: Run) => (mustSell(run, 'bowling') ? 'Movers wear armor. Sell
 const drone = (run: Run) => (mustSell(run, 'pigeon') ? 'Drones fly. Sell one\nfor a Pigeon Coop.' : 'Drones fly. Build a\nPigeon Coop to hit them.');
 const SIGNS: Record<TipId, Sign> = {
   build: { x: 24, y: 520, text: 'Pick a shop to build your first floor.\nEach one goes on top.', arrow: [142, 598, 'down'] },
-  start: { x: 816, y: 520, text: 'Build more if you can afford it,\nthen start the wave.', arrow: [1136, 598, 'down'] },
+  start: { x: 816, y: 520, text: start('Build more if you can afford it,\nthen start the wave.', 'No gold for another shop.\nStart the wave!'), arrow: [1136, 598, 'down'] },
   ride: { x: 420, y: 636, text: 'Click a floor, or press W and S, to ride.\nIt fires 2.5x faster until its bar runs out.' },
   manage: { x: 24, y: 520, text: 'Click a floor to upgrade, move or sell it.', arrow: [484, 551, 'right'] },
   mover: { x: 24, y: 520, text: mover },
@@ -32,7 +34,7 @@ const SIGNS: Record<TipId, Sign> = {
 
 const TOUCH_SIGNS: Record<TipId, Sign> = {
   build: { x: 24, y: 482, w: 494, text: 'Tap a shop to build a floor.\nHold one to read about it.', arrow: [142, 596, 'down'] },
-  start: { x: 764, y: 482, w: 504, text: 'Add more if you can pay,\nthen start the wave.', arrow: [1136, 596, 'down'] },
+  start: { x: 764, y: 482, w: 504, text: start('Add more if you can pay,\nthen start the wave.', 'No gold for another shop.\nStart the wave!'), arrow: [1136, 596, 'down'] },
   ride: { x: 300, y: 108, w: 680, text: 'Tap a floor below to send the Super.\nIt fires 2.5x faster until its bar runs out.' },
   manage: { x: 24, y: 482, w: 452, text: 'Tap a floor to upgrade,\nmove or sell it.', arrow: [500, 551, 'right'] },
   mover: { x: 24, y: 482, w: 452, text: mover },
@@ -46,7 +48,7 @@ const wideSigns = (): Record<TipId, Sign> => {
   const x = view.right - WIDE_COLUMN, w = 496;
   return {
     build: { x: view.left + 378, y: 500, w, text: 'Tap a shop to build it.\nHold one to read more.' },
-    start: { x, y: 484, w, text: 'Add more shops, then\nstart the wave.', arrow: [view.right - 140, 596, 'down'] },
+    start: { x, y: 484, w, text: start('Add more shops, then\nstart the wave.', 'No gold for another shop.\nStart the wave!'), arrow: [view.right - 140, 596, 'down'] },
     ride: { x, y: 108, w, h: 140, text: 'Tap a floor to send the\nSuper. It fires 2.5x faster\nuntil its bar runs out.' },
     manage: { x, y: 484, w, text: 'Tap a floor to upgrade,\nmove or sell it.' },
     mover: { x, y: 508, w, h: 98, text: mover },

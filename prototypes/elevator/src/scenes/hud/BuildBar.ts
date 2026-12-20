@@ -11,6 +11,8 @@ import { CARD, view, WIDE_CARD, WIDE_COLUMN } from '../layout.ts';
 import type { PlayScene } from '../PlayScene.ts';
 
 const HOLD_MS = 350; // a finger resting this long is asking, not buying
+/** What each shop is good at, in a few letters: the touch cards have no room for the full blurb. */
+const TRAIT: Record<FloorKind, string> = { pizza: 'splash', laundry: 'chain zap', bowling: 'vs armor', pigeon: 'flyers' };
 
 export class BuildBar {
   readonly ui: Ui;
@@ -133,7 +135,7 @@ export class BuildBar {
       const why = full ? 'Full: sell a floor' : short > 0 ? `Need $${short} more` : '';
       const settling = this.touch && !this.play.shopSettled;
       c.parts.forEach((p, n) => p.setAlpha(settling ? 0.4 : !why ? 1 : view.wide ? (n === 0 ? 0.9 : n === 1 ? 0.4 : 1) : n === 0 ? 0.8 : 0.7));
-      if (this.touch) c.why.setText(full ? 'Full' : short > 0 ? `$${short} short` : FLOORS[c.kind].hits === 'air' ? 'flyers' : 'walkers').setColor(full ? '#ffb86b' : short > 0 ? COLOR.bad : COLOR.text);
+      if (this.touch) c.why.setText(full ? 'Full' : short > 0 ? `$${short} short` : TRAIT[c.kind]).setColor(full ? '#ffb86b' : short > 0 ? COLOR.bad : COLOR.text);
       else c.why.setText(why).setColor(full ? '#ffb86b' : COLOR.dim);
       c.ring.setVisible(!settling && (wanted.includes(c.kind) || (this.over === i && !why)));
     });

@@ -474,10 +474,12 @@ export class PlayScene extends Phaser.Scene {
     // Charge: quiet while it waits, with a bright tip once full; bright in use; red when the Super stands on an empty one.
     const { x: mx, y: my, w, h } = FLOOR_SLOTS.meter;
     const x = TOWER_L + mx;
-    const empty = here && floor.charge <= 0;
+    // Between waves every floor shows full: starting the wave refills them all, so a half-empty bar would only mislead.
+    const charge = run.phase === 'fight' ? floor.charge : 1;
+    const empty = here && charge <= 0 && run.phase === 'fight';
     if (empty) { g.fillStyle(reduceMotion() || Math.floor(this.clock * 3) % 2 ? 0xe4572e : 0xb03336).fillRect(x, top + my, w, h); return; }
-    g.fillStyle(over ? 0xffe66d : floor.charge >= 1 ? 0xd1953a : 0xc06a35).fillRect(x, top + my, snap(w * floor.charge), h);
-    if (floor.charge >= 1 && !over) g.fillStyle(0xffe66d).fillRect(x + w - 10, top + my, 10, h);
+    g.fillStyle(over ? 0xffe66d : charge >= 1 ? 0xd1953a : 0xc06a35).fillRect(x, top + my, snap(w * charge), h);
+    if (charge >= 1 && !over) g.fillStyle(0xffe66d).fillRect(x + w - 10, top + my, 10, h);
   }
 
   /** A frame around a floor, outside the floor's own border so an upgrade's silver or gold edge stays visible. */
