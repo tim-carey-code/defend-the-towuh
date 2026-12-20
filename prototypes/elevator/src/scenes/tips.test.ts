@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addFloor, createRun, sendElevator, startWave } from '../sim/sim.ts';
-import { Tips } from './tips.ts';
+import { shopFor, Tips } from './tips.ts';
 
 describe('first-run tips', () => {
   it('follow the player through building, starting, riding and managing, once each', () => {
@@ -26,5 +26,55 @@ describe('first-run tips', () => {
     expect(tips.next(createRun(), false)).toBe('build');
     expect(new Tips('build,start').next(createRun(), false)).toBeNull();
     expect(new Tips('banana').next(createRun(), false)).toBe('build');
+  });
+
+  it.each([['mover', 'bowling', 2], ['drone', 'pigeon', 3]] as const)('warns about a %s until there is a %s floor', (enemy, shop, wave) => {
+    const tips = new Tips(null);
+    const run = createRun();
+    run.gold = 9999;
+    addFloor(run, 'pizza');
+    if (enemy === 'drone') addFloor(run, 'bowling');
+    run.wave = wave - 1;
+    expect(tips.next(run, false)).toBe('manage'); // not a wave early
+    run.wave = wave;
+    expect(tips.next(run, false)).toBe(enemy); // ahead of manage
+    expect(shopFor(enemy)).toBe(shop);
+    addFloor(run, shop);
+    expect(tips.next(run, false)).toBe('manage');
+  });
+
+  it('warns about an enemy once, and only when the shop was missing', () => {
+    const tips = new Tips(null);
+    const run = createRun();
+    run.gold = 9999;
+    addFloor(run, 'pizza');
+    run.wave = 2;
+    expect(tips.next(run, true)).toBe('mover');
+    startWave(run);
+    tips.next(run, false);
+    run.phase = 'build';
+    expect(tips.next(run, false)).toBeNull();
+    const ready = new Tips(null);
+    addFloor(run, 'bowling');
+    ready.next(run, true);
+    startWave(run);
+    ready.next(run, false);
+    run.phase = 'build';
+    run.floors.pop();
+    expect(ready.next(run, false)).toBe('mover');
+  });
+
+  it('skips and resets enemy warnings with the rest', () => {
+    const tips = new Tips(null);
+    const run = createRun();
+    addFloor(run, 'pizza');
+    for (const [wave, enemy] of [[2, 'mover'], [3, 'drone']] as const) {
+      run.wave = wave;
+      tips.skip();
+      expect(tips.next(run, false)).toBeNull();
+      tips.reset();
+      if (enemy === 'drone') { run.gold = 9999; addFloor(run, 'bowling'); }
+      expect(tips.next(run, false)).toBe(enemy);
+    }
   });
 });

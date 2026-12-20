@@ -15,6 +15,8 @@ export const needsTurning = (touch: boolean, width: number, height: number): boo
 
 /** True when the touch HUD should be used. */
 export const isTouchUi = (): boolean => pickTouchUi(location.search, matchMedia('(pointer: coarse)').matches);
+/** A phone, which gets the wide layout. Tablets keep the 16:9 one. */
+export const isWidePhone = (): boolean => isTouchUi() && Math.min(innerWidth, innerHeight) < PHONE_SHORT_SIDE;
 export const isUprightPhone = (): boolean => needsTurning(isTouchUi(), innerWidth, innerHeight);
 
 /** Calls back whenever the game should stop waiting for the player: the page is hidden, or a phone is turned upright. */

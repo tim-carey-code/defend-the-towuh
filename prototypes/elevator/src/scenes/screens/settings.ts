@@ -1,4 +1,5 @@
 import type { Built, ScreenContext } from '../Screens.ts';
+import { sized } from '../layout.ts';
 import { Row } from '../../ui/widgets.ts';
 import type { RowOptions } from '../../ui/widgets.ts';
 
@@ -14,9 +15,9 @@ export function settingsScreen({ ui, play, go, touch }: ScreenContext): Built {
     row(3, { label: 'Effects volume', value: () => String(sfx.step), level: () => sfx.step, adjust: (by) => { sfx.stepVolume(by); sfx.play('kill_pop'); } }),
     row(4, { label: 'Pigeon sound', value: () => sfx.pigeonSet.label, adjust: (by) => sfx.cyclePigeonSet(by) }),
   ];
-  const again = ui.button({ ...(touch ? { x: 480, y: 20, w: 320, h: 92, size: 26 } : { x: 344, y: 488, w: 286, h: 46 }), text: 'Show tips again', onClick: () => { tips.reset(); again.setText('Tips are back on'); } });
+  const again = ui.button({ ...(touch ? { x: 480, y: 20, w: 320, h: 92, size: sized(26, 32) } : { x: 344, y: 488, w: 286, h: 46 }), text: 'Show tips again', onClick: () => { tips.reset(); again.setText('Tips are back on'); } });
   return {
-    controls: [...rows, again, ui.button({ ...(touch ? { x: 812, y: 20, w: 320, h: 92, size: 28 } : { x: 650, y: 488, w: 286, h: 46 }), text: 'Back', color: 'green', onClick: () => go.back() })],
+    controls: [...rows, again, ui.button({ ...(touch ? { x: 812, y: 20, w: 320, h: 92, size: sized(28, 34) } : { x: 650, y: 488, w: 286, h: 46 }), text: 'Back', color: 'green', onClick: () => go.back() })],
     update: () => { for (const r of rows) r.draw(); },
   };
 }

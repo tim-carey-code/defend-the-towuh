@@ -1,3 +1,4 @@
+import { sized } from '../layout.ts';
 import { fit } from '../../ui/widgets.ts';
 import type { Built, ScreenContext } from '../Screens.ts';
 import { BUILD } from '../../ui/build.ts';
@@ -15,14 +16,14 @@ function touchMenu({ ui, play, go }: ScreenContext): Built {
   ui.panel(120, 12, 1040, 696);
   ui.text(160, 32, 42, 'Paused');
   const b = (i: number, text: string, onClick: () => void) =>
-    ui.button({ x: 150, y: 104 + i * 118, w: 440, h: 108, size: 32, text, color: i === 0 ? 'green' : 'purple', onClick });
-  ui.text(650, 46, 28, 'Music', { color: COLOR.gold });
-  const song = ui.text(650, 104, 24, '', { body: true });
-  const artist = ui.text(650, 138, 21, '', { body: true, color: COLOR.dim });
+    ui.button({ x: 150, y: 104 + i * 118, w: 440, h: 108, size: sized(32, 38), text, color: i === 0 ? 'green' : 'purple', onClick });
+  ui.text(650, sized(46, 36), sized(28, 36), 'Music', { color: COLOR.gold });
+  const song = ui.text(650, sized(104, 92), sized(24, 30), '', { body: true });
+  const artist = ui.text(650, sized(138, 134), sized(21, 28), '', { body: true, color: COLOR.dim });
   const m = (i: number, icon: 'prev' | 'pause' | 'next', onClick: () => void) => ui.button({ x: 650 + i * 160, y: 186, w: 150, h: 108, icon, onClick });
   const prev = m(0, 'prev', () => music.back()), onOff = m(1, 'pause', () => music.toggle()), next = m(2, 'next', () => music.skip());
-  const mute = ui.button({ x: 650, y: 340, w: 470, h: 108, size: 28, onClick: () => sfx.toggleMute() });
-  ui.text(650, 668, 18, `Build ${BUILD}`, { body: true, oy: 0.5, color: COLOR.dim });
+  const mute = ui.button({ x: 650, y: 340, w: 470, h: 108, size: sized(28, 36), onClick: () => sfx.toggleMute() });
+  ui.text(650, 668, sized(18, 28), `Build ${BUILD}`, { body: true, oy: 0.5, color: COLOR.dim });
   const update = () => {
     const has = music.status === 'ready', { track } = music;
     fit(song, !has ? 'No music installed' : !music.enabled ? 'Music off' : track?.title ?? 'Music ready', 470);

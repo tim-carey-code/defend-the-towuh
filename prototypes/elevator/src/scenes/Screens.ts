@@ -5,7 +5,7 @@ import { isTouchUi } from '../ui/device.ts';
 import { DEPTH } from '../ui/theme.ts';
 import { Ui } from '../ui/widgets.ts';
 import type { Control } from '../ui/widgets.ts';
-import { H, W } from './layout.ts';
+import { H, view } from './layout.ts';
 import type { PlayScene } from './PlayScene.ts';
 import { confirmScreen } from './screens/confirm.ts';
 import { creditsScreen } from './screens/credits.ts';
@@ -98,7 +98,7 @@ export class Screens {
     if (!id) { this.play.closedAt = performance.now(); return; }
     const ui = this.ui = new Ui(this.scene, DEPTH.screen);
     // The shade covers the whole game and takes every click, so nothing underneath can hear one.
-    const shade = ui.add(this.scene.add.rectangle(0, 0, W, H, 0x14101f, id === 'title' ? 0.25 : 0.72).setOrigin(0).setInteractive(), -1);
+    const shade = ui.add(this.scene.add.rectangle(view.left, 0, view.w, H, 0x14101f, id === 'title' ? 0.25 : 0.72).setOrigin(0).setInteractive(), -1);
     shade.on('pointerdown', () => { this.downOnShade = true; });
     shade.on('pointerup', () => { if (this.downOnShade) this.back(); this.downOnShade = false; });
     this.built = BUILD[id]({ ui, play: this.play, go: this, touch: this.touch });

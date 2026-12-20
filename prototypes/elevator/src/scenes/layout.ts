@@ -4,6 +4,23 @@ import type { Side } from '../sim/config.ts';
 export const W = 1280;
 export const H = 720;
 export const GROUND = 604;
+/**
+ * MOCKUP: the wide phone layout. The canvas stays 720 high and is as wide as the phone allows.
+ * HUD coordinates keep 0 to 1280 in the middle, so x runs from `left` to `right`.
+ */
+export const view = { wide: false, w: W, left: 0, right: W, k: 1 };
+/** `k` is canvas pixels per layout unit, so the picture is drawn with the phone's own pixels instead of being stretched. */
+export function fitView(boxW: number, boxH: number, pixelRatio: number): void {
+  view.k = Math.min(2, Math.max(1, (boxH * pixelRatio) / H));
+  view.w = Math.round(Math.min(1790, Math.max(W, (H * boxW) / Math.max(1, boxH))) / 2) * 2;
+  view.left = (W - view.w) / 2;
+  view.right = W - view.left;
+}
+export const WORLD = { zoom: 1.4, midY: 367 }; // shows y 110 to 624: from over the roof to the pavement
+export const WIDE_CARD = { y: 152, step: 141, w: 354, h: 138, scale: 1.5 }; // build cards down the left side
+/** Picks a size: the first normally, the second on a wide phone, where 28 is about 13 points and nothing should be smaller. */
+export const sized = (normal: number, wide: number): number => (view.wide ? wide : normal);
+export const WIDE_COLUMN = 508; // width of the right side, margin included
 export const FLOOR_H = 66;
 export const TOWER_W = 220;
 export const TOWER_L = W / 2 - TOWER_W / 2;

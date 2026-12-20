@@ -6,33 +6,35 @@ import type { EnemyKind } from '../../sim/config.ts';
 import { isTouchUi } from '../../ui/device.ts';
 import { COLOR } from '../../ui/theme.ts';
 import { Ui } from '../../ui/widgets.ts';
+import { view, WIDE_COLUMN } from '../layout.ts';
 import type { PlayScene } from '../PlayScene.ts';
 
-const X = 16;
-// l and r are the centres of the two count columns.
-const SMALL = { y: 76, w: 400, row: 62, top: 56, l: X + 258, r: X + 346, title: 22, side: 14, name: 19, trait: 13, n: 24, wrap: 140 };
-const BIG = { y: 108, w: 496, row: 74, top: 60, l: X + 350, r: X + 444, title: 28, side: 20, name: 25, trait: 20, n: 34, wrap: 0 };
+// l and r are the centres, from the left edge, of the two count columns.
+const SMALL = { y: 76, w: 400, row: 62, top: 56, l: 258, r: 346, title: 22, side: 14, name: 19, trait: 13, n: 24, wrap: 140 };
+const BIG = { y: 108, w: 496, row: 74, top: 60, l: 350, r: 444, title: 28, side: 20, name: 25, trait: 20, n: 34, wrap: 0 };
+const WIDE = { y: 108, w: 496, row: 80, top: 68, l: 376, r: 454, title: 36, side: 28, name: 34, trait: 28, n: 42, wrap: 0 };
 
 export class WaveBoard {
   readonly ui: Ui;
   private readonly play: PlayScene;
   private readonly board: ReturnType<Ui['panel']>;
   private readonly rows;
-  private readonly z = isTouchUi() ? BIG : SMALL;
+  private readonly z = view.wide ? WIDE : isTouchUi() ? BIG : SMALL;
 
   constructor(scene: Phaser.Scene, play: PlayScene) {
     this.play = play;
     const ui = this.ui = new Ui(scene);
     const { z } = this;
+    const X = view.wide ? view.right - WIDE_COLUMN : 16;
     this.board = ui.panel(X, z.y, z.w, z.top + 4 * z.row);
     ui.text(X + 18, z.y + 18, z.title, 'Coming next');
-    for (const [x, side] of [[z.l, 'From left'], [z.r, 'From right']] as const) ui.text(x, z.y + 24, z.side, z === BIG ? side.slice(5) : side, { body: true, ox: 0.5, color: COLOR.dim });
+    for (const [x, side] of [[X + z.l, 'From left'], [X + z.r, 'From right']] as const) ui.text(x, z.y + (z === WIDE ? 18 : 24), z.side, z === SMALL ? side : side.slice(5), { body: true, ox: 0.5, color: COLOR.dim });
     this.rows = [0, 1, 2, 3].map((i) => {
       const y = z.y + z.top + i * z.row;
       return {
         y, art: ui.art('goon', X + 48, y),
         name: ui.text(X + 94, y + 4, z.name), trait: ui.text(X + 94, y + z.name + 8, z.trait, '', { body: true, color: COLOR.dim, wrap: z.wrap }),
-        l: ui.text(z.l, y + 26, z.n, '', { ox: 0.5, oy: 0.5 }), r: ui.text(z.r, y + 26, z.n, '', { ox: 0.5, oy: 0.5 }),
+        l: ui.text(X + z.l, y + 26, z.n, '', { ox: 0.5, oy: 0.5 }), r: ui.text(X + z.r, y + 26, z.n, '', { ox: 0.5, oy: 0.5 }),
       };
     });
   }
@@ -58,7 +60,7 @@ export class WaveBoard {
       // Said where the enemy is listed, before the wave starts: this is how runs are lost without knowing why.
       const { floors } = this.play.run;
       const safe = floors.length > 0 && !floors.some((f) => (FLOORS[f.kind].hits === 'air') === def.air);
-      row.trait.setText(safe ? 'Nothing hits it yet!' : def.blurb).setColor(safe ? COLOR.bad : COLOR.dim);
+      row.trait.setText(safe ? 'Nothing hits it yet!' : def.blurb).setColor(safe ? COLOR.bad : view.wide ? COLOR.text : COLOR.dim);
       for (const [o, n] of [[row.l, l], [row.r, r]] as const) o.setText(n ? String(n) : '-').setAlpha(n ? 1 : 0.4);
       row.art.setTexture(entry[0], animFrame(entry[0], now / 1000)).setOrigin(0.5, def.air ? 0.5 : 1).setY(snap(row.y + (def.air ? 26 : 54)));
     });

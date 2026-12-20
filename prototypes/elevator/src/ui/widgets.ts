@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import { artSprite, PX } from '../art/index.ts';
 import type { ArtKey } from '../art/index.ts';
+import { sized, view } from '../scenes/layout.ts';
 import { BODY, COLOR, ICON, SIGN, SIGN_SCALE } from './theme.ts';
 import type { IconName } from './theme.ts';
 
@@ -51,7 +52,7 @@ export class Ui {
   text(x: number, y: number, size: number, text = '', o: TextOptions = {}): Text {
     return this.add(this.scene.add.text(x, y, text, {
       fontFamily: o.body ? BODY : SIGN, fontSize: `${o.body ? size : Math.round(size * SIGN_SCALE)}px`, fontStyle: o.body ? 'bold' : '', color: o.color ?? COLOR.text,
-      align: o.align ?? 'left', lineSpacing: o.gap ?? 0, ...(o.wrap ? { wordWrap: { width: o.wrap } } : {}),
+      align: o.align ?? 'left', lineSpacing: o.gap ?? 0, resolution: view.k, ...(o.wrap ? { wordWrap: { width: o.wrap } } : {}),
     }).setOrigin(o.ox ?? 0, o.oy ?? 0), 3);
   }
   art(key: ArtKey, x: number, y: number, frame = 0): Phaser.GameObjects.Sprite { return this.add(artSprite(this.scene, key, x, y, frame), 2); }
@@ -206,11 +207,11 @@ export class Row implements Control {
       ui.button({ x, y: mid - z.bh / 2, w: z.w, h: z.bh, icon, onClick: () => this.adjust(by) }).onPoint = point;
     }
     this.barX = right - z.bar;
-    this.value = ui.text(right - (volume ? z.vol : z.choice), mid, z.value, '', { ox: 0.5, oy: 0.5, color: COLOR.gold });
+    this.value = ui.text(right - (volume ? z.vol : z.choice), mid, sized(z.value, 28), '', { ox: 0.5, oy: 0.5, color: COLOR.gold });
     if (volume) {
       this.bar = ui.add(ui.scene.add.graphics(), 2);
       ui.zone(this.barX - 6, o.y + 6, z.seg * 10 + 12, z.h - 12, 4).on('pointerover', point).on('pointerdown', (p: Phaser.Input.Pointer) => {
-        if (p.button === 0) this.adjust(Math.max(0, Math.min(10, Math.round((p.x - this.barX + 6) / z.seg))) - o.level!());
+        if (p.button === 0) this.adjust(Math.max(0, Math.min(10, Math.round((ui.scene.cameras.main.getWorldPoint(p.x, p.y).x - this.barX + 6) / z.seg))) - o.level!());
       });
     }
     this.draw();

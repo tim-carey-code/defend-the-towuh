@@ -9,6 +9,7 @@ import { TipSign } from './hud/TipSign.ts';
 import { TopBar } from './hud/TopBar.ts';
 import { TouchTopBar } from './hud/TouchTopBar.ts';
 import { WaveBoard } from './hud/WaveBoard.ts';
+import { H, view, W } from './layout.ts';
 import { isTouchUi } from '../ui/device.ts';
 import type { PlayScene } from './PlayScene.ts';
 import { Screens } from './Screens.ts';
@@ -30,10 +31,11 @@ export class HudScene extends Phaser.Scene {
 
   create(): void {
     this.play = this.scene.get('play') as PlayScene;
+    this.cameras.main.setSize(view.w * view.k, H * view.k).setZoom(view.k).centerOn(W / 2, H / 2); // 0 to 1280 stays in the middle
     this.screens = new Screens(this, this.play);
     const touch = isTouchUi();
     this.top = new (touch ? TouchTopBar : TopBar)(this, this.play, this.screens);
-    this.floors = touch ? new FloorButtons(this, this.play) : null;
+    this.floors = touch && !view.wide ? new FloorButtons(this, this.play) : null;
     this.board = new WaveBoard(this, this.play);
     this.bar = new BuildBar(this, this.play);
     this.panel = new FloorPanel(this, this.play);
@@ -85,13 +87,16 @@ export class HudScene extends Phaser.Scene {
     const title = play.screens.has('title');
     const building = !title && run.phase === 'build';
     this.top.ui.show(!title);
-    this.board.ui.show(building);
+    const board = building && !(view.wide && play.selectedLevel >= 0); // the wide floor panel takes its place
+    this.board.ui.show(board);
     this.bar.ui.show(building);
+    if (!building) this.bar.clearTip();
     const fighting = !title && run.phase === 'fight';
     this.floors?.ui.show(fighting);
     if (fighting) this.floors?.update(now);
     if (!title) this.top.update(now);
-    if (building) { this.board.update(now); this.bar.update(); }
+    if (board) this.board.update(now);
+    if (building) this.bar.update(this.tip.shop);
     this.panel.update();
     this.tip.update(!title && !this.bar.explaining, now);
     screens.update();
