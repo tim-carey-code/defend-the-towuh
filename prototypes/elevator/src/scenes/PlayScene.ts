@@ -62,7 +62,6 @@ export class PlayScene extends Phaser.Scene {
   private rooms: Sprite[] = [];
   private shopsSeen = 4; // how many shops were on offer, to say so when the campaign adds one
   private capSeen = 6; // the tower's height limit, to say so when it rises
-  private hpBefore = Infinity; // health when the last phase began, to tell when the building was repaired
   private fittedCap = 6; // the tower height the camera was last fitted to
   private badges: Sprite[] = []; // tier plaque on each floor
   private tierFrames: Sprite[] = []; // border on upgraded floors
@@ -185,7 +184,6 @@ export class PlayScene extends Phaser.Scene {
   restart(setup?: { mode: Mode; difficulty: Difficulty }): void {
     if (setup) this.setup = { ...setup };
     this.run = createRun(this.setup);
-    this.hpBefore = Infinity;
     this.shopsSeen = kindsFor(this.run.mode, this.run.wave).length;
     this.capSeen = this.run.maxFloors;
     this.selected = null;
@@ -419,20 +417,18 @@ export class PlayScene extends Phaser.Scene {
     } else if (ev.type === 'phase') {
       if (ev.phase === 'build') {
         this.builtAt = performance.now();
-        if (this.run.hp > this.hpBefore) this.sfx.play('repair_tick');
         const next = waveAt(this.run, this.run.wave);
         if (next?.warn) this.sfx.play('wave_warning');
         this.announceShops();
       } else if (ev.phase === 'fight') this.announceWave();
       else if (ev.phase === 'won' && this.run.mode === 'campaign') this.sfx.play('campaign_clear');
-      this.hpBefore = this.run.hp;
+    } else if (ev.type === 'repaired') {
+      this.sfx.play('repair_tick');
     } else if (ev.type === 'called') {
       // The next wave started while the last was still walking: it still gets its warnings.
-      if (this.run.hp > this.hpBefore) this.sfx.play('repair_tick');
       this.sfx.play('early_call');
       this.announceShops();
       this.announceWave();
-      this.hpBefore = this.run.hp;
     } else if (ev.type === 'drained') {
       this.sfx.play('empty_warning');
     } else if (ev.type === 'arrive') {
@@ -500,7 +496,7 @@ export class PlayScene extends Phaser.Scene {
 
     this.lot.setVisible(built === 0);
     this.floorZones.forEach((z, i) => { z.input!.cursor = i < built ? 'pointer' : ''; });
-    this.scaffolds.forEach((s, i) => s.setVisible(i >= Math.max(1, built) && !this.screens.has('title')));
+    this.scaffolds.forEach((s, i) => s.setVisible(i >= Math.max(1, built) && i < this.run.maxFloors && !this.screens.has('title')));
     this.roof.setVisible(built > 0).setY(GROUND - built * FLOOR_H);
     this.glow.setVisible(false);
     this.rooms.forEach((room, level) => {

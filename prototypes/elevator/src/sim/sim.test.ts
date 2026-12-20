@@ -748,6 +748,20 @@ describe('campaign, endless and difficulty', () => {
       expect(callEarly(dead)).toBe(true);
       expect(dead.hp).toBe(10 + C.REPAIR.campaign.wave + C.REPAIR.campaign.boss); // the wave's boss is gone
     });
+    it('owes the boss repair until the boss dies, and says every repair', () => {
+      const run = createRun({ mode: 'campaign' });
+      run.wave = 4; run.gold = 1000; run.hp = 10; addFloor(run, 'pizza'); startWave(run);
+      run.spawnQueue = []; enemy(run, 'landlord', 400);
+      callEarly(run);
+      expect(run.bossRepairOwed).toBe(C.REPAIR.campaign.boss);
+      expect(run.events.filter((e) => e.type === 'repaired')).toEqual([{ type: 'repaired', amount: C.REPAIR.campaign.wave }]);
+      run.events = [];
+      run.enemies = run.enemies.filter((e) => e.kind !== 'landlord');
+      step(run, 0.1);
+      expect(run.bossRepairOwed).toBe(0);
+      expect(run.hp).toBe(10 + C.REPAIR.campaign.wave + C.REPAIR.campaign.boss);
+      expect(run.events).toContainEqual({ type: 'repaired', amount: C.REPAIR.campaign.boss });
+    });
     it('pays the clear bonus and the early bonus, and queues the next wave behind the one in progress', () => {
       const run = ready();
       run.waveTime = 30;

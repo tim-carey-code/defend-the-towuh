@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestLine, campaignStars, freshProgress, hardOpen, parseProgress, PROGRESS_VERSION, recordRun } from './progress.ts';
+import { bestLine, campaignStars, freshProgress, hardOpen, isFromNewerBuild, parseProgress, PROGRESS_VERSION, recordRun } from './progress.ts';
 import { createRun } from './sim/sim.ts';
 import type { Best } from './best.ts';
 import type { Mode } from './sim/config.ts';
@@ -67,5 +67,14 @@ describe('saved progress', () => {
     expect(bestLine(p, 'campaign', 'normal', 15)).toBe('Reached wave 9 of 15');
     expect(bestLine(p, 'campaign', 'hard', 15)).toBe('Not played yet');
     expect(bestLine(p, 'endless', 'normal', Infinity)).toBe('Not played yet');
+  });
+});
+
+describe('a save from a newer build', () => {
+  it('is recognised, so it can be left alone instead of replaced', () => {
+    expect(isFromNewerBuild(JSON.stringify({ v: PROGRESS_VERSION + 1, endlessBest: 40 }))).toBe(true);
+    expect(isFromNewerBuild(JSON.stringify({ v: PROGRESS_VERSION }))).toBe(false);
+    expect(isFromNewerBuild('not json')).toBe(false);
+    expect(isFromNewerBuild(null)).toBe(false);
   });
 });

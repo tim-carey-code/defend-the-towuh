@@ -9,7 +9,7 @@
 - A new enemy, the Scrapper, which heals.
 - Call the next wave early (key `G`, or the button) for a bonus.
 - Choose-your-game screen, saved progress with stars, a wave line for 15 waves with boss notches, boss and new-shop banners.
-- Classic (the original five waves) is kept. Waves 1 and 2 now pressure a player who never rides, and the end screen says what got in and how much gold was left.
+- Classic (the original five waves) is kept. Classic is a little harder than before: waves 1 and 2 are denser (wave 1 has 28 goons, not 18), so a player who never rides now loses health, and old best-run records are not comparable. Waves 1 and 2 now pressure a player who never rides, and the end screen says what got in and how much gold was left.
 - 20 new sound effects, 11 new sprites (two floors, four enemies, icons, cards, a shot). Reduce motion setting; the mixed-up pigeon sound option was removed.
 
 **Under the hood**

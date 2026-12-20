@@ -32,6 +32,7 @@ export type SimEvent =
   | { type: 'arrive'; floor: number; charge: number } // charge left on that floor
   | { type: 'drained'; floor: number } // the Super is on it and its charge just ran out
   | { type: 'phase'; phase: Phase }
+  | { type: 'repaired'; amount: number }
   | { type: 'called' }; // the next wave was called early: it starts while the last one is still walking
 export interface Point { side: Side; dist: number; air: boolean }
 
@@ -53,6 +54,7 @@ export interface Run {
   phase: Phase;
   wave: number; // index into the mode's waves
   maxFloors: number; // grows as a campaign goes on
+  bossRepairOwed: number; // health a called-early boss wave still owes, paid when its boss is dead
   waveTime: number;
   gold: number;
   hp: number;
@@ -69,7 +71,7 @@ export interface Run {
 export function createRun(opts: { superEnabled?: boolean; mode?: C.Mode; difficulty?: C.Difficulty } = {}): Run {
   const mode = opts.mode ?? 'classic';
   return {
-    mode, difficulty: opts.difficulty ?? 'normal', maxFloors: C.floorCap(mode, 0),
+    mode, difficulty: opts.difficulty ?? 'normal', maxFloors: C.floorCap(mode, 0), bossRepairOwed: 0,
     phase: 'build', wave: 0, waveTime: 0, gold: C.START_GOLD, hp: C.TOWER_HP,
     floors: [], enemies: [], spawnQueue: [],
     elevator: { pos: 0, target: 0 },
@@ -258,13 +260,23 @@ export function startWave(run: Run): boolean {
 }
 
 /** Gold and repairs for a cleared wave. */
+const bossAlive = (run: Run): boolean => run.enemies.some((e) => C.ENEMIES[e.kind].boss);
+
+function heal(run: Run, amount: number): void {
+  const gained = Math.min(C.TOWER_HP, run.hp + amount) - run.hp;
+  if (gained <= 0) return;
+  run.hp += gained;
+  run.events.push({ type: 'repaired', amount: gained });
+}
+
 function clearWave(run: Run, index: number): void {
   const wave = waveAt(run, index)!;
   run.gold += Math.round(wave.clearBonus * goldScale(run, index));
   const repair = C.REPAIR[run.mode];
-  // Calling the next wave early must not pay for a boss that is still walking.
-  const boss = wave.groups.some((g) => C.ENEMIES[g.kind].boss) && !run.enemies.some((e) => C.ENEMIES[e.kind].boss);
-  run.hp = Math.min(C.TOWER_HP, run.hp + repair.wave + (boss ? repair.boss : 0));
+  // Calling the next wave early must not pay for a boss that is still walking: that part is owed until it dies.
+  const boss = wave.groups.some((g) => C.ENEMIES[g.kind].boss);
+  if (boss && bossAlive(run)) run.bossRepairOwed += repair.boss;
+  heal(run, repair.wave + (boss && !bossAlive(run) ? repair.boss : 0));
 }
 
 /** True while the last enemy of this wave has spawned and there is a next wave to call. */
@@ -303,6 +315,8 @@ export function step(run: Run, dt: number = C.STEP): void {
   for (const e of run.enemies) { const regen = C.ENEMIES[e.kind].regen; if (regen) e.hp = Math.min(e.maxHp, e.hp + (regen * e.maxHp * dt) / C.ENEMIES[e.kind].hp); }
   run.floors.forEach((_, level) => updateFloor(run, level, dt));
   moveEnemies(run, dt);
+
+  if (run.bossRepairOwed > 0 && !bossAlive(run)) { heal(run, run.bossRepairOwed); run.bossRepairOwed = 0; }
 
   if (run.hp <= 0) {
     run.hp = 0;

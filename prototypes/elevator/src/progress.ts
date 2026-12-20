@@ -48,6 +48,12 @@ export function parseProgress(raw: string | null, legacy: Best | null = null): P
   } catch { return out; }
 }
 
+/** True when the stored text is a progress from a newer build: this build must read it as fresh but never write over it. */
+export function isFromNewerBuild(raw: string | null): boolean {
+  if (raw === null) return false;
+  try { const v = (JSON.parse(raw) as { v?: unknown } | null)?.v; return typeof v === 'number' && v > PROGRESS_VERSION; } catch { return false; }
+}
+
 /** The progress after a finished run. Returns a new object and whether anything got better. */
 export function recordRun(p: Progress, run: Run): { progress: Progress; better: boolean } {
   const next: Progress = { ...p, campaign: { normal: { ...p.campaign.normal }, hard: { ...p.campaign.hard } } };
