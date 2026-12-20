@@ -18,7 +18,7 @@ const MODES: { mode: Mode; name: string; about: string; short: string; color: 'g
 export function modesScreen({ ui, play, go, touch }: ScreenContext): Built {
   // Desktop and phone share the order and the words; only the sizes differ.
   const z = touch
-    ? { panel: [120, 12, 1040, 696] as const, title: [640, 26, 40] as const, y: 92, step: 138, h: 92, size: sized(32, 40), sub: sized(21, 28), diff: [520, 88] as const, back: [616, 84] as const, w: 760, x: 260 }
+    ? { panel: [120, 12, 1040, 696] as const, title: [640, 26, 40] as const, y: 92, step: 138, h: 92, size: sized(32, 40), sub: sized(21, 28), diff: [508, 92] as const, back: [606, 92] as const, w: 760, x: 260 }
     : { panel: [320, 70, 640, 590] as const, title: [640, 96, 32] as const, y: 168, step: 112, h: 64, size: 26, sub: 15, diff: [510, 50] as const, back: [576, 46] as const, w: 520, x: 380 };
   ui.panel(z.panel[0], z.panel[1], z.panel[2], z.panel[3]);
   ui.text(z.title[0], z.title[1], z.title[2], 'Choose your game', { ox: 0.5, color: COLOR.gold });

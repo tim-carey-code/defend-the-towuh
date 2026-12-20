@@ -11,7 +11,7 @@ import { view, WIDE_COLUMN } from '../layout.ts';
 import type { PlayScene } from '../PlayScene.ts';
 
 // l and r are the centres, from the left edge, of the two count columns.
-const SMALL = { y: 76, w: 400, row: 62, top: 56, l: 258, r: 346, title: 22, side: 14, name: 19, trait: 13, n: 24, wrap: 140 };
+const SMALL = { y: 76, w: 400, row: 66, top: 56, l: 258, r: 346, title: 22, side: 14, name: 19, trait: 14, n: 24, wrap: 140 };
 const BIG = { y: 108, w: 496, row: 74, top: 60, l: 350, r: 444, title: 28, side: 20, name: 25, trait: 20, n: 34, wrap: 0 };
 const WIDE = { y: 108, w: 496, row: 80, top: 68, l: 376, r: 454, title: 36, side: 28, name: 34, trait: 28, n: 42, wrap: 0 };
 

@@ -13,6 +13,7 @@
     "playtest:touch": "node scripts/touch.mjs",
     "gate": "node scripts/gate.mjs",
     "gate:campaign": "node scripts/campaign.mjs",
+    "perf": "node scripts/frames.mjs",
     "smoke": "node scripts/smoke-build.mjs",
     "smoke:hosting": "node scripts/smoke-hosting.mjs",
     "deploy": "npm test && npm run build && npm run smoke && npm run smoke:hosting && wrangler deploy"

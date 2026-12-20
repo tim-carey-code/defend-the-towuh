@@ -12,14 +12,14 @@ import { CARD, floorButton, floorY, WIDE_CARD } from '../src/scenes/layout.ts';
 import { FLOOR_KINDS } from '../src/sim/config.ts';
 import { routeStubs } from './music-stubs.mjs';
 
-const PARTS = ['screens', 'fight', 'tablet', 'win', 'lose']; // tablet is the fight part on the other touch layout
+const PARTS = ['screens', 'fight', 'tablet', 'win', 'lose', 'campaign', 'campaign-tablet']; // tablet is the fight part on the other touch layout
 const part = process.argv[2];
 if (!part) {
   const codes = await Promise.all(PARTS.map((p) => new Promise((done) => spawn(process.execPath, [fileURLToPath(import.meta.url), p], { stdio: 'inherit' }).on('close', done))));
   process.exit(codes.some((c) => c !== 0) ? 1 : 0);
 }
 assert.ok(PARTS.includes(part), `unknown part ${part}`);
-const tablet = part === 'tablet';
+const tablet = part === 'tablet' || part === 'campaign-tablet';
 const log = (msg) => console.log(`[${part}] ${msg}`);
 
 const MIN_TARGET = 92; // game pixels: about 42 CSS pixels on the smallest phone here
@@ -101,9 +101,37 @@ try {
   await press('Close'); await untilTop('title');
   log('ok  title, settings and every credits page');
   }
-  if (part !== 'screens') { await press('Play'); await untilTop('modes'); await press('Classic'); await untilTop(null); }
+  if (part !== 'screens' && !part.startsWith('campaign')) { await press('Play'); await untilTop('modes'); await press('Classic'); await untilTop(null); }
 
-  if (part === 'fight' || tablet) {
+  if (part.startsWith('campaign')) {
+    // The campaign on a phone or a tablet. The run is moved to the late waves by setting the wave, the gold and the tower height
+    // directly, and the nine floors are built the same way (taps on the cards are covered by the classic parts above);
+    // what is checked here is the layout of six shops, nine floors and the early call, and that a tap on the new button works.
+    await press('Play');
+    await untilTop('modes');
+    await check('modes');
+    await press('Campaign');
+    await untilTop(null);
+    await page.evaluate(() => {
+      const p = window.game.scene.getScene('play');
+      p.run.wave = 12; p.run.maxFloors = 9; p.run.gold = 6000;
+      for (const k of ['pizza', 'laundry', 'bowling', 'pigeon', 'freezer', 'gym', 'pizza', 'laundry', 'pigeon']) p.build(k);
+    });
+    await until((p) => p.run.floors.length === 9 && p.shopSettled);
+    await page.waitForTimeout(700);
+    await check('campaign-build');
+    await press('Start wave');
+    await until((p) => p.run.phase === 'fight');
+    await page.evaluate(() => { window.game.scene.getScene('play').speed = 4; });
+    await until((p) => p.run.spawnQueue.length === 0 && p.run.enemies.length > 0, undefined, 60000);
+    await page.waitForTimeout(500);
+    await check('campaign-fight');
+    await press('Next wave now');
+    await until((p) => p.run.stats.earlyCalls === 1);
+    log('ok  campaign: mode screen, six shops, nine floors and the early call, laid out for fingers');
+  }
+
+  if (part === 'fight' || part === 'tablet') {
 
   // Building: tap buys, hold only explains
   await check('build-empty');

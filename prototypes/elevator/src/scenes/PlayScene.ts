@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ENEMIES, FLOORS, maxTier, STEP, TALLEST_TOWER } from '../sim/config.ts';
+import { ENEMIES, FLOORS, kindsFor, maxTier, STEP, TALLEST_TOWER } from '../sim/config.ts';
 import type { Difficulty, FloorKind, Look, Mode, Side } from '../sim/config.ts';
 import { addFloor, callEarly, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, upgradeCost, upgradeFloor, waveAt } from '../sim/sim.ts';
 import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
@@ -58,6 +58,8 @@ export class PlayScene extends Phaser.Scene {
   private meters!: Phaser.GameObjects.Graphics; // on the tower, under the elevator car
   private top!: Phaser.GameObjects.Graphics; // health bars and lightning
   private rooms: Sprite[] = [];
+  private shopsSeen = 4; // how many shops were on offer, to say so when the campaign adds one
+  private capSeen = 6; // the tower's height limit, to say so when it rises
   private hpBefore = Infinity; // health when the last phase began, to tell when the building was repaired
   private fittedCap = 6; // the tower height the camera was last fitted to
   private badges: Sprite[] = []; // tier plaque on each floor
@@ -182,6 +184,8 @@ export class PlayScene extends Phaser.Scene {
     if (setup) this.setup = { ...setup };
     this.run = createRun(this.setup);
     this.hpBefore = Infinity;
+    this.shopsSeen = kindsFor(this.run.mode, this.run.wave).length;
+    this.capSeen = this.run.maxFloors;
     this.selected = null;
     this.builtAt = -1e9;
     this.bank = 0;
@@ -318,6 +322,9 @@ export class PlayScene extends Phaser.Scene {
     }, c ? [label, c] : [label]);
   }
 
+  /** A line of big text near the top of the scene, for what the player must not miss. */
+  private banner(text: string, color: string): void { this.float(text, W / 2, 150, 24, 2.6, 40, color); }
+
   private at(p: Point): { x: number; y: number } {
     return { x: enemyX(p.side, p.dist), y: p.air ? AIR_Y : FEET_Y - 26 };
   }
@@ -393,9 +400,19 @@ export class PlayScene extends Phaser.Scene {
         if (this.run.hp > this.hpBefore) this.sfx.play('repair_tick');
         const next = waveAt(this.run, this.run.wave);
         if (next?.warn) this.sfx.play('wave_warning');
+        // Things the player must notice: a new shop on offer, a taller tower allowed.
+        const shops = kindsFor(this.run.mode, this.run.wave);
+        if (shops.length > this.shopsSeen) this.banner(`New shop: ${FLOORS[shops[shops.length - 1]!].name}`, '#7fd1e8');
+        else if (this.run.maxFloors > this.capSeen) this.banner(`The tower can grow to ${this.run.maxFloors} floors`, '#ffe66d');
+        this.shopsSeen = shops.length;
+        this.capSeen = this.run.maxFloors;
       } else if (ev.phase === 'fight') {
         const boss = waveAt(this.run, this.run.wave)?.groups.find((g) => ENEMIES[g.kind].boss)?.kind;
-        if (boss) this.sfx.play(`boss_${boss}_intro`);
+        if (boss) {
+          this.sfx.play(`boss_${boss}_intro`);
+          this.banner(`Boss: ${ENEMIES[boss].name}`, '#ff6b6b');
+          if (!reduceMotion()) this.cameras.main.shake(260, 0.004 / view.k);
+        }
       } else if (ev.phase === 'won' && this.run.mode === 'campaign') this.sfx.play('campaign_clear');
       this.hpBefore = this.run.hp;
     } else if (ev.type === 'drained') {

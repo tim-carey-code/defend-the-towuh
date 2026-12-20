@@ -151,7 +151,7 @@ export class BuildBar {
         ui.add(ui.slice(`ui_card_${kind}`, x, y, w, h, 0), 0), ui.art(`icon_${kind}`, x + 30, y + 54),
         ui.text(x + 60, y + 14, 17, name), ui.text(x + 60, y + 40, 26, `$${cost}`, { color: COLOR.gold }),
       ];
-      return { kind, ring, parts, why: ui.text(x + 60, y + 70, 16, '', { body: true }) };
+      return { kind, ring, parts, why: ui.text(x + 60, y + 68, 18, '', { body: true }) };
     }
     if (this.touch) {
       const parts = [
@@ -166,14 +166,14 @@ export class BuildBar {
         ui.text(x + 60, y + 24, 12, String(i + 1), { color: COLOR.dim }), ui.text(x + 72, y + 20, 15, name),
         ui.text(x + 60, y + 43, 19, `$${cost}`, { color: COLOR.gold }),
       ];
-      return { kind, ring, parts, why: ui.text(x + 60, y + 67, 13, '', { body: true }) };
+      return { kind, ring, parts, why: ui.text(x + 60, y + 67, 14, '', { body: true }) };
     }
     const parts = [
       ui.add(ui.slice(`ui_card_${kind}`, x, y, CARD.w, CARD.h, 0), 0), ui.art(`icon_${kind}`, x + 40, y + 54),
       ui.text(x + 74, y + 24, 14, String(i + 1), { color: COLOR.dim }), ui.text(x + 88, y + 22, 18, name),
       ui.text(x + 74, y + 43, 19, `$${cost}`, { color: COLOR.gold }), ui.text(x + 128, y + 46, 14, blurb, { body: true }),
     ];
-    return { kind, ring, parts, why: ui.text(x + 74, y + 67, 13, '', { body: true }) };
+    return { kind, ring, parts, why: ui.text(x + 74, y + 67, 14, '', { body: true }) };
   }
 
   /** `wanted` are the shops a tip says to build. */
@@ -184,7 +184,7 @@ export class BuildBar {
     if (this.touch) this.over = this.press && performance.now() - this.press.at >= HOLD_MS ? this.press.i : -1;
     this.cards.forEach((c, i) => {
       const short = FLOORS[c.kind].cost - run.gold;
-      const why = full ? 'Full: sell a floor' : short > 0 ? `Need $${short} more` : '';
+      const why = full ? (this.kinds.length > 4 ? 'Tower full' : 'Full: sell a floor') : short > 0 ? `Need $${short} more` : '';
       const settling = this.touch && !this.play.shopSettled;
       c.parts.forEach((p, n) => p.setAlpha(settling ? 0.4 : !why ? 1 : view.wide ? (n === 0 ? 0.9 : n === 1 ? 0.4 : 1) : n === 0 ? 0.8 : 0.7));
       if (this.touch) c.why.setText(full ? 'Full' : short > 0 ? `$${short} short` : TRAIT[c.kind]).setColor(full ? '#ffb86b' : short > 0 ? COLOR.bad : COLOR.text);
