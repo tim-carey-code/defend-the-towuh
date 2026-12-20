@@ -14,7 +14,7 @@ export function settingsScreen({ ui, play, go }: ScreenContext): Built {
     row(3, { label: 'Effects volume', value: () => String(sfx.step), level: () => sfx.step, adjust: (by) => { sfx.stepVolume(by); sfx.play('kill_pop'); } }),
     row(4, { label: 'Pigeon sound', value: () => sfx.pigeonSet.label, adjust: (by) => sfx.cyclePigeonSet(by) }),
   ];
-  const again = ui.button({ x: 344, y: 488, w: 286, h: 46, text: 'Show tips again', onClick: () => { tips.reset(); again.setText('Tips are back on'); } });
+  const again = ui.button({ x: 344, y: 488, w: 286, h: 46, text: 'Show tips again', onClick: () => { again.setText(tips.reset(play.run) ? 'Tips are back on' : 'Tips return next run'); } });
   return {
     controls: [...rows, again, ui.button({ x: 650, y: 488, w: 286, h: 46, text: 'Back', color: 'green', onClick: () => go.back() })],
     update: () => { for (const r of rows) r.draw(); },

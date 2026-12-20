@@ -26,6 +26,7 @@ const FETCH_TIMEOUT_MS = 10_000;
 // A lost connection looks the same as a missing file, so no failure is final. Each wait doubles up to its maximum.
 const PRELOAD_WAIT_MS = { first: 2_000, max: 30_000 }; // before reading ahead again, so a short drop costs one track and not all
 const RETRY_WAIT_MS = { first: 30_000, max: 300_000 }; // before the failed tracks get another chance
+const LIST_WAIT_MS = { first: 5_000, max: 120_000 }; // before tracks.json is asked for again
 
 interface Slot { track: Track; el: HTMLAudioElement; fade: number; goal: number; secs: number; chained: boolean; playing: boolean }
 
@@ -71,11 +72,16 @@ export class MusicPlayer {
   private preloadWait = PRELOAD_WAIT_MS.first;
   private retryAt = Infinity;
   private retryWait = RETRY_WAIT_MS.first;
+  private listAt = Infinity; // when to ask for tracks.json again, while there is no list
+  private listWait = LIST_WAIT_MS.first;
+  private listLoading = false;
   private readonly onVisibility = () => this.tick();
   private readonly onOnline = () => {
     this.preloadAt = 0;
     this.preloadWait = PRELOAD_WAIT_MS.first;
     this.retryWait = RETRY_WAIT_MS.first;
+    this.listWait = LIST_WAIT_MS.first;
+    if (this.status !== 'ready') void this.load();
     this.retryFailed();
     this.tick();
   };
@@ -162,6 +168,9 @@ export class MusicPlayer {
 
   // ---- Loading the list ----
   private async load(): Promise<void> {
+    if (this.listLoading || this.gone || this.tracks.length > 0) return;
+    this.listLoading = true;
+    this.listAt = Infinity;
     try {
       const ctl = new AbortController();
       const timeout = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
@@ -173,7 +182,12 @@ export class MusicPlayer {
       } finally { clearTimeout(timeout); }
       this.tracks = parseTracks(json);
     } catch { this.tracks = []; }
+    this.listLoading = false;
     if (this.gone) return;
+    if (this.tracks.length === 0) { // a lost connection looks like a missing list: ask again, a little later each time
+      this.listAt = performance.now() + this.listWait;
+      this.listWait = Math.min(LIST_WAIT_MS.max, this.listWait * 2);
+    }
     this.byId = new Map(this.tracks.map((t) => [t.id, t]));
     this.order = new PlayOrder(this.tracks.map((t) => t.id), this.rng);
     this.status = this.tracks.length > 0 ? 'ready' : 'none';
@@ -187,6 +201,7 @@ export class MusicPlayer {
     const dt = Math.min(0.5, (now - this.last) / 1000);
     this.last = now;
     if (now >= this.retryAt) this.retryFailed();
+    if (now >= this.listAt) void this.load();
     const want = this.enabled && this.unlocked && !document.hidden;
 
     if (want && this.status === 'ready' && !this.cur) this.startNext(START_FADE);
