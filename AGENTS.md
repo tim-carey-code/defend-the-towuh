@@ -6,8 +6,8 @@ Several Claude Code sessions may work on this repo at the same time. Each job ha
 
 | Folder | Branch | Job |
 | --- | --- | --- |
-| `defend-the-towuh` | `feature/sell-floors-splat-pixel-art` | PR #1 only |
-| `defend-the-towuh-phone` | `feature/phone-layout` | Phone, touch, hosting and tips. Opens as PR #2 after PR #1 merges |
+| `defend-the-towuh` | `feature/sell-floors-splat-pixel-art` | PR #1, merged 2026-12-19. Free for the next job on a new branch from `main` |
+| `defend-the-towuh-phone` | `feature/phone-layout` | Phone, touch, hosting and tips (PR #2) |
 | `defend-the-towuh-<job>` | `feature/<job>` | Any other job |
 
 - One session per folder, one branch per folder. For a new job, run `git worktree add ../defend-the-towuh-<job> -b feature/<job> <base>`, then `npm install` in `prototypes/elevator`. Add a row above.
