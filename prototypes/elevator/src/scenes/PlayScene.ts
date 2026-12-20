@@ -4,6 +4,7 @@ import type { EnemyKind, FloorKind, Side } from '../sim/config.ts';
 import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, upgradeCost, upgradeFloor } from '../sim/sim.ts';
 import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
 import { isTouchUi } from '../ui/device.ts';
+import { reduceMotion } from '../prefs.ts';
 import { FONT_FILE } from '../ui/theme.ts';
 import { ScreenStack } from '../ui/stack.ts';
 import type { ScreenId } from './Screens.ts';
@@ -71,6 +72,8 @@ export class PlayScene extends Phaser.Scene {
 
   constructor() { super('play'); }
 
+  /** The setting that stops screen shake and white flashes. The browser playtest reads it here. */
+  get reduceMotion(): boolean { return reduceMotion(); }
   get paused(): boolean { return this.screens.depth > 0; }
   /** False while a screen is open and just after, so the second half of a double-click on "Resume" does nothing here. */
   get touchable(): boolean { return !this.paused && performance.now() - this.closedAt > 200; }
@@ -207,7 +210,7 @@ export class PlayScene extends Phaser.Scene {
     // A burst of pixel sparks and a fading white flash, on the game's clock like every other effect.
     const gold = tier >= MAX_TIER;
     this.addFx(0.6, (t) => {
-      this.top.fillStyle(0xffffff, 0.55 * Math.max(0, 1 - t * 2)).fillRect(TOWER_L, top, 172, FLOOR_H);
+      if (!reduceMotion()) this.top.fillStyle(0xffffff, 0.55 * Math.max(0, 1 - t * 2)).fillRect(TOWER_L, top, 172, FLOOR_H);
       for (let i = 0; i < 14; i++) {
         const sx = TOWER_L + 8 + ((i * 53) % 156), rise = 10 + ((i * 29) % 40) * t * 1.4;
         this.top.fillStyle(i % 3 === 0 ? 0xffffff : gold ? 0xffe66d : 0xa5e3f2, 1 - t)
@@ -351,7 +354,7 @@ export class PlayScene extends Phaser.Scene {
     } else if (ev.type === 'leak') {
       this.sfx.play('door_hit');
       this.doorFlash[ev.side] = 0.25;
-      this.cameras.main.shake(140, (0.003 + ev.damage * 0.001) / view.k);
+      if (!reduceMotion()) this.cameras.main.shake(140, (0.003 + ev.damage * 0.001) / view.k);
       this.once('impact', wallX(ev.side) + ev.side * 20, GROUND - 26, 0.25);
       this.float(`-${ev.damage}`, wallX(ev.side) + ev.side * 34, GROUND - 60, 50, 0.8, 26, '#ff6b6b');
     } else if (ev.type === 'phase') {
@@ -399,7 +402,7 @@ export class PlayScene extends Phaser.Scene {
     this.addFx(time, (t) => {
       const hit = (t * time - FLIGHT) / 0.16;
       if (hit < 0) return;
-      sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL).setPosition(x + enemy.side * snap(14 * hit), y - snap(10 * hit)).setVisible(Math.floor(hit * 6) % 3 !== 2);
+      sprite.setTint(reduceMotion() ? 0xb0b0c0 : 0xffffff).setTintMode(Phaser.TintModes.FILL).setPosition(x + enemy.side * snap(14 * hit), y - snap(10 * hit)).setVisible(reduceMotion() || Math.floor(hit * 6) % 3 !== 2);
     }, [sprite]);
   }
 
@@ -440,7 +443,7 @@ export class PlayScene extends Phaser.Scene {
 
     for (const { enemy: e, sprite, hurtAt, lane } of this.views.values()) {
       this.placeEnemy(e, sprite, lane);
-      const white = this.clock >= hurtAt && this.clock < hurtAt + FLASH && hurtAt > 0;
+      const white = this.clock >= hurtAt && this.clock < hurtAt + FLASH && hurtAt > 0 && !reduceMotion();
       sprite.setTintMode(white ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY);
       const full = ENEMIES[e.kind].hp;
       if (e.hp < full) {
@@ -472,7 +475,7 @@ export class PlayScene extends Phaser.Scene {
     const { x: mx, y: my, w, h } = FLOOR_SLOTS.meter;
     const x = TOWER_L + mx;
     const empty = here && floor.charge <= 0;
-    if (empty) { g.fillStyle(Math.floor(this.clock * 3) % 2 ? 0xe4572e : 0xb03336).fillRect(x, top + my, w, h); return; }
+    if (empty) { g.fillStyle(reduceMotion() || Math.floor(this.clock * 3) % 2 ? 0xe4572e : 0xb03336).fillRect(x, top + my, w, h); return; }
     g.fillStyle(over ? 0xffe66d : floor.charge >= 1 ? 0xd1953a : 0xc06a35).fillRect(x, top + my, snap(w * floor.charge), h);
     if (floor.charge >= 1 && !over) g.fillStyle(0xffe66d).fillRect(x + w - 10, top + my, 10, h);
   }

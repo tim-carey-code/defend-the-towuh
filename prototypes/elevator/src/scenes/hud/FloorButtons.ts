@@ -3,6 +3,7 @@
 import type Phaser from 'phaser';
 import { FLOORS, MAX_FLOORS } from '../../sim/config.ts';
 import { isOvercharged, superFloor } from '../../sim/sim.ts';
+import { reduceMotion } from '../../prefs.ts';
 import { Ui } from '../../ui/widgets.ts';
 import type { Button } from '../../ui/widgets.ts';
 import { floorButton } from '../layout.ts';
@@ -51,7 +52,7 @@ export class FloorButtons {
       slot.icon.setTexture(`icon_${floor.kind}`);
       slot.name.setText(FLOORS[floor.kind].name.split(' ')[0]!);
       const empty = here === i && floor.charge <= 0;
-      this.g.fillStyle(empty && Math.floor(now / 300) % 2 ? 0xe4572e : 0x14101f).fillRect(x + 86, y + 52, 104, 22);
+      this.g.fillStyle(empty && (reduceMotion() || Math.floor(now / 300) % 2) ? 0xe4572e : 0x14101f).fillRect(x + 86, y + 52, 104, 22);
       this.g.fillStyle(isOvercharged(run, i) || floor.charge >= 1 ? 0xffe66d : 0xd1953a).fillRect(x + 88, y + 54, Math.round(50 * floor.charge) * 2, 18);
     });
   }

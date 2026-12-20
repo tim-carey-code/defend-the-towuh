@@ -4,7 +4,6 @@ const LEGACY: Record<string, string> = {
   'floored-best': 'towuh-best',
   'floored-tips': 'towuh-tips',
   'floored-muted': 'towuh-muted',
-  'floored-pigeon-sound': 'towuh-pigeon-sound',
   'floored-sound-volume': 'towuh-sound-volume',
   'floored-music-on': 'towuh-music-on',
   'floored-music-volume': 'towuh-music-volume',

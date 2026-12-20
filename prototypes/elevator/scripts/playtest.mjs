@@ -11,7 +11,7 @@ import { createServer } from 'vite';
 import { ART } from '../src/art/manifest.ts';
 import { bestFloor } from '../src/sim/bots.ts';
 import { FLOOR_KINDS, FLOORS, MAX_FLOORS, MAX_TIER, SELL_REFUND, START_GOLD, TOWER_HP, UPGRADE_COST_SHARE } from '../src/sim/config.ts';
-import { CUES, PIGEON_SETS, SOUNDS } from '../src/scenes/audio.ts';
+import { CUES, SOUNDS } from '../src/scenes/audio.ts';
 import { CARD, floorY, PANEL } from '../src/scenes/layout.ts';
 import { routeStubs, stubTracks } from './music-stubs.mjs';
 
@@ -136,7 +136,6 @@ try {
       }
     }
   };
-  const pigeonSet = () => page.evaluate(() => window.game.scene.getScene('play').sfx.pigeonSet.id);
   const fastClock = () => page.evaluate(() => { window.game.scene.getScene('play').speed = 4; });
   const playOut = async (onBuild, onFight) => {
     for (const t0 = Date.now(); Date.now() - t0 < 120_000;) {
@@ -1229,15 +1228,16 @@ try {
     await untilTop('settings');
     await checkLayout('settings');
     await shot('51-settings');
-    const sound = () => p(() => { const { sfx, music } = window.game.scene.getScene('play'); return { music: music.enabled, vol: music.step, muted: sfx.muted, sfx: sfx.step, pigeon: sfx.pigeonSet.id, real: window.game.sound.volume }; });
-    assert.deepEqual(await sound(), { music: true, vol: 5, muted: false, sfx: 10, pigeon: 'splat', real: 1 });
+    const sound = () => p(() => { const { sfx, music } = window.game.scene.getScene('play'); return { music: music.enabled, vol: music.step, muted: sfx.muted, sfx: sfx.step, reduce: window.game.scene.getScene('play').reduceMotion, real: window.game.sound.volume }; });
+    assert.deepEqual(await sound(), { music: true, vol: 5, muted: false, sfx: 10, reduce: false, real: 1 });
     await key('Enter', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowRight');
     let now = await sound();
-    assert.deepEqual([now.music, now.vol, now.muted, now.sfx, now.pigeon], [false, 7, true, 7, 'slingshot']);
+    assert.deepEqual([now.music, now.vol, now.muted, now.sfx, now.reduce], [false, 7, true, 7, true]);
     assert.ok(Math.abs(now.real - 0.49) < 0.01, `effects volume reaches the sound system: ${now.real}`);
-    for (const want of ['Off', 'Muted', 'Slingshot']) await untilShowing(want);
-    await key('ArrowLeft', 'ArrowLeft');
-    assert.equal((await sound()).pigeon, 'swoosh', 'the choice wraps the other way');
+    for (const want of ['Off', 'Muted']) await untilShowing(want);
+    await untilShowing('On', 1, true);
+    await key('ArrowLeft');
+    assert.equal((await sound()).reduce, false, 'the arrow turns reduce motion back off');
     for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp'); // the focus wraps round and never gets lost
     assert.equal(await focus(), (4 + 7 * 2 - 12) % 7);
     // The same controls with the mouse: the arrows, and a click on the volume bar
@@ -1245,12 +1245,14 @@ try {
     await click(right, row(0)); await click(left, row(2)); await click(right, row(4));
     await click(674 + 16 * 3 - 8, row(1)); await click(674 + 16 * 10 - 8, row(3));
     now = await sound();
-    assert.deepEqual([now.music, now.vol, now.muted, now.sfx, now.pigeon], [true, 3, false, 10, 'splat']);
+    assert.deepEqual([now.music, now.vol, now.muted, now.sfx, now.reduce], [true, 3, false, 10, true]);
     await page.reload();
     await ready();
     now = await sound();
-    assert.deepEqual([now.music, now.vol, now.muted, now.sfx, now.pigeon], [true, 3, false, 10, 'splat'], 'settings survive a reload');
+    assert.deepEqual([now.music, now.vol, now.muted, now.sfx, now.reduce], [true, 3, false, 10, true], 'settings survive a reload');
     await key('ArrowDown', 'Enter'); await untilTop('settings');
+    await key('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft'); // put reduce motion back for the rest of the run
+    assert.equal((await sound()).reduce, false);
     await key('Escape'); await untilTop('title');
     assert.equal(await focus(), 1, 'back on the Settings button');
     log('ok  title and settings work by keyboard alone and by mouse, and settings are remembered');
