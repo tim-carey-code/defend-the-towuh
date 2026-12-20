@@ -68,8 +68,9 @@ try {
   for (const [w, h] of [[667, 330], [844, 340], [915, 360], [1024, 768], [1180, 820], [768, 1024]]) {
     const { ctx, page, errors } = await open(w, h);
     const box = await page.locator('canvas').boundingBox();
-    const scale = Math.min(w / 1280, h / 720);
-    assert.ok(Math.abs(box.width - 1280 * scale) <= 2 && Math.abs(box.height - 720 * scale) <= 2, `${w}x${h}: canvas is ${JSON.stringify(box)}`);
+    const wide = Math.min(w, h) < 600 ? Math.min(1790, Math.max(1280, (720 * w) / h)) : 1280; // phones use the width they have
+    const scale = Math.min(w / wide, h / 720);
+    assert.ok(Math.abs(box.width - wide * scale) <= 2 && Math.abs(box.height - 720 * scale) <= 2, `${w}x${h}: canvas is ${JSON.stringify(box)}`);
     assert.ok(Math.abs(box.x - (w - box.width) / 2) <= 2 && Math.abs(box.y - (h - box.height) / 2) <= 2, `${w}x${h}: not centred, ${JSON.stringify(box)}`);
     assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, document.documentElement.scrollHeight <= innerHeight]), [true, true], `${w}x${h} scrolls`);
     assert.equal(await turnShown(page), false, `${w}x${h} should be playable`);
