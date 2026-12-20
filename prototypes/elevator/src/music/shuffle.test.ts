@@ -95,7 +95,23 @@ describe('Shuffler', () => {
     expect(take(s, 8).every((t) => t !== upNext && t !== null)).toBe(true);
   });
 
-  it('returns null once everything has failed, and recovers nothing', () => {
+  it('plays failed tracks again once forgiven, without repeating the last one', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const s = new Shuffler(ids(4), seededRng(seed));
+      const playing = s.next()!;
+      for (const id of ids(4)) if (id !== playing) s.fail(id);
+      expect(s.peek()).toBe(playing); // the only one left
+      s.forgive();
+      expect(s.next()).not.toBe(playing);
+    }
+    const all = new Shuffler(ids(3), seededRng(2));
+    for (const id of ids(3)) all.fail(id);
+    expect(all.next()).toBeNull();
+    all.forgive();
+    expect(take(all, 3).sort()).toEqual(ids(3));
+  });
+
+  it('returns null once everything has failed, and recovers nothing by itself', () => {
     const s = new Shuffler(ids(3), seededRng(2));
     for (const id of ids(3)) s.fail(id);
     expect(s.next()).toBeNull();
@@ -153,5 +169,7 @@ describe('going back and forward', () => {
     expect(o.next()).toBe(x);
     o.fail(x);
     expect([o.peek(), o.next(), o.back()]).toEqual([null, null, null]);
+    o.forgive();
+    expect([o.next(), o.next()].sort()).toEqual(['x', 'y']);
   });
 });

@@ -56,7 +56,8 @@ export class Screens {
   start(): void { this.play.screens.reset(); this.sync(); }
   restart(): void { this.play.restart(); this.start(); }
   toTitle(): void { this.play.restart(); this.play.screens.reset('title'); this.sync(); }
-  askRestart(): void { if (this.underway) this.open('restart'); else this.restart(); }
+  /** Ignored between the end of a run and its results: the best run is only saved once they show. */
+  askRestart(): void { if (!this.top && this.finished) return; if (this.underway) this.open('restart'); else this.restart(); }
   askQuit(): void { if (this.underway) this.open('quit'); else this.toTitle(); }
 
   /** Keys while a screen is open. */

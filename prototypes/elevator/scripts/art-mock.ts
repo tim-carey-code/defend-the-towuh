@@ -72,7 +72,7 @@ class Mock extends Phaser.Scene {
 
     // HUD sketch, same places as HudScene.
     this.add.rectangle(0, 0, W, 54, 0x14101f, 0.88).setOrigin(0);
-    text(20, 13, 22, 'Towuh  14/20'); this.add.rectangle(170, 21, 120, 12, 0x473d66).setOrigin(0); this.add.rectangle(170, 21, 84, 12, 0x8ac926).setOrigin(0);
+    text(20, 13, 22, 'Floored  14/20'); this.add.rectangle(170, 21, 120, 12, 0x473d66).setOrigin(0); this.add.rectangle(170, 21, 84, 12, 0x8ac926).setOrigin(0);
     text(330, 13, 22, '$185', '#ffe66d'); s('coin', 314, 28, 0); text(W / 2, 13, 22, fight ? 'Wave 4 of 5   18 left' : 'Wave 4 of 5').setOrigin(0.5, 0);
     text(W - 520, 18, 16, 'M  Sound on      F  Speed 1x      P  Pause      R  Restart');
     if (fight) { text(W / 2, GROUND + 60, 18, 'W / S or click a floor: ride the elevator.   The floor you ride to fires faster until its charge runs out.', '#c9cfe6').setOrigin(0.5); return; }

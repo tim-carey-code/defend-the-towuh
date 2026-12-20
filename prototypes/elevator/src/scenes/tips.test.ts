@@ -77,4 +77,15 @@ describe('first-run tips', () => {
       expect(tips.next(run, false)).toBe(enemy);
     }
   });
+
+  it('waits for the next run when brought back mid-run, instead of ticking itself off again', () => {
+    const tips = new Tips(null);
+    const run = createRun();
+    addFloor(run, 'pizza'); startWave(run); sendElevator(run, 0);
+    tips.next(run, true);
+    expect(tips.reset(run)).toBe(false);
+    expect(tips.next(run, false)).toBeNull();
+    expect(tips.next(createRun(), false)).toBe('build');
+    expect(new Tips(null).reset(createRun())).toBe(true);
+  });
 });

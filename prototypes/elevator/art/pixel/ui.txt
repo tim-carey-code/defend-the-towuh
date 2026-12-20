@@ -35,7 +35,7 @@ sprite ui_bullet size=16x16 origin=0.5,0.5
 frame gen.uibullet@0,0:next
 frame gen.uibullet@0,0:now
 frame gen.uibullet@0,0:done
-sprite ui_logo size=242x54 origin=0.5,0
+sprite ui_logo size=322x54 origin=0.5,0
 frame gen.logo@0,0
 # Icons, in the order listed in src/ui/theme.ts. next, down and right are turned from the others.
 sprite ui_icons size=11x11 origin=0.5,0.5

@@ -43,7 +43,7 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
   const s = run.stats;
   const z = view.wide ? WIDE : touch ? BIG : SMALL;
   ui.panel(...z.panel);
-  ui.text(640, ...z.title, won ? 'The Towuh stands!' : 'The Towuh fell', { ox: 0.5, color: won ? COLOR.gold : COLOR.bad });
+  ui.text(640, ...z.title, won ? 'The building stands!' : 'Floored.', { ox: 0.5, color: won ? COLOR.gold : COLOR.bad });
 
   ui.text(z.x1, ...z.head, 'Your tower', { color: COLOR.gold });
   const most = Math.max(1, ...run.floors.map((f) => f.damage));

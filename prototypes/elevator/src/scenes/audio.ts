@@ -36,10 +36,10 @@ const FAST = new Set(['shot_laundry', 'shot_bowling', 'shot_pizza', 'kill_pop', 
 // coop is heard on every shot, and any number of coops at 2x speed stays near 4 sounds a second.
 const gapFor = (cue: string): number => (cue === PIGEON_CUE ? 240 : FAST.has(cue) ? 60 : 200);
 
-const MUTE_KEY = 'towuh-muted';
-const PIGEON_KEY = 'towuh-pigeon-sound';
+const MUTE_KEY = 'floored-muted';
+const PIGEON_KEY = 'floored-pigeon-sound';
 
-const VOLUME_KEY = 'towuh-sound-volume';
+const VOLUME_KEY = 'floored-sound-volume';
 
 export class Sfx {
   /** How many times each cue was triggered. Used by the browser playtest. */
@@ -107,8 +107,9 @@ export class Sfx {
 
   /** A random take of the current set, never the one played just before. */
   private nextPigeonFile(): string | undefined {
-    const files = pigeonFiles(this.pigeonSet.id)
-      .filter((f) => f !== this.lastPigeonFile && this.scene.cache.audio.exists(f));
+    const loaded = pigeonFiles(this.pigeonSet.id).filter((f) => this.scene.cache.audio.exists(f));
+    const fresh = loaded.filter((f) => f !== this.lastPigeonFile);
+    const files = fresh.length ? fresh : loaded; // with one take loaded, repeat it rather than go silent
     const file = files[Math.floor(Math.random() * files.length)];
     if (file) this.lastPigeonFile = file;
     return file;

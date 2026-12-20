@@ -1,7 +1,7 @@
 // The best run so far. Pure: the end screen loads and saves it.
 import type { Run } from './sim/sim.ts';
 
-export const BEST_KEY = 'towuh-best';
+export const BEST_KEY = 'floored-best';
 export interface Best { won: boolean; wave: number; hp: number; kills: number }
 
 export const resultOf = (run: Run): Best => ({ won: run.phase === 'won', wave: run.wave + 1, hp: run.hp, kills: run.stats.kills });

@@ -15,9 +15,9 @@ const ART_LINES = [
 
 /** Bigger text that wraps instead of being cut, so two tracks to a page. */
 function touchCredits({ ui, play, go }: ScreenContext): Built {
-  const { tracks } = play.music;
-  const left = 70, wide = 1140, perPage = 2, music = Math.ceil(tracks.length / perPage), pages = music + 2;
-  let page = 0;
+  // The list may still be loading when this opens, so it is read again on every render.
+  const left = 70, wide = 1140, perPage = 2;
+  let page = 0, pages = 2, waiting = play.music.status === 'loading';
   let sheet = new Ui(ui.scene, ui.depth);
   ui.panel(30, 6, 1220, 708);
   ui.text(left, 20, 38, 'Credits');
@@ -25,6 +25,8 @@ function touchCredits({ ui, play, go }: ScreenContext): Built {
   const render = () => {
     sheet.destroy();
     sheet = new Ui(ui.scene, ui.depth);
+    const { tracks } = play.music, music = Math.ceil(tracks.length / perPage);
+    pages = music + 2;
     label.setText(`Page ${page + 1} of ${pages}`);
     let y = 84;
     const line = (text: string, color: string = COLOR.text) => {
@@ -48,6 +50,7 @@ function touchCredits({ ui, play, go }: ScreenContext): Built {
       y += 26;
       head('Music');
       line(tracks.length ? `${tracks.length} tracks on the earlier pages, each credited to its artist under its own licence.` : 'No music is installed.');
+      if (tracks.length) line('Tracks were trimmed, faded in and out, and loudness-normalised. No other changes were made.');
     } else {
       head('Art');
       ART_LINES.forEach((l) => line(l));
@@ -59,6 +62,7 @@ function touchCredits({ ui, play, go }: ScreenContext): Built {
   return {
     controls: [b(1018, 'Close', () => go.back(), true), b(42, 'Prev', () => turn(-1)), b(270, 'Next', () => turn(1))],
     key: (k) => { if (k !== 'ArrowLeft' && k !== 'ArrowRight') return false; turn(k === 'ArrowRight' ? 1 : -1); return true; },
+    update: () => { if (waiting && play.music.status !== 'loading') { waiting = false; render(); } },
     destroy: () => sheet.destroy(),
   };
 }
@@ -66,8 +70,9 @@ function touchCredits({ ui, play, go }: ScreenContext): Built {
 export function creditsScreen(c: ScreenContext): Built {
   if (c.touch) return touchCredits(c);
   const { ui, play, go } = c;
-  const { tracks } = play.music;
-  const pages = Math.ceil(tracks.length / PER_PAGE) + 1; // the last one is sound effects and art
+  // The list may still be loading when this opens, so both are read again on every render.
+  let tracks = play.music.tracks;
+  let pages = Math.ceil(tracks.length / PER_PAGE) + 1; // the last one is sound effects and art
   const left = 84, wide = 1112;
   let page = 0, sounds = 0, gone = false;
   let sheet = new Ui(ui.scene, ui.depth);
@@ -77,6 +82,9 @@ export function creditsScreen(c: ScreenContext): Built {
   const label = ui.text(640, 654, 17, '', { ox: 0.5, oy: 0.5, color: COLOR.dim });
 
   const render = () => {
+    tracks = play.music.tracks;
+    pages = Math.ceil(tracks.length / PER_PAGE) + 1;
+    if (page >= pages) page = pages - 1;
     sheet.destroy();
     sheet = new Ui(ui.scene, ui.depth);
     label.setText(`Page ${page + 1} of ${pages}   (left and right arrows)`);
@@ -107,10 +115,19 @@ export function creditsScreen(c: ScreenContext): Built {
     };
     block('Sound effects', [...SFX_LINES, ...(sounds ? [`${sounds} sounds, each with a record of its prompt, seed and file hash in public/audio/sfx-credits.json.`] : [])]);
     block('Art', ART_LINES);
-    block('Music', [tracks.length ? `${tracks.length} tracks on the earlier pages, each credited to its artist under its own licence.` : 'No music is installed.']);
+    block('Music', [
+      tracks.length ? `${tracks.length} tracks on the earlier pages, each credited to its artist under its own licence.` : 'No music is installed.',
+      ...(tracks.length ? ['Tracks were trimmed, faded in and out, and loudness-normalised. No other changes were made.'] : []),
+    ]);
   };
   const turn = (by: number) => { page = (page + by + pages) % pages; render(); };
   render();
+  // Re-draw once the track list arrives, if it was not there yet.
+  const wait = play.music.status === 'loading' ? setInterval(() => {
+    if (play.music.status === 'loading') return;
+    clearInterval(wait);
+    if (!gone) render();
+  }, 250) : undefined;
   void fetch('audio/sfx-credits.json').then((r) => r.json()).then((json: object) => {
     sounds = Object.keys(json).length;
     if (!gone && page === pages - 1) render();
@@ -128,6 +145,6 @@ export function creditsScreen(c: ScreenContext): Built {
       else return false;
       return true;
     },
-    destroy: () => { gone = true; sheet.destroy(); },
+    destroy: () => { gone = true; if (wait) clearInterval(wait); sheet.destroy(); },
   };
 }
