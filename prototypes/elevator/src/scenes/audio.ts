@@ -107,8 +107,9 @@ export class Sfx {
 
   /** A random take of the current set, never the one played just before. */
   private nextPigeonFile(): string | undefined {
-    const files = pigeonFiles(this.pigeonSet.id)
-      .filter((f) => f !== this.lastPigeonFile && this.scene.cache.audio.exists(f));
+    const loaded = pigeonFiles(this.pigeonSet.id).filter((f) => this.scene.cache.audio.exists(f));
+    const fresh = loaded.filter((f) => f !== this.lastPigeonFile);
+    const files = fresh.length ? fresh : loaded; // with one take loaded, repeat it rather than go silent
     const file = files[Math.floor(Math.random() * files.length)];
     if (file) this.lastPigeonFile = file;
     return file;

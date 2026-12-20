@@ -63,6 +63,7 @@ export class MusicPlayer {
   private timer: ReturnType<typeof setInterval> | null = null;
   private last = 0;
   private gone = false;
+  private readonly onVisibility = () => this.tick();
 
   constructor(opts: MusicOptions) {
     this.opts = opts;
@@ -70,7 +71,7 @@ export class MusicPlayer {
     this.rng = opts.rng ?? seededRng(randomSeed());
     this.last = performance.now();
     this.timer = setInterval(() => this.tick(), TICK_MS);
-    document.addEventListener('visibilitychange', () => this.tick());
+    document.addEventListener('visibilitychange', this.onVisibility);
     void this.load();
   }
 
@@ -135,6 +136,7 @@ export class MusicPlayer {
   /** Stops everything and frees the audio. Only the playtest and hot reload use it. */
   destroy(): void {
     this.gone = true;
+    document.removeEventListener('visibilitychange', this.onVisibility);
     if (this.timer) clearInterval(this.timer);
     for (const s of [this.cur, this.prev]) if (s) this.free(s.el);
     if (this.pre) this.free(this.pre.el);

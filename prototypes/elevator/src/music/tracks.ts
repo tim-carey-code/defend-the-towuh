@@ -25,7 +25,8 @@ export function parseTracks(json: unknown): Track[] {
     const r = (raw ?? {}) as Record<string, unknown>;
     const id = str(r.id).trim();
     // Only the file name counts: the list can never point the player outside the music folder.
-    const file = str(r.file).trim().replace(/^.*[\\/]/, '') || (id ? `${id}.ogg` : '');
+    const named = str(r.file).trim().replace(/^.*[\\/]/, '');
+    const file = named && named !== '.' && named !== '..' ? named : (id ? `${id}.ogg` : '');
     if (!id || !file || seen.has(id)) continue;
     seen.add(id);
     out.push({
