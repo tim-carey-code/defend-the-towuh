@@ -5,8 +5,8 @@ import { BUILD } from '../../ui/build.ts';
 import { COLOR } from '../../ui/theme.ts';
 
 const KEYS: [string, string][] = [
-  ['Esc', 'this menu'], ['W  S', 'ride the elevator'], ['1 to 4', 'build a floor'], ['Space', 'start the wave'], ['Enter', 'floor panel, between waves'],
-  ['U  X', 'upgrade, sell'], ['E  Q', 'move floor up, down'], ['F  R', 'speed, restart'],
+  ['Esc', 'this menu'], ['W  S', 'ride the elevator'], ['1 to 6', 'build a floor'], ['Space', 'start the wave'], ['Enter', 'floor panel, between waves'],
+  ['U  X', 'upgrade, sell'], ['E  Q', 'move floor up, down'], ['F  R', 'speed, restart'], ['G', 'call the next wave early'],
   ['B  N', 'music back, next'], ['T  [  ]', 'music on or off, volume'], ['M  C', 'mute everything, credits'],
 ];
 

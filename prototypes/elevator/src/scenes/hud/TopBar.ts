@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { animFrame } from '../../art/index.ts';
 import { TOWER_HP, WAVES } from '../../sim/config.ts';
 import { MAX_STEP } from '../../music/tracks.ts';
+import { waveLine } from './waveLine.ts';
 import { COLOR } from '../../ui/theme.ts';
 import { fit, Ui } from '../../ui/widgets.ts';
 import type { Button } from '../../ui/widgets.ts';
@@ -20,6 +21,7 @@ export class TopBar {
   private readonly gold: Phaser.GameObjects.Text;
   private readonly coin: Phaser.GameObjects.Sprite;
   private readonly left: Phaser.GameObjects.Text;
+  private readonly count: Phaser.GameObjects.Text;
   private readonly stops: { dot: Phaser.GameObjects.Sprite; n: Phaser.GameObjects.Text }[];
   private readonly note: Phaser.GameObjects.Sprite;
   private readonly song: Phaser.GameObjects.Text;
@@ -45,6 +47,7 @@ export class TopBar {
     ui.text(FIRST - 28, 28, 20, 'Wave', { ox: 1, oy: 0.5 });
     this.stops = WAVES.map((_, i) => ({ dot: ui.art('ui_bullet', FIRST + i * STOP, 28), n: ui.text(FIRST + i * STOP, 27, 18, String(i + 1), { ox: 0.5, oy: 0.5 }) }));
     this.left = ui.text(FIRST + WAVES.length * STOP - 8, 28, 17, '', { oy: 0.5, color: COLOR.dim });
+    this.count = ui.text(FIRST, 28, 20, '', { oy: 0.5 });
 
     this.note = ui.icon('note', 816, 28);
     this.song = ui.text(832, 28, 14, '', { oy: 0.5, body: true });
@@ -63,9 +66,15 @@ export class TopBar {
     this.g.clear().fillStyle(0x473d66).fillRect(132, 20, 132, 16).fillStyle(low ? 0xe4572e : 0x8ac926).fillRect(134, 22, Math.round((64 * run.hp) / TOWER_HP) * 2, 12);
     this.gold.setText(`$${run.gold}`);
     this.coin.setFrame(animFrame('coin', now / 1000));
-    this.g.fillStyle(0x8d7796).fillRect(FIRST, 26, STOP * (WAVES.length - 1), 4); // the line between the stops
+    const classic = run.mode === 'classic';
+    if (classic) this.g.fillStyle(0x8d7796).fillRect(FIRST, 26, STOP * (WAVES.length - 1), 4); // the line between the stops
+    else this.count.setText(waveLine(this.g, run, FIRST + 56, 25, 108, 6));
+    this.count.setVisible(!classic);
+    this.left.setX(classic ? FIRST + WAVES.length * STOP - 8 : FIRST + 176);
     const won = run.phase === 'won';
     this.stops.forEach(({ dot, n }, i) => {
+      dot.setVisible(classic);
+      n.setVisible(classic);
       const state = won || i < run.wave ? 2 : i === run.wave ? 1 : 0;
       dot.setFrame(state);
       n.setColor(state === 1 ? COLOR.ink : COLOR.text);

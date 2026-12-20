@@ -55,7 +55,7 @@ try {
       assert.ok(t, `no ${label}`); await tap('hud', ...t);
     };
     const floor = (i) => tap('play', 640, 604 - 66 * (i + 0.5));
-    await shot('title'); await press('Play'); await shot('empty');
+    await shot('title'); await press('Play'); await shot('modes'); await press('Classic'); await shot('empty');
     await press('Pizzeria'); await shot('tip-second'); await press('Laundromat'); assert.equal((await st()).floors.length, 2);
     await shot('built'); await press('Start wave'); assert.equal((await st()).phase, 'fight');
     await floor(1); assert.equal((await st()).target, 1); await floor(0); assert.equal((await st()).target, 0);

@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { animFrame, PX } from '../../art/index.ts';
 import { TOWER_HP, WAVES } from '../../sim/config.ts';
 import { COLOR } from '../../ui/theme.ts';
+import { waveLine } from './waveLine.ts';
 import { Ui } from '../../ui/widgets.ts';
 import type { Button } from '../../ui/widgets.ts';
 import { sized, TOUCH_BAR, view } from '../layout.ts';
@@ -24,6 +25,7 @@ export class TouchTopBar {
   private readonly gold: Phaser.GameObjects.Text;
   private readonly coin: Phaser.GameObjects.Sprite;
   private readonly left: Phaser.GameObjects.Text;
+  private readonly count: Phaser.GameObjects.Text;
   private readonly stops: { dot: Phaser.GameObjects.Sprite; n: Phaser.GameObjects.Text }[];
   private readonly speed: Button;
 
@@ -44,6 +46,7 @@ export class TouchTopBar {
     ui.text(FIRST - 28, MID, sized(26, 30), 'Wave', { ox: 1, oy: 0.5 });
     this.stops = WAVES.map((_, i) => ({ dot: ui.art('ui_bullet', FIRST + i * STOP, MID).setScale(sized(PX, PX * 1.5)), n: ui.text(FIRST + i * STOP, MID - 1, sized(20, 28), String(i + 1), { ox: 0.5, oy: 0.5 }) }));
     this.left = ui.text(FIRST + WAVES.length * STOP - sized(0, 8), MID, sized(28, 32), '', { oy: 0.5 });
+    this.count = ui.text(FIRST, MID, sized(28, 32), '', { oy: 0.5 });
     this.speed = ui.button({ x: view.right - 328, y: 1, w: 140, h: 94, size: sized(32, 40), text: '1x', color: 'blue', onClick: () => play.toggleSpeed() });
     ui.button({ x: view.right - 176, y: 1, w: 168, h: 94, size: sized(30, 38), text: 'Menu', onClick: () => screens.open('menu') });
   }
@@ -56,9 +59,15 @@ export class TouchTopBar {
     this.g.clear().fillStyle(0x473d66).fillRect(x + 26, barY, 172, 20).fillStyle(low ? 0xe4572e : 0x8ac926).fillRect(x + 28, barY + 2, Math.round((84 * run.hp) / TOWER_HP) * 2, 16);
     this.gold.setText(`$${run.gold}`);
     this.coin.setFrame(animFrame('coin', now / 1000));
-    this.g.fillStyle(0x8d7796).fillRect(FIRST, MID - 2, STOP * (WAVES.length - 1), 4);
+    const classic = run.mode === 'classic';
+    if (classic) this.g.fillStyle(0x8d7796).fillRect(FIRST, MID - 2, STOP * (WAVES.length - 1), 4);
+    else this.count.setText(waveLine(this.g, run, FIRST + 90, MID - 4, 150, 8));
+    this.count.setVisible(!classic);
+    this.left.setX(classic ? FIRST + WAVES.length * STOP - sized(0, 8) : FIRST + 256);
     const won = run.phase === 'won';
     this.stops.forEach(({ dot, n }, i) => {
+      dot.setVisible(classic);
+      n.setVisible(classic);
       const state = won || i < run.wave ? 2 : i === run.wave ? 1 : 0;
       dot.setFrame(state);
       n.setColor(state === 1 ? COLOR.ink : COLOR.text);

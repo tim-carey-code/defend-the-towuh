@@ -5,11 +5,15 @@ import type { Best } from '../../best.ts';
 import { recall, remember } from '../../storage.ts';
 import { FLOORS, TOWER_HP, WAVES } from '../../sim/config.ts';
 import type { Run } from '../../sim/sim.ts';
+import { totalWaves } from '../../sim/sim.ts';
+import { bestLine } from '../../progress.ts';
+import { loadProgress, saveRun } from '../progressStore.ts';
 import { sized, view } from '../layout.ts';
 import { COLOR } from '../../ui/theme.ts';
 
 // Kept per run: coming back from Credits must not compare the run with itself.
 const judged = new WeakMap<Run, { best: Best; fresh: boolean; at: number }>();
+const saved = new WeakMap<Run, { fresh: boolean; at: number }>(); // campaign and endless runs: saved once
 let kept: Best | null = null; // the best of this visit, for a browser that will not store it
 function judge(run: Run): { best: Best; fresh: boolean; at: number } {
   const known = judged.get(run);
@@ -38,7 +42,12 @@ const WIDE: Layout = { ...BIG, title: [10, 50], head: [86, 34], rows: 136, step:
 
 export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
   const { run } = play;
-  const { best, fresh, at } = judge(run);
+  const classic = run.mode === 'classic';
+  // The five-wave game keeps its own best-run record. The other modes keep progress (clears, stars, the endless best).
+  if (!classic && !saved.has(run)) saved.set(run, { fresh: saveRun(run), at: performance.now() });
+  const verdict = classic ? judge(run) : { best: null, fresh: saved.get(run)!.fresh, at: saved.get(run)!.at };
+  const { best, fresh, at } = verdict;
+  const total = totalWaves(run);
   const won = run.phase === 'won';
   const s = run.stats;
   const z = view.wide ? WIDE : touch ? BIG : SMALL;
@@ -50,8 +59,9 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
   const bars = ui.add(ui.scene.add.graphics(), 1);
   const count = run.floors.length;
   const bar = touch ? 38 : 28; // from the top of a row
+  const step = Math.min(z.step, Math.floor((z.panel[1] + z.panel[3] - 24 - z.rows) / Math.max(count, 1))); // nine floors must fit too
   [...run.floors].reverse().forEach((f, i) => {
-    const y = z.rows + i * z.step;
+    const y = z.rows + i * step;
     ui.art(`icon_${f.kind}`, z.x1 + 28, y + 28);
     ui.text(z.x1 + 66, y + 2, z.name, `${FLOORS[f.kind].name}`);
     ui.text(z.r1, y + 3, z.small, `${f.kills} stopped`, { body: true, ox: 1, color: COLOR.dim });
@@ -63,7 +73,7 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
 
   ui.text(z.x2, ...z.head, 'This run', { color: COLOR.gold });
   const lines: [string, string][] = [
-    ['Wave', `${run.wave + 1} of ${WAVES.length}`], ['Health left', `${run.hp} of ${TOWER_HP}`], ['Unspent gold', `$${run.gold}`], ['Got in', gotIn(run)],
+    ['Wave', Number.isFinite(total) ? `${Math.min(run.wave + 1, total)} of ${total}` : `${run.wave + 1}`], ['Health left', `${run.hp} of ${TOWER_HP}`], ['Unspent gold', `$${run.gold}`], ['Got in', gotIn(run)],
     ['Elevator rides', String(s.rides)], ['Boosted by the Super', `${Math.round((100 * s.overchargeTime) / Math.max(1, s.fightTime))}%`],
   ];
   lines.forEach(([k, v], i) => {
@@ -71,7 +81,7 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
     ui.text(z.r2, z.stats - 1 + i * z.line, z.stat + 2, v, { ox: 1 });
   });
   ui.text(z.x2, z.best, z.head[1], 'Best run', { color: COLOR.gold });
-  ui.text(z.x2, z.best + (touch ? sized(38, 44) : 32), touch ? sized(24, 32) : 18, describe(best));
+  ui.text(z.x2, z.best + (touch ? sized(38, 44) : 32), touch ? sized(24, 32) : 18, classic ? describe(best!) : bestLine(loadProgress(), run.mode, run.difficulty, Number.isFinite(total) ? total : 0));
   if (fresh) { const w = sized(140, 180), h = sized(38, 46); ui.slice('ui_red', z.r2 - w, z.best - 6, w, h, 5); ui.text(z.r2 - w / 2, z.best + h / 2 - 8, sized(19, 30), 'New best!', { ox: 0.5, oy: 0.5 }); }
   // Keys mashed at the end of the fight must not skip the results.
   const ready = () => performance.now() - at > 1000;

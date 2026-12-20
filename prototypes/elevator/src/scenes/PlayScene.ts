@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { ENEMIES, FLOORS, MAX_FLOORS, MAX_TIER, STEP } from '../sim/config.ts';
-import type { FloorKind, Look, Side } from '../sim/config.ts';
-import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, upgradeCost, upgradeFloor } from '../sim/sim.ts';
+import { ENEMIES, FLOORS, maxTier, STEP, TALLEST_TOWER } from '../sim/config.ts';
+import type { Difficulty, FloorKind, Look, Mode, Side } from '../sim/config.ts';
+import { addFloor, callEarly, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, upgradeCost, upgradeFloor, waveAt } from '../sim/sim.ts';
 import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
 import { isTouchUi } from '../ui/device.ts';
 import { reduceMotion } from '../prefs.ts';
@@ -26,7 +26,7 @@ interface View { enemy: Enemy; sprite: Sprite; hp: number; hurtAt: number; lane:
 
 const FLIGHT = 0.18; // the sim hits at once; the picture of the shot takes this long to land
 const FLASH = 0.08;
-const STRIDE: Record<Look, number> = { goon: 8, scooter: 13, mover: 7, drone: 0 }; // pixels walked per frame, by the sprite an enemy uses
+const STRIDE: Record<Look, number> = { goon: 8, scooter: 13, mover: 7, drone: 0, scrapper: 8, landlord: 7, inspector: 0, crew: 7 }; // pixels walked per frame, by the sprite an enemy uses
 const LANES = [0, 8, 4]; // pixels nearer to the camera, so a crowd does not merge into one shape
 // Draw order
 const D = { sky: 0, range: 5, lot: 6, floor: 10, meter: 11, car: 12, frame: 14, ground: 18, enemy: 20, shot: 40, top: 50, text: 60 };
@@ -34,6 +34,8 @@ const HOLD_DELAY = 0.25; // holding a key keeps the elevator going after this lo
 const SHAFT_X = TOWER_R - SHAFT_W / 2 - 4;
 
 export class PlayScene extends Phaser.Scene {
+  /** How the next run is set up: the mode and difficulty chosen on the title screen. */
+  setup: { mode: Mode; difficulty: Difficulty } = { mode: 'classic', difficulty: 'normal' };
   run: Run = createRun();
   /** Open screens. While there is one, the game stands still and nothing below it reacts. */
   readonly screens = new ScreenStack<ScreenId>();
@@ -56,6 +58,8 @@ export class PlayScene extends Phaser.Scene {
   private meters!: Phaser.GameObjects.Graphics; // on the tower, under the elevator car
   private top!: Phaser.GameObjects.Graphics; // health bars and lightning
   private rooms: Sprite[] = [];
+  private hpBefore = Infinity; // health when the last phase began, to tell when the building was repaired
+  private fittedCap = 6; // the tower height the camera was last fitted to
   private badges: Sprite[] = []; // tier plaque on each floor
   private tierFrames: Sprite[] = []; // border on upgraded floors
   private scaffolds: Sprite[] = [];
@@ -101,7 +105,7 @@ export class PlayScene extends Phaser.Scene {
     });
     this.createArt();
     this.fitCamera();
-    for (let i = 0; i < MAX_FLOORS; i++) {
+    for (let i = 0; i < TALLEST_TOWER; i++) {
       this.labels.push(this.add.text(TOWER_L + FLOOR_SLOTS.label.x, floorY(i) - FLOOR_H / 2 + FLOOR_SLOTS.label.y, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setDepth(D.meter));
       if (view.wide) this.labels[i]!.setPosition(TOWER_L + PLATE.x + PLATE.w / 2, floorY(i) - FLOOR_H / 2 + PLATE.y + PLATE.h / 2 - 1).setFontFamily(SIGN).setFontStyle('').setFontSize(24).setResolution(view.k * WORLD.zoom);
       this.floorZones.push(this.add.zone(W / 2, floorY(i), TOWER_W, FLOOR_H).setInteractive()
@@ -120,11 +124,22 @@ export class PlayScene extends Phaser.Scene {
     this.scene.launch('hud');
   }
 
-  /** The wide phone layout looks closer at the tower. */
+  /**
+   * The wide phone layout looks closer at the tower. A tall tower (the campaign grows to nine floors) is shown from
+   * further away so all of it stays on screen: the ground stays where it is and the roof comes down.
+   */
   fitCamera(): void {
-    if (!view.wide) return;
-    this.cameras?.main?.setSize(view.w * view.k, 720 * view.k).setZoom(WORLD.zoom * view.k).centerOn(W / 2, WORLD.midY);
-    for (const label of this.labels) label.setResolution(view.k * WORLD.zoom);
+    const cam = this.cameras?.main;
+    if (!cam) return;
+    const cap = this.run?.maxFloors ?? 6;
+    if (cap > this.fittedCap && this.fittedCap !== 0) this.sfx?.play('tower_grows');
+    this.fittedCap = cap;
+    const far = Math.min(1, (view.wide ? 500 : 450) / (cap * FLOOR_H)); // 1 for up to six floors
+    if (view.wide) {
+      const zoom = WORLD.zoom * far;
+      cam.setSize(view.w * view.k, 720 * view.k).setZoom(zoom * view.k).centerOn(W / 2, 624 - 360 / zoom);
+      for (const label of this.labels) label.setResolution(view.k * zoom);
+    } else cam.setZoom(far).centerOn(W / 2, GROUND - (GROUND - 360) / far);
   }
 
   private art(key: ArtKey, x: number, y: number, depth: number): Sprite {
@@ -132,13 +147,18 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private createArt(): void {
-    this.art('bg_sky', 0, 0, D.sky);
-    this.art('bg_far', 0, GROUND - 120, D.sky + 1);
-    this.art('bg_near', 0, GROUND, D.sky + 2);
-    this.art('bg_street', 0, GROUND, D.sky + 3);
+    // The sky, scenery and street repeat to both sides, and the camera's colour matches their top and bottom,
+    // so a tall tower that is shown from further away has no bare edge.
+    this.cameras.main.setBackgroundColor(0x221d36);
+    for (const x of [-W, 0, W]) {
+      this.art('bg_sky', x, 0, D.sky);
+      this.art('bg_far', x, GROUND - 120, D.sky + 1);
+      this.art('bg_near', x, GROUND, D.sky + 2);
+      this.art('bg_street', x, GROUND, D.sky + 3);
+    }
     this.range = this.add.graphics().setDepth(D.range);
     this.lot = this.art('lot', W / 2, GROUND, D.lot);
-    for (let i = 0; i < MAX_FLOORS; i++) {
+    for (let i = 0; i < TALLEST_TOWER; i++) {
       const top = floorY(i) - FLOOR_H / 2;
       this.scaffolds.push(this.art('scaffold', TOWER_L, top, D.lot).setAlpha(0.55));
       this.rooms.push(this.art('floor_pizza', TOWER_L, top, D.floor));
@@ -158,8 +178,10 @@ export class PlayScene extends Phaser.Scene {
   }
 
   // ---- Actions, shared by keys and HUD buttons ----
-  restart(): void {
-    this.run = createRun();
+  restart(setup?: { mode: Mode; difficulty: Difficulty }): void {
+    if (setup) this.setup = { ...setup };
+    this.run = createRun(this.setup);
+    this.hpBefore = Infinity;
     this.selected = null;
     this.builtAt = -1e9;
     this.bank = 0;
@@ -169,6 +191,7 @@ export class PlayScene extends Phaser.Scene {
     this.views.clear();
     this.doorFlash = { [-1]: 0, 1: 0 };
     this.cameras.main.resetFX();
+    this.fitCamera();
   }
   /** Not for a moment after a wave: a press meant for the fight must not skip the whole build phase. */
   get canStart(): boolean { return !this.paused && this.run.phase === 'build' && this.run.floors.length > 0 && performance.now() - this.builtAt > 900; }
@@ -186,6 +209,11 @@ export class PlayScene extends Phaser.Scene {
     const at = this.selectedLevel;
     if (!this.paused && at >= 0 && swapUp(this.run, by === 1 ? at : at - 1)) this.sfx.play('elevator_ding');
   }
+  /** Brings the next wave in now, for a bonus. */
+  callEarly(): void {
+    if (this.paused || !callEarly(this.run)) return;
+    this.sfx.play('early_call');
+  }
   toggleSpeed(): void { this.speed = this.speed === 1 ? 2 : 1; }
   sell(level: number): void {
     if (this.paused) return;
@@ -201,14 +229,14 @@ export class PlayScene extends Phaser.Scene {
     const cost = upgradeCost(this.run, level);
     if (cost === null || !upgradeFloor(this.run, level)) return;
     const tier = this.run.floors[level]!.tier;
-    this.sfx.play(tier >= MAX_TIER ? 'overcharge_start' : 'elevator_ding');
+    this.sfx.play(tier >= 3 ? 'upgrade_tier3' : tier >= maxTier(this.run.mode) ? 'overcharge_start' : 'elevator_ding');
     const y = floorY(level), top = y - FLOOR_H / 2;
     this.float(`Upgraded  -$${cost}`, TOWER_L - 110, y, // beside the tower, so the floor's name stays readable
-       36, 1.2, 24, tier >= MAX_TIER ? '#ffe66d' : '#b8f5c4');
+       36, 1.2, 24, tier >= maxTier(this.run.mode) ? '#ffe66d' : '#b8f5c4');
     this.once('impact', TOWER_L + 150, top + 14, 0.2);
     this.once('impact', TOWER_L + 36, top + 40, 0.2);
     // A burst of pixel sparks and a fading white flash, on the game's clock like every other effect.
-    const gold = tier >= MAX_TIER;
+    const gold = tier >= maxTier(this.run.mode);
     this.addFx(0.6, (t) => {
       if (!reduceMotion()) this.top.fillStyle(0xffffff, 0.55 * Math.max(0, 1 - t * 2)).fillRect(TOWER_L, top, 172, FLOOR_H);
       for (let i = 0; i < 14; i++) {
@@ -227,6 +255,7 @@ export class PlayScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     // A long stall (hidden tab) should not fast-forward the fight.
     const real = Math.min(delta / 1000, 0.1);
+    if (this.run.maxFloors !== this.fittedCap) this.fitCamera(); // the campaign raised the tower
     if (!this.paused) {
       this.holdToRide(real);
       this.bank += real * this.speed;
@@ -346,20 +375,29 @@ export class PlayScene extends Phaser.Scene {
 
   private show(ev: SimEvent): void {
     if (ev.type === 'shot') {
-      this.sfx.play(`shot_${ev.kind}`);
+      this.sfx.play(ev.kind === 'freezer' ? 'cold_shot' : `shot_${ev.kind}`);
       this.showShot(ev);
     } else if (ev.type === 'kill') {
-      this.sfx.play('kill_pop');
+      this.sfx.play(ENEMIES[ev.kind].boss ? 'boss_defeated' : ev.kind === 'scrapper' ? 'scrapper_die' : 'kill_pop');
       const { x, y } = this.at(ev.at);
       this.addFx(FLIGHT, () => {}, [], () => this.float(`+$${ev.bounty}`, x + 8, y - 44, 28, 0.7, 15, '#ffe66d', true));
     } else if (ev.type === 'leak') {
-      this.sfx.play('door_hit');
+      this.sfx.play(ENEMIES[ev.kind].boss ? 'boss_leak' : 'door_hit');
       this.doorFlash[ev.side] = 0.25;
       if (!reduceMotion()) this.cameras.main.shake(140, (0.003 + ev.damage * 0.001) / view.k);
       this.once('impact', wallX(ev.side) + ev.side * 20, GROUND - 26, 0.25);
       this.float(`-${ev.damage}`, wallX(ev.side) + ev.side * 34, GROUND - 60, 50, 0.8, 26, '#ff6b6b');
     } else if (ev.type === 'phase') {
-      if (ev.phase === 'build') this.builtAt = performance.now();
+      if (ev.phase === 'build') {
+        this.builtAt = performance.now();
+        if (this.run.hp > this.hpBefore) this.sfx.play('repair_tick');
+        const next = waveAt(this.run, this.run.wave);
+        if (next?.warn) this.sfx.play('wave_warning');
+      } else if (ev.phase === 'fight') {
+        const boss = waveAt(this.run, this.run.wave)?.groups.find((g) => ENEMIES[g.kind].boss)?.kind;
+        if (boss) this.sfx.play(`boss_${boss}_intro`);
+      } else if (ev.phase === 'won' && this.run.mode === 'campaign') this.sfx.play('campaign_clear');
+      this.hpBefore = this.run.hp;
     } else if (ev.type === 'drained') {
       this.sfx.play('empty_warning');
     } else if (ev.type === 'arrive') {
@@ -434,8 +472,8 @@ export class PlayScene extends Phaser.Scene {
       room.setVisible(level < built);
       if (level < built) this.drawFloor(level, room);
       const tier = run.floors[level]?.tier ?? 0;
-      this.tierFrames[level]!.setVisible(tier > 0).setFrame(tier >= MAX_TIER ? 1 + (animFrame('tier_frame', this.clock) % 2) : 0);
-      this.badges[level]!.setVisible(tier > 0).setFrame(tier >= MAX_TIER ? 1 + (animFrame('tier_badge', this.clock) % 2) : 0);
+      this.tierFrames[level]!.setVisible(tier > 0).setFrame(tier >= maxTier(run.mode) ? 1 + (animFrame('tier_frame', this.clock) % 2) : 0);
+      this.badges[level]!.setVisible(tier > 0).setFrame(tier >= maxTier(run.mode) ? 1 + (animFrame('tier_badge', this.clock) % 2) : 0);
     });
     this.labels.forEach((label, i) => label.setText(run.floors[i] ? FLOORS[run.floors[i].kind].name : ''));
     this.outline(this.hovered < built ? this.hovered : -1, 0xffffff);

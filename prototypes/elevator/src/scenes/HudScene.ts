@@ -1,9 +1,10 @@
 // Puts the interface together, decides what shows in each phase, and is the one place that handles key presses.
 import Phaser from 'phaser';
-import { FLOOR_KINDS } from '../sim/config.ts';
+import { kindsFor } from '../sim/config.ts';
 import type { Run } from '../sim/sim.ts';
 import { shortcutKey } from '../ui/keys.ts';
 import { BuildBar } from './hud/BuildBar.ts';
+import { EarlyCall } from './hud/EarlyCall.ts';
 import { FloorButtons } from './hud/FloorButtons.ts';
 import { FloorPanel } from './hud/FloorPanel.ts';
 import { TipSign } from './hud/TipSign.ts';
@@ -23,6 +24,7 @@ export class HudScene extends Phaser.Scene {
   private floors: FloorButtons | null = null; // touch only
   private board!: WaveBoard;
   private bar!: BuildBar;
+  private early!: EarlyCall;
   private panel!: FloorPanel;
   private tip!: TipSign;
   private screens!: Screens;
@@ -39,6 +41,7 @@ export class HudScene extends Phaser.Scene {
     this.floors = touch && !view.wide ? new FloorButtons(this, this.play) : null;
     this.board = new WaveBoard(this, this.play);
     this.bar = new BuildBar(this, this.play);
+    this.early = new EarlyCall(this, this.play);
     this.panel = new FloorPanel(this, this.play);
     this.tip = new TipSign(this, this.play);
     // A click on nothing closes the floor panel. This runs before the tower hears the click, so a click on a floor reopens it there.
@@ -64,6 +67,7 @@ export class HudScene extends Phaser.Scene {
       case 'p': screens.open('menu'); break;
       case 'c': screens.open('credits'); break;
       case 'r': screens.askRestart(); break;
+      case 'g': play.callEarly(); break;
       case 'f': play.toggleSpeed(); break;
       case ' ': play.startWave(); break;
       case 'w': case 'ArrowUp': play.ride(1); break;
@@ -73,7 +77,7 @@ export class HudScene extends Phaser.Scene {
       case 'x': if (panel.ready()) panel.sell(); break;
       case 'e': if (panel.ready()) play.move(1); break;
       case 'q': if (panel.ready()) play.move(-1); break;
-      default: { const kind = FLOOR_KINDS[Number(key) - 1]; if (kind) play.build(kind); }
+      default: { const kind = kindsFor(play.run.mode, play.run.wave)[Number(key) - 1]; if (kind) play.build(kind); }
     }
   }
 
@@ -90,7 +94,7 @@ export class HudScene extends Phaser.Scene {
     this.top.ui.show(!title);
     const board = building && !(view.wide && play.selectedLevel >= 0); // the wide floor panel takes its place
     this.board.ui.show(board);
-    this.bar.ui.show(building);
+    this.bar.show(building);
     if (!building) this.bar.rest();
     const fighting = !title && run.phase === 'fight';
     this.floors?.ui.show(fighting);
@@ -98,6 +102,7 @@ export class HudScene extends Phaser.Scene {
     if (!title) this.top.update(now);
     if (board) this.board.update(now);
     if (building) this.bar.update(this.tip.shops);
+    this.early.update();
     this.panel.update();
     this.tip.update(!title && !this.bar.explaining, now, this.bar.sign);
     screens.update();

@@ -1,4 +1,4 @@
-import { MAX_FLOORS } from '../sim/config.ts';
+import { TALLEST_TOWER } from '../sim/config.ts';
 import type { Side } from '../sim/config.ts';
 
 export const W = 1280;
@@ -32,9 +32,12 @@ export const CARD = { x: 24, y: 618, step: 244, w: 236, h: 92 }; // the four bui
 export const TOUCH_BAR = 96; // height of the top bar
 export const TOUCH_PANEL = { x: 772, y: 106, w: 496, h: 502 };
 /** The floor buttons shown during a fight: a centred row under the street. */
-export const floorButton = (i: number, count: number) => ({ x: W / 2 - count * 104 + 2 + i * 208, y: 620, w: 204, h: 94 });
+export const floorButton = (i: number, count: number) => {
+  const step = Math.min(208, Math.floor(1272 / Math.max(1, count))); // nine floors share the row
+  return { x: Math.round(W / 2 - (count * step) / 2) + 2 + i * step, y: 620, w: step - 4, h: 94 };
+};
 export const AIR_Y = 300;
-export const TOP_OF_TOWER = GROUND - MAX_FLOORS * FLOOR_H;
+export const TOP_OF_TOWER = GROUND - TALLEST_TOWER * FLOOR_H;
 
 /** Centre line of a floor. Works for fractions, so the elevator can use it too. */
 export const floorY = (level: number) => GROUND - FLOOR_H * (level + 0.5);

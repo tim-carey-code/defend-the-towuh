@@ -1,6 +1,6 @@
 // Everything about the selected floor: what it does, upgrading, moving and selling it.
 import type Phaser from 'phaser';
-import { CHARGE_SECONDS, FLOORS, MAX_TIER, OVERCHARGE_RATE, UPGRADE_DAMAGE_BONUS, UPGRADES } from '../../sim/config.ts';
+import { CHARGE_SECONDS, FLOORS, maxTier, OVERCHARGE_RATE, UPGRADE_DAMAGE_BONUS, UPGRADES } from '../../sim/config.ts';
 import { canSell, damageScale, floorRange, floorStats, sellValue, upgradeCost } from '../../sim/sim.ts';
 import type { Run } from '../../sim/sim.ts';
 import { isTouchUi } from '../../ui/device.ts';
@@ -45,7 +45,7 @@ export class FloorPanel {
       ui.panel(X, Y, W, H);
       const sub = view.wide ? COLOR.text : COLOR.dim;
       this.title = ui.text(X + 18, Y + sized(14, 8), sized(32, 40));
-      this.stars = Array.from({ length: MAX_TIER }, (_, i) => ui.icon('star', X + W - 160 + i * 28, Y + 36));
+      this.stars = Array.from({ length: 3 }, (_, i) => ui.icon('star', X + W - 188 + i * 28, Y + 36));
       ui.button({ x: X + W - 100, y: Y + 8, w: 92, h: 92, size: 34, text: 'x', onClick: () => { play.selected = null; } });
       this.sub = ui.text(X + 18, Y + 62, sized(20, 28), '', { body: true, color: sub });
       this.rows = (view.wide ? [0, 1, 2] : [0, 1, 2, 3, 4]).map((i) => {
@@ -68,7 +68,7 @@ export class FloorPanel {
     const { x: X, y: Y, w: W } = PANEL;
     ui.panel(X, Y, W, PANEL.h);
     this.title = ui.text(X + 20, Y + 18, 28);
-    this.stars = Array.from({ length: MAX_TIER }, (_, i) => ui.icon('star', X + W - 108 + i * 28, Y + 34));
+    this.stars = Array.from({ length: 3 }, (_, i) => ui.icon('star', X + W - 136 + i * 28, Y + 34));
     ui.button({ x: X + W - 48, y: Y + 16, w: 34, h: 36, text: 'x', onClick: () => { play.selected = null; } });
     this.sub = ui.text(X + 20, Y + 54, 15, '', { body: true, color: COLOR.dim });
     this.rows = [0, 1, 2, 3, 4].map((i) => {
@@ -137,17 +137,25 @@ export class FloorPanel {
     if (!floor) { this.armed = null; return; }
     const def = FLOORS[floor.kind];
     this.title.setText(def.name);
-    if (view.wide) this.sub.setText(`Floor ${level + 1} of ${run.floors.length}, hits ${def.hits === 'air' ? 'flyers' : 'walkers'}`);
-    else this.sub.setText(`Floor ${level + 1} of ${run.floors.length}.  ${this.touch ? '' : `Tier ${floor.tier} of ${MAX_TIER}.  `}${def.hits === 'air' ? 'Hits flyers only.' : 'Hits walkers only.'}`);
-    this.stars.forEach((s, i) => s.setAlpha(i < floor.tier ? 1 : 0.25));
+    const hits = def.support ? 'helps its neighbours' : `hits ${def.hits === 'air' ? 'flyers' : 'walkers'}`;
+    if (view.wide) this.sub.setText(`Floor ${level + 1} of ${run.floors.length}, ${hits}`);
+    else this.sub.setText(`Floor ${level + 1} of ${run.floors.length}.  ${this.touch ? '' : `Tier ${floor.tier} of ${maxTier(run.mode)}.  `}${def.support ? 'Helps the floors beside it.' : def.hits === 'air' ? 'Hits flyers only.' : 'Hits walkers only.'}`);
+    this.stars.forEach((s, i) => s.setVisible(i < maxTier(run.mode)).setAlpha(i < floor.tier ? 1 : 0.25));
 
     const cost = upgradeCost(run, level);
     const a = floorStats(floor.kind, floor.tier), b = floorStats(floor.kind, cost === null ? floor.tier : floor.tier + 1);
     const scale = damageScale(level);
-    const special: [string, string, string] = def.splash ? ['Splash radius', num(a.splash), num(b.splash)]
+    const pct = (x: number): string => `${Math.round(x * 100)}%`;
+    const special: [string, string, string] = def.slow ? ['Slows by', pct(1 - a.slowFactor), pct(1 - b.slowFactor)]
+      : def.splash ? ['Splash radius', num(a.splash), num(b.splash)]
       : def.chain ? ['Enemies zapped', num(a.chainTargets), num(b.chainTargets)]
       : def.ignoresArmor ? ['Armor', 'Ignored', ''] : ['Best against', 'Drones', ''];
-    const rows: [string, string, string][] = [
+    const support: [string, string, string][] = [
+      ['Neighbours fire', `${pct(a.supportRate)} faster`, `${pct(b.supportRate)} faster`],
+      ['Floors helped', 'above and below', ''],
+      ['With the Super', 'twice the boost', ''],
+    ];
+    const rows: [string, string, string][] = def.support ? support : [
       ['Damage', (a.damage * scale).toFixed(1), (b.damage * scale).toFixed(1)],
       ['Shots a second', a.rate.toFixed(2), b.rate.toFixed(2)],
       ['Range', num(floorRange(floor.kind, level)), num(floorRange(floor.kind, level))],
@@ -155,9 +163,9 @@ export class FloorPanel {
       ['With the Super', `${OVERCHARGE_RATE}x speed for ${CHARGE_SECONDS}s`, ''],
     ];
     // Three rows on a wide phone: the last is the shop's special, or the fire rate when that is what an upgrade changes.
-    const shown = view.wide ? [rows[0]!, rows[2]!, rows[1]![1] !== rows[1]![2] ? rows[1]! : special] : rows;
-    shown.forEach(([name, now, next], i) => {
-      const row = this.rows[i]!;
+    const shown = def.support ? support : view.wide ? [rows[0]!, rows[2]!, rows[1]![1] !== rows[1]![2] ? rows[1]! : special] : rows;
+    this.rows.forEach((row, i) => {
+      const [name, now, next] = shown[i] ?? ['', '', ''];
       row.name.setText(name);
       row.now.setText(now);
       row.next.setText(next && next !== now ? `to ${next}` : '');

@@ -1,7 +1,8 @@
 // "Coming next": who the next wave brings, and from which side.
 import type Phaser from 'phaser';
 import { animFrame, snap } from '../../art/index.ts';
-import { ENEMIES, FLOORS, WAVES } from '../../sim/config.ts';
+import { ENEMIES, FLOORS } from '../../sim/config.ts';
+import { waveAt } from '../../sim/sim.ts';
 import type { EnemyKind } from '../../sim/config.ts';
 import { isTouchUi } from '../../ui/device.ts';
 import { COLOR } from '../../ui/theme.ts';
@@ -19,6 +20,7 @@ export class WaveBoard {
   private readonly play: PlayScene;
   private readonly board: ReturnType<Ui['panel']>;
   private readonly rows;
+  private readonly warn: Phaser.GameObjects.Text;
   private readonly z = view.wide ? WIDE : isTouchUi() ? BIG : SMALL;
 
   constructor(scene: Phaser.Scene, play: PlayScene) {
@@ -26,10 +28,11 @@ export class WaveBoard {
     const ui = this.ui = new Ui(scene);
     const { z } = this;
     const X = view.wide ? view.right - WIDE_COLUMN : 16;
-    this.board = ui.panel(X, z.y, z.w, z.top + 4 * z.row);
+    this.board = ui.panel(X, z.y, z.w, z.top + 5 * z.row);
     ui.text(X + 18, z.y + 18, z.title, 'Coming next');
     for (const [x, side] of [[X + z.l, 'From left'], [X + z.r, 'From right']] as const) ui.text(x, z.y + (z === WIDE ? 18 : 24), z.side, z === SMALL ? side : side.slice(5), { body: true, ox: 0.5, color: COLOR.dim });
-    this.rows = [0, 1, 2, 3].map((i) => {
+    this.warn = ui.text(X + 18, z.y + z.top + 5 * z.row, z.name, '', { color: '#ffb86b', wrap: z.w - 36 });
+    this.rows = [0, 1, 2, 3, 4].map((i) => {
       const y = z.y + z.top + i * z.row;
       return {
         y, art: ui.art('goon', X + 48, y),
@@ -41,14 +44,18 @@ export class WaveBoard {
 
   update(now: number): void {
     const totals = new Map<EnemyKind, [number, number]>();
-    for (const { kind, side, count } of WAVES[this.play.run.wave]?.groups ?? []) {
+    const coming = waveAt(this.play.run, this.play.run.wave);
+    for (const { kind, side, count } of coming?.groups ?? []) {
       const t = totals.get(kind) ?? [0, 0];
       t[0] += side === 0 ? Math.ceil(count / 2) : side === -1 ? count : 0;
       t[1] += side === 0 ? Math.floor(count / 2) : side === 1 ? count : 0;
       totals.set(kind, t);
     }
     const list = [...totals];
-    this.board.resize(this.z.top + list.length * this.z.row + 8);
+    // A boss or a new enemy is named here a wave ahead.
+    const note = coming?.warn ?? '';
+    this.warn.setText(note).setY(this.board.bg.y + this.z.top + list.length * this.z.row);
+    this.board.resize(this.z.top + list.length * this.z.row + 8 + (note ? this.z.name + 12 : 0));
     this.rows.forEach((row, i) => {
       const entry = list[i];
       for (const o of [row.art, row.name, row.trait]) o.setVisible(!!entry);

@@ -5,7 +5,7 @@ import { DEPTH } from '../../ui/theme.ts';
 import { Ui } from '../../ui/widgets.ts';
 import { sized, view, WIDE_COLUMN } from '../layout.ts';
 import type { PlayScene } from '../PlayScene.ts';
-import { FLOORS, MAX_FLOORS } from '../../sim/config.ts';
+import { FLOORS } from '../../sim/config.ts';
 import type { FloorKind } from '../../sim/config.ts';
 import type { Run } from '../../sim/sim.ts';
 import { canBuildMore, shopsFor } from '../tips.ts';
@@ -18,7 +18,7 @@ const start = (more: string, none: string) => (run: Run) => (canBuildMore(run) ?
 const second = (run: Run) => `You have $${run.gold} left.\nBuild a second shop!`;
 /** With no gold for another shop, the way out is selling: a shop that has not fought sells for its full price. */
 const walkers = (run: Run) => (shopsFor('walkers', run).length ? 'No flyers yet. Build a\nshop that hits walkers.' : 'No flyers yet. Sell one\nand build another shop.');
-const mustSell = (run: Run, kind: FloorKind) => run.floors.length >= MAX_FLOORS || run.gold < FLOORS[kind].cost;
+const mustSell = (run: Run, kind: FloorKind) => run.floors.length >= run.maxFloors || run.gold < FLOORS[kind].cost;
 const mover = (run: Run) => (mustSell(run, 'bowling') ? 'Movers wear armor. Sell\none for a Bowling Alley.' : 'Movers wear armor.\nBuild a Bowling Alley.');
 const drone = (run: Run) => (mustSell(run, 'pigeon') ? 'Drones fly. Sell one\nfor a Pigeon Coop.' : 'Drones fly. Build a\nPigeon Coop to hit them.');
 const SIGNS: Record<TipId, Sign> = {

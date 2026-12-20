@@ -7,6 +7,8 @@ export type Side = -1 | 1;
 export const STEP = 1 / 60;
 export const SPAWN_DIST = 530; // how far from the tower wall enemies start
 export const MAX_FLOORS = 6;
+/** The tallest tower any mode can reach (the campaign grows to this). */
+export const TALLEST_TOWER = 9;
 export const START_GOLD = 220;
 // Share of the price you get back for a floor that has fought. One that has not sells at full price.
 // Above 0.72, trading a used bowling alley for a pigeon coop would pay the player.
@@ -132,7 +134,7 @@ export const kindsFor = (mode: Mode, wave: number): FloorKind[] =>
   mode === 'classic' ? FLOOR_KINDS : [...FLOOR_KINDS, ...(Object.keys(EXTRA_KINDS) as FloorKind[]).filter((k) => wave >= EXTRA_KINDS[k]!)];
 
 /** The sprites that exist today; the newer kinds borrow one until their own art is drawn. */
-export type Look = 'goon' | 'scooter' | 'mover' | 'drone';
+export type Look = 'goon' | 'scooter' | 'mover' | 'drone' | 'scrapper' | 'landlord' | 'inspector' | 'crew';
 export interface EnemyDef {
   name: string;
   blurb: string;
@@ -154,10 +156,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   mover: { name: 'Mover', blurb: 'armor 8 per hit', hp: 120, speed: 30, armor: 8, bounty: 10, doorDamage: 3, air: false, color: 0xa9b4c2, look: 'mover' },
   drone: { name: 'Drone', blurb: 'only pigeons hit it', hp: 40, speed: 62, armor: 0, bounty: 6, doorDamage: 2, air: true, color: 0xff6b9d, look: 'drone' },
   // Names and looks of the four below are placeholders until M3 art and the taste review.
-  scrapper: { name: 'Scrapper', blurb: 'heals 6 a second', hp: 80, speed: 50, armor: 0, regen: 6, bounty: 6, doorDamage: 1, air: false, color: 0x6a994e, look: 'goon' },
-  landlord: { name: 'The Landlord', blurb: 'boss, armor 6', hp: 1000, speed: 22, armor: 6, bounty: 60, doorDamage: 8, air: false, color: 0xbc4749, look: 'mover', boss: true },
-  inspector: { name: 'The Inspector', blurb: 'boss, flies', hp: 1200, speed: 34, armor: 0, bounty: 80, doorDamage: 8, air: true, color: 0xf2e8cf, look: 'drone', boss: true },
-  crew: { name: 'Demolition Crew', blurb: 'boss, armor 8, heals', hp: 2400, speed: 20, armor: 8, regen: 3, bounty: 150, doorDamage: 12, air: false, color: 0x386641, look: 'mover', boss: true },
+  scrapper: { name: 'Scrapper', blurb: 'heals 6 a second', hp: 80, speed: 50, armor: 0, regen: 6, bounty: 6, doorDamage: 1, air: false, color: 0x6a994e, look: 'scrapper' },
+  landlord: { name: 'The Landlord', blurb: 'boss, armor 6', hp: 1000, speed: 22, armor: 6, bounty: 60, doorDamage: 8, air: false, color: 0xbc4749, look: 'landlord', boss: true },
+  inspector: { name: 'The Inspector', blurb: 'boss, flies', hp: 1200, speed: 34, armor: 0, bounty: 80, doorDamage: 8, air: true, color: 0xf2e8cf, look: 'inspector', boss: true },
+  crew: { name: 'Demolition Crew', blurb: 'boss, armor 8, heals', hp: 2400, speed: 20, armor: 8, regen: 3, bounty: 150, doorDamage: 12, air: false, color: 0x386641, look: 'crew', boss: true },
 };
 
 export interface Group {

@@ -1,6 +1,6 @@
 // Tips: which one applies right now, and which are done. A tip is done when the player does the thing.
 import { recall, remember } from '../storage.ts';
-import { FLOORS, FLOOR_KINDS, MAX_FLOORS, WAVES } from '../sim/config.ts';
+import { FLOORS, kindsFor, wavesFor } from '../sim/config.ts';
 import type { EnemyKind, FloorKind } from '../sim/config.ts';
 import type { Run } from '../sim/sim.ts';
 
@@ -11,11 +11,12 @@ export type TipId = (typeof TIP_IDS)[number];
 const COUNTERS = { mover: 'bowling', drone: 'pigeon' } as const satisfies Partial<Record<EnemyKind, FloorKind>>;
 type EnemyTip = keyof typeof COUNTERS;
 const ENEMY_TIPS = Object.keys(COUNTERS) as EnemyTip[];
-const WALKER_SHOPS = FLOOR_KINDS.filter((k) => FLOORS[k].hits === 'ground');
+/** A shop that shoots walkers. The Gym only helps its neighbours, so it is not one. */
+const shootsWalkers = (k: FloorKind): boolean => FLOORS[k].hits === 'ground' && !FLOORS[k].support;
 /** True when the tower has room and the player has gold for at least the cheapest shop. */
-export const canBuildMore = (run: Run): boolean => run.floors.length < MAX_FLOORS && run.gold >= Math.min(...FLOOR_KINDS.map((k) => FLOORS[k].cost));
-const hitsWalkers = (run: Run): number => run.floors.filter((f) => FLOORS[f.kind].hits === 'ground').length;
-const affordable = (run: Run): FloorKind[] => WALKER_SHOPS.filter((k) => FLOORS[k].cost <= run.gold);
+export const canBuildMore = (run: Run): boolean => run.floors.length < run.maxFloors && run.gold >= Math.min(...kindsFor(run.mode, run.wave).map((k) => FLOORS[k].cost));
+const hitsWalkers = (run: Run): number => run.floors.filter((f) => shootsWalkers(f.kind)).length;
+const affordable = (run: Run): FloorKind[] => kindsFor(run.mode, run.wave).filter((k) => shootsWalkers(k) && FLOORS[k].cost <= run.gold);
 /** The shops a tip tells the player to build, if it is about any. */
 export function shopsFor(tip: TipId | null, run: Run): FloorKind[] {
   if (tip === 'second' || tip === 'walkers') return affordable(run);
@@ -61,7 +62,7 @@ export class Tips {
   }
   /** An enemy in the coming wave whose shop is not in the tower. */
   private enemyTip(run: Run): EnemyTip | null {
-    const coming = WAVES[run.wave]?.groups ?? [];
+    const coming = wavesFor(run.mode)[run.wave]?.groups ?? [];
     return ENEMY_TIPS.find((e) => !this.done.has(e) && coming.some((g) => g.kind === e) && !run.floors.some((f) => f.kind === COUNTERS[e])) ?? null;
   }
   skip(): void { this.done = new Set(TIP_IDS); this.save(); }

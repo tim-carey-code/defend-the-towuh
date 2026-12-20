@@ -1,6 +1,7 @@
 // Draws the top screen of the stack (title, menu, settings, credits, confirm, end) and sends it keys and clicks.
 // A screen's objects are made when it comes to the top and destroyed when it is covered or closed.
 import Phaser from 'phaser';
+import type { Difficulty, Mode } from '../sim/config.ts';
 import { isTouchUi } from '../ui/device.ts';
 import { DEPTH } from '../ui/theme.ts';
 import { Ui } from '../ui/widgets.ts';
@@ -11,10 +12,11 @@ import { confirmScreen } from './screens/confirm.ts';
 import { creditsScreen } from './screens/credits.ts';
 import { endScreen } from './screens/end.ts';
 import { menuScreen } from './screens/menu.ts';
+import { modesScreen } from './screens/modes.ts';
 import { settingsScreen } from './screens/settings.ts';
 import { titleScreen } from './screens/title.ts';
 
-export type ScreenId = 'title' | 'menu' | 'settings' | 'credits' | 'restart' | 'quit' | 'end';
+export type ScreenId = 'title' | 'modes' | 'menu' | 'settings' | 'credits' | 'restart' | 'quit' | 'end';
 
 export interface Built {
   /** In the order the up and down keys walk them. The first is focused when the screen opens. */
@@ -27,7 +29,7 @@ export interface Built {
 export interface ScreenContext { ui: Ui; play: PlayScene; go: Screens; touch: boolean }
 
 const BUILD: Record<ScreenId, (c: ScreenContext) => Built> = {
-  title: titleScreen, menu: menuScreen, settings: settingsScreen, credits: creditsScreen, end: endScreen,
+  title: titleScreen, modes: modesScreen, menu: menuScreen, settings: settingsScreen, credits: creditsScreen, end: endScreen,
   restart: (c) => confirmScreen(c, 'Start over?', 'This run will be lost.', 'Restart', () => c.go.restart()),
   quit: (c) => confirmScreen(c, 'Quit to title?', 'This run will be lost.', 'Quit', () => c.go.toTitle()),
 };
@@ -55,6 +57,8 @@ export class Screens {
   back(): void { if (this.top && !STAYS.has(this.top)) { this.play.screens.back(); this.sync(); } }
   start(): void { this.play.screens.reset(); this.sync(); }
   restart(): void { this.play.restart(); this.start(); }
+  /** Starts a new run in the chosen mode. */
+  begin(setup: { mode: Mode; difficulty: Difficulty }): void { this.play.restart(setup); this.start(); }
   toTitle(): void { this.play.restart(); this.play.screens.reset('title'); this.sync(); }
   /** Ignored between the end of a run and its results: the best run is only saved once they show. */
   askRestart(): void { if (!this.top && this.finished) return; if (this.underway) this.open('restart'); else this.restart(); }

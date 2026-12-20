@@ -101,7 +101,7 @@ try {
   await press('Close'); await untilTop('title');
   log('ok  title, settings and every credits page');
   }
-  if (part !== 'screens') { await press('Play'); await untilTop(null); }
+  if (part !== 'screens') { await press('Play'); await untilTop('modes'); await press('Classic'); await untilTop(null); }
 
   if (part === 'fight' || tablet) {
 

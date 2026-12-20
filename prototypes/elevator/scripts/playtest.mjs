@@ -1,6 +1,6 @@
 // Plays the real game in Chromium through clicks and key presses. Game state is only ever read;
 // the one thing set directly is the clock speed, so whole runs finish quickly.
-// Usage: npm run playtest [controls|sell|upgrade|shift|lose|win|small|music|music2|credits|screens|tips]   (no argument runs them all at once)
+// Usage: npm run playtest [controls|sell|upgrade|shift|lose|win|campaign|small|music|music2|credits|screens|tips]   (no argument runs them all at once)
 // Screenshots and reports go to playtest-out/.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -15,7 +15,7 @@ import { CUES, SOUNDS } from '../src/scenes/audio.ts';
 import { CARD, floorY, PANEL } from '../src/scenes/layout.ts';
 import { routeStubs, stubTracks } from './music-stubs.mjs';
 
-const PARTS = ['controls', 'win', 'sell', 'upgrade', 'shift', 'lose', 'small', 'music', 'music2', 'credits', 'screens', 'tips'];
+const PARTS = ['controls', 'win', 'sell', 'upgrade', 'shift', 'lose', 'campaign', 'small', 'music', 'music2', 'credits', 'screens', 'tips'];
 const REAL_MUSIC = process.env.MUSIC_REAL === '1'; // run against public/music instead of the stand-in tones
 const part = process.argv[2];
 if (!part) {
@@ -100,7 +100,7 @@ try {
   const untilTop = (id, pg = page) => pg.waitForFunction((i) => window.game.scene.getScene('play').screens.top === i, id, { timeout: 5000 });
   const ready = (pg = page) => pg.waitForFunction(() => window.game?.scene?.isActive?.('play') && window.game.scene.isActive('hud'));
   /** From the title into the game, by the Play button. */
-  const enter = async (pg = page) => { await untilTop('title', pg); await pg.keyboard.press('Enter'); await untilTop(null, pg); await pg.waitForTimeout(250); };
+  const enter = async (pg = page) => { await untilTop('title', pg); await pg.keyboard.press('Enter'); await untilTop('modes', pg); for (const k of ['ArrowDown', 'ArrowDown', 'Enter']) await pg.keyboard.press(k); await untilTop(null, pg); await pg.waitForTimeout(250); };
   /** R asks first while a run is going: the second button is the one that restarts. */
   const restart = async () => { await page.keyboard.press('r'); await untilTop('restart'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await untilTop(null); await page.waitForTimeout(250); };
   const upCost = (kind, tier) => Math.round(FLOORS[kind].cost * UPGRADE_COST_SHARE[tier]);
@@ -151,7 +151,7 @@ try {
   const startWave = async () => { await until((_r, p) => p.canStart); await page.keyboard.press('Space'); await until((r) => r.phase !== 'build'); };
   let s, a;
 
-  if (part !== 'music' && part !== 'screens') await enter();
+  if (part !== 'music' && part !== 'screens' && part !== 'campaign') await enter();
 
   if (part === 'controls') {
   // 1. Opening
@@ -689,6 +689,58 @@ try {
   await until((r) => r.phase === 'build' && r.wave === 0);
   assert.equal(await top(), null);
   log('ok  end-screen button restarts');
+  }
+
+  if (part === 'campaign') {
+  // The campaign through the real screens. To save minutes, the run is moved to the late waves by setting the wave,
+  // the gold and the tower height directly (what the sim would reach by itself); everything after that is real input.
+  await untilTop('title');
+  await page.keyboard.press('Enter');
+  await untilTop('modes');
+  await untilShowing('Choose your game');
+  await untilShowing('Hard unlocks when you clear the campaign');
+  await checkLayout('modes');
+  await shot('70-modes');
+  await page.keyboard.press('Enter'); // Campaign is the first button
+  await untilTop(null);
+  await page.waitForTimeout(250);
+  s = await state();
+  assert.deepEqual([s.mode, s.difficulty, s.maxFloors], ['campaign', 'normal', 6]);
+  await untilShowing('1/15');
+  await page.evaluate(() => { const p = window.game.scene.getScene('play'); p.run.wave = 12; p.run.maxFloors = 9; p.run.gold = 6000; });
+  // Six shops are on offer by now: build nine floors with the number keys, two of them the new shops.
+  for (const [i, k] of ['1', '2', '3', '4', '5', '6', '1', '2', '4'].entries()) { await page.keyboard.press(k); await until((r, _p, n) => r.floors.length === n, i + 1); }
+  s = await state();
+  assert.ok(s.floors.some((f) => f.kind === 'freezer') && s.floors.some((f) => f.kind === 'gym'), 'keys 5 and 6 build Cold Storage and the Gym');
+  const names = (await texts()).map((t) => t.text);
+  assert.ok(names.includes('Cold Storage') && names.includes('Gym'), `both new shops have a card: ${names.join(' | ')}`);
+  await page.waitForTimeout(600);
+  // Nine floors are shown from further away so the roof is still under the top bar.
+  const view = await page.evaluate(() => { const p = window.game.scene.getScene('play'), c = p.cameras.main; return { zoom: c.zoom, roof: (p.roof.getBounds().y - c.worldView.y) * c.zoom }; });
+  assert.ok(view.zoom < 0.9 && view.zoom > 0.6, `zoomed out for nine floors: ${view.zoom}`);
+  assert.ok(view.roof >= 56, `the roof is under the top bar: ${view.roof}`);
+  await checkLayout('campaign build');
+  await shot('71-campaign-nine-floors');
+  // A fight: the early call appears once the last enemy has spawned, and G takes it.
+  await fastClock();
+  await startWave();
+  await until((r) => r.spawnQueue.length === 0 && r.enemies.length > 0, undefined, 60000);
+  await untilShowing('Next wave now');
+  await shot('72-early-call');
+  await page.keyboard.press('g');
+  await until((r) => r.stats.earlyCalls === 1);
+  log('ok  campaign: choose-your-game screen, six shops, nine floors shown from further away, early call');
+  // Play on until it ends either way. The results show the wave out of fifteen, and the progress is saved.
+  const ended = await playOut(startWave, () => page.waitForTimeout(200));
+  await untilTop('end');
+  await page.waitForTimeout(1100);
+  await untilShowing('of 15', 2); // the wave, and the best run
+  await checkLayout('campaign results');
+  await shot('73-campaign-results');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('floored-progress')));
+  assert.equal(saved.v, 1);
+  assert.ok(saved.campaign.normal.bestWave >= 13 || saved.campaign.normal.cleared, `progress saved: ${JSON.stringify(saved)}`);
+  log(`ok  campaign ${ended.phase} on wave ${ended.wave + 1}, results and saved progress`);
   }
 
   if (part === 'small') {
@@ -1260,6 +1312,8 @@ try {
 
     // Play by mouse, then the pause menu
     await click(640, 354);
+    await untilTop('modes');
+    await click(640, 425); // Classic
     await untilTop(null);
     await page.waitForTimeout(250);
     await key('1', '2');
@@ -1298,7 +1352,7 @@ try {
     assert.deepEqual([(await state()).floors.length, (await state()).phase], [0, 'build'], 'quitting ends the run');
     // With nothing to lose, R and Quit do not ask
     await key('ArrowUp', 'ArrowUp', 'ArrowUp');
-    await key('Enter'); await untilTop(null);
+    await key('Enter'); await untilTop('modes'); await key('ArrowDown', 'ArrowDown', 'Enter'); await untilTop(null); // Play, then Classic
     await key('Escape'); await untilTop('menu'); await key('ArrowUp', 'Enter'); await untilTop('title');
     log('ok  menu, restart and quit by keyboard; a running game is never lost without a yes');
 
@@ -1314,7 +1368,8 @@ try {
       await untilTop('end');
       await page.waitForTimeout(1100);
     };
-    await key('Enter');
+    const playClassic = async () => { await key('Enter'); await untilTop('modes'); await key('ArrowDown', 'ArrowDown', 'Enter'); };
+    await playClassic();
     await finish(true, 12);
     await untilShowing('New best!'); await untilShowing('Won with 12/20 health');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('floored-best')).hp), 12, 'the best run is saved');
@@ -1323,7 +1378,7 @@ try {
     await key('Escape'); assert.equal(await top(), 'end', 'Esc does not close the results');
     await key('r'); await finish(false, 0);
     await untilShowing('New best!', 0); await untilShowing('Won with 12/20 health');
-    await page.reload(); await ready(); await key('Enter'); await finish(true, 15);
+    await page.reload(); await ready(); await playClassic(); await finish(true, 15);
     await untilShowing('New best!'); await untilShowing('Won with 15/20 health');
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.waitForTimeout(300);
@@ -1336,7 +1391,7 @@ try {
     log('ok  best run is kept and only beaten by a better one');
 
     // Other keyboard layouts: the French 1 key types "&", the Russian W key types "ц"
-    await key('Enter'); await untilTop(null); await page.waitForTimeout(250);
+    await playClassic(); await untilTop(null); await page.waitForTimeout(250);
     const typed = (k, keyCode) => page.evaluate((init) => {
       for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { ...init, bubbles: true, cancelable: true }));
     }, { key: k, keyCode });

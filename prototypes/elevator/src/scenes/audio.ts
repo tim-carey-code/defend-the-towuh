@@ -13,7 +13,9 @@ const PIGEON_FILES = [1, 2, 3].map((n) => `${PIGEON_CUE}_splat_${n}`);
 const SINGLE = [
   'shot_pizza', 'shot_laundry', 'shot_bowling',
   'kill_pop', 'elevator_ding', 'overcharge_start', 'door_hit', 'empty_warning',
-  // Campaign and endless: the two new shops, the Scrapper, the bosses, and the moments between waves.
+];
+/** Campaign and endless: the two new shops, the Scrapper, the bosses, and the moments between waves. */
+export const CAMPAIGN_CUES: readonly string[] = [
   'cold_shot', 'cold_slow', 'gym_pulse', 'gym_overcharge', 'scrapper_heal', 'scrapper_hit', 'scrapper_die',
   'boss_landlord_intro', 'boss_inspector_intro', 'boss_crew_intro', 'boss_hit', 'boss_defeated', 'boss_leak',
   'wave_warning', 'early_call', 'repair_tick', 'upgrade_tier3', 'campaign_clear', 'endless_best', 'tower_grows',
@@ -22,7 +24,7 @@ const SINGLE = [
 /** The names game code passes to play(). */
 export const CUES: readonly string[] = [...SINGLE, PIGEON_CUE];
 /** Every audio file to load. */
-export const SOUNDS: readonly string[] = [...SINGLE, ...PIGEON_FILES];
+export const SOUNDS: readonly string[] = [...SINGLE, ...CAMPAIGN_CUES, ...PIGEON_FILES];
 
 // The pigeon files are levelled to each other (gain_db in sfx/sfx.json), so one volume fits every take.
 const VOLUME: Record<string, number> = {

@@ -30,6 +30,7 @@ try {
   await page.waitForTimeout(800);
   assert.ok(await page.evaluate(() => [...document.fonts].some((f) => f.family.includes('Jersey 10') && f.status === 'loaded')), 'the sign font should load');
   await page.keyboard.press('Enter'); // Play
+  for (const k of ['ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(k); // Classic, on the screen that asks which game
   await page.waitForTimeout(300);
   for (const k of ['1', '2', 'Space']) { await page.keyboard.press(k); await page.waitForTimeout(150); }
   // Music starts on the first key press: the list is fetched and a track plays.
