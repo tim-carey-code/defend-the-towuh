@@ -34,3 +34,6 @@ Credit as Zander Noriega; link his name to https://opengameart.org/users/zander-
 
 ## Sound effects
 The in-game sound effects were generated with Stable Audio 3 Small-SFX (Stability AI) and are AI-generated. Prompts, seeds, model and code version for each sound are recorded in `public/audio/sfx-credits.json`. The model weights are under the Stability AI Community License (https://stability.ai/license) and the T5Gemma text encoder is from Google (Gemma terms); confirm current terms before release.
+
+## Font
+Titles and buttons use Jersey 10, copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey), under the SIL Open Font License 1.1. The licence is in `public/fonts/Jersey10-OFL.txt` and must stay with the font file.

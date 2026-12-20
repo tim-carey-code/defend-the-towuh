@@ -9,8 +9,8 @@ export const TOWER_W = 220;
 export const TOWER_L = W / 2 - TOWER_W / 2;
 export const TOWER_R = W / 2 + TOWER_W / 2;
 export const SHAFT_W = 40;
-export const SELL_X = TOWER_R + 34; // left edge of the sell buttons, clear of the door's awning
-export const UPGRADE_X = SELL_X + 150; // left edge of the upgrade buttons, a gap after Sell
+export const PANEL = { x: 808, y: 76, w: 448, h: 440 }; // the floor panel, right of the tower
+export const CARD = { x: 24, y: 618, step: 244, w: 236, h: 92 }; // the four build cards
 export const AIR_Y = 300;
 export const TOP_OF_TOWER = GROUND - MAX_FLOORS * FLOOR_H;
 

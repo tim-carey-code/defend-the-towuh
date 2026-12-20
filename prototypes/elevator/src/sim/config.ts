@@ -60,7 +60,7 @@ export const FLOORS: Record<FloorKind, FloorDef> = {
     damage: 34, rate: 0.6, range: 240, hits: 'ground', ignoresArmor: true, color: 0x9b5de5,
   },
   pigeon: {
-    name: 'Pigeon Coop', blurb: 'air only', cost: 80,
+    name: 'Pigeon Coop', blurb: 'flyers only', cost: 80,
     damage: 12, rate: 1.5, range: 260, hits: 'air', color: 0x8ac926,
   },
 };
@@ -110,7 +110,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   goon: { name: 'Goon', blurb: 'basic', hp: 38, speed: 45, armor: 0, bounty: 4, doorDamage: 1, air: false, color: 0xf4a259 },
   scooter: { name: 'Scooter Kid', blurb: 'fast', hp: 26, speed: 115, armor: 0, bounty: 3, doorDamage: 1, air: false, color: 0xffe66d },
   mover: { name: 'Mover', blurb: 'armored', hp: 120, speed: 30, armor: 8, bounty: 10, doorDamage: 3, air: false, color: 0xa9b4c2 },
-  drone: { name: 'Drone', blurb: 'flying, only pigeons hit it', hp: 40, speed: 62, armor: 0, bounty: 6, doorDamage: 2, air: true, color: 0xff6b9d },
+  drone: { name: 'Drone', blurb: 'only pigeons hit it', hp: 40, speed: 62, armor: 0, bounty: 6, doorDamage: 2, air: true, color: 0xff6b9d },
 };
 
 export interface Group {

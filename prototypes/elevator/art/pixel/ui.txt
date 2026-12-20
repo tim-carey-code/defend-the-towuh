@@ -1,0 +1,161 @@
+# Street-sign interface. Panels and buttons are stretched by src/ui/widgets.ts, which keeps their edges whole.
+sprite ui_panel size=24x24 origin=0,0
+frame gen.uipanel@0,0
+sprite ui_focus size=16x16 origin=0,0
+frame gen.uifocus@0,0
+sprite ui_green size=16x16 origin=0,0
+frame gen.uibutton@0,0:green+up
+frame gen.uibutton@0,0:green+hover
+frame gen.uibutton@0,0:green+down
+frame gen.uibutton@0,0:green+off
+sprite ui_purple size=16x16 origin=0,0
+frame gen.uibutton@0,0:purple+up
+frame gen.uibutton@0,0:purple+hover
+frame gen.uibutton@0,0:purple+down
+frame gen.uibutton@0,0:purple+off
+sprite ui_red size=16x16 origin=0,0
+frame gen.uibutton@0,0:red+up
+frame gen.uibutton@0,0:red+hover
+frame gen.uibutton@0,0:red+down
+frame gen.uibutton@0,0:red+off
+sprite ui_blue size=16x16 origin=0,0
+frame gen.uibutton@0,0:blue+up
+frame gen.uibutton@0,0:blue+hover
+frame gen.uibutton@0,0:blue+down
+frame gen.uibutton@0,0:blue+off
+sprite ui_card_pizza size=118x46 origin=0,0
+frame gen.uicard@0,0:pizza
+sprite ui_card_laundry size=118x46 origin=0,0
+frame gen.uicard@0,0:laundry
+sprite ui_card_bowling size=118x46 origin=0,0
+frame gen.uicard@0,0:bowling
+sprite ui_card_pigeon size=118x46 origin=0,0
+frame gen.uicard@0,0:pigeon
+sprite ui_bullet size=16x16 origin=0.5,0.5
+frame gen.uibullet@0,0:next
+frame gen.uibullet@0,0:now
+frame gen.uibullet@0,0:done
+sprite ui_logo size=242x54 origin=0.5,0
+frame gen.logo@0,0
+# Icons, in the order listed in src/ui/theme.ts. next, down and right are turned from the others.
+sprite ui_icons size=11x11 origin=0.5,0.5
+part heart
+...........
+.bbb...bbb.
+beeeb.beeeb
+bejeebeeeeb
+beeeeeeeeeb
+beeeeeeeeeb
+.beeeeeeeb.
+..beeeeeb..
+...beeeb...
+....beb....
+.....b.....
+part note
+...........
+...bbbbbbb.
+...bbbbbbb.
+...b.....b.
+...b.....b.
+...b.....b.
+.bbb...bbb.
+bbbb..bbbb.
+bbbb..bbbb.
+.bb....bb..
+...........
+part prev
+...........
+.bb......b.
+.bb....bbb.
+.bb..bbbbb.
+.bbbbbbbbb.
+.bbbbbbbbb.
+.bbbbbbbbb.
+.bb..bbbbb.
+.bb....bbb.
+.bb......b.
+...........
+part pause
+...........
+..bb...bb..
+..bb...bb..
+..bb...bb..
+..bb...bb..
+..bb...bb..
+..bb...bb..
+..bb...bb..
+..bb...bb..
+..bb...bb..
+...........
+part play
+...........
+..bb.......
+..bbbb.....
+..bbbbbb...
+..bbbbbbbb.
+..bbbbbbbbb
+..bbbbbbbb.
+..bbbbbb...
+..bbbb.....
+..bb.......
+...........
+part menu
+...........
+...........
+.bbbbbbbbb.
+.bbbbbbbbb.
+...........
+.bbbbbbbbb.
+.bbbbbbbbb.
+...........
+.bbbbbbbbb.
+.bbbbbbbbb.
+...........
+part up
+...........
+.....b.....
+....bbb....
+...bbbbb...
+..bbbbbbb..
+.bbbbbbbbb.
+....bbb....
+....bbb....
+....bbb....
+....bbb....
+...........
+part star
+.....0.....
+....0i0....
+....0i0....
+0000iji0000
+0iiijjjiii0
+.0iiijiii0.
+..0iiiii0..
+..0iiiii0..
+.0iii0iii0.
+.0i00.00i0.
+.00.....00.
+part left
+...........
+....b......
+...bb......
+..bbb......
+.bbbbbbbbb.
+bbbbbbbbbb.
+.bbbbbbbbb.
+..bbb......
+...bb......
+....b......
+...........
+frame heart@0,0
+frame note@0,0
+frame prev@0,0
+frame prev@0,0:h
+frame pause@0,0
+frame play@0,0
+frame menu@0,0
+frame up@0,0
+frame up@0,0:r2
+frame star@0,0
+frame left@0,0
+frame left@0,0:h

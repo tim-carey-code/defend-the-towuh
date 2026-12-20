@@ -1,8 +1,12 @@
 import Phaser from 'phaser';
-import { ENEMIES, FLOORS, FLOOR_KINDS, MAX_FLOORS, MAX_TIER, STEP } from '../sim/config.ts';
-import type { EnemyKind, Side } from '../sim/config.ts';
-import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, upgradeCost, upgradeFloor } from '../sim/sim.ts';
+import { ENEMIES, FLOORS, MAX_FLOORS, MAX_TIER, STEP } from '../sim/config.ts';
+import type { EnemyKind, FloorKind, Side } from '../sim/config.ts';
+import { addFloor, createRun, floorRange, isOvercharged, sellFloor, sellValue, sendElevator, startWave, step, superFloor, swapUp, upgradeCost, upgradeFloor } from '../sim/sim.ts';
 import type { Enemy, Point, Run, SimEvent } from '../sim/sim.ts';
+import { FONT_FILE } from '../ui/theme.ts';
+import { ScreenStack } from '../ui/stack.ts';
+import type { ScreenId } from './Screens.ts';
+import { Tips } from './tips.ts';
 import { Sfx, SOUNDS } from './audio.ts';
 import { MusicPlayer } from '../music/player.ts';
 import { animFrame, ART, artSprite, FLOOR_SLOTS, loadArt, pixelBolt, PX, snap } from '../art/index.ts';
@@ -26,12 +30,16 @@ const SHAFT_X = TOWER_R - SHAFT_W / 2 - 4;
 
 export class PlayScene extends Phaser.Scene {
   run: Run = createRun();
-  paused = false;
+  /** Open screens. While there is one, the game stands still and nothing below it reacts. */
+  readonly screens = new ScreenStack<ScreenId>();
+  readonly tips = new Tips();
+  /** Id of the floor whose panel is open, or null. Build phase only. */
+  selected: number | null = null;
+  private builtAt = -1e9; // when the last wave was cleared (performance.now)
+  closedAt = -1e9; // when the last screen closed (performance.now)
   speed = 1;
   sfx!: Sfx;
   music!: MusicPlayer;
-  /** True while the credits screen is up: nothing in the game may react. */
-  modal = false;
   private bank = 0;
   private clock = 0;
   private fx: Fx[] = [];
@@ -53,20 +61,29 @@ export class PlayScene extends Phaser.Scene {
   private glow!: Sprite;
   private doors!: Record<Side, Sprite>;
   private labels: Phaser.GameObjects.Text[] = [];
-  private up: Phaser.Input.Keyboard.Key[] = [];
-  private down: Phaser.Input.Keyboard.Key[] = [];
+  private floorZones: Phaser.GameObjects.Zone[] = [];
+  private upKeys: Phaser.Input.Keyboard.Key[] = [];
+  private downKeys: Phaser.Input.Keyboard.Key[] = [];
 
   constructor() { super('play'); }
 
+  get paused(): boolean { return this.screens.depth > 0; }
+  /** False while a screen is open and just after, so the second half of a double-click on "Resume" does nothing here. */
+  get touchable(): boolean { return !this.paused && performance.now() - this.closedAt > 200; }
+  /** The selected floor's level, or -1. */
+  get selectedLevel(): number { return this.selected === null ? -1 : this.run.floors.findIndex((f) => f.id === this.selected); }
+
   preload(): void {
+    this.load.font(FONT_FILE.key, FONT_FILE.url, 'truetype');
     loadArt(this);
     for (const name of SOUNDS) this.load.audio(name, [`audio/${name}.ogg`, `audio/${name}.mp3`]);
   }
 
   create(): void {
+    this.screens.reset('title');
     this.sfx = new Sfx(this);
-    // Music follows the M key and pauses to a murmur; it starts on the first key or click (browsers need one).
-    this.music = new MusicPlayer({ muted: () => this.sfx.muted, quiet: () => this.paused });
+    // Music follows the M key and drops to a murmur under the pause menu (not in Settings, where you set its volume); it starts on the first key or click (browsers need one).
+    this.music = new MusicPlayer({ muted: () => this.sfx.muted, quiet: () => this.screens.top === 'menu' || this.screens.top === 'restart' || this.screens.top === 'quit' });
     const first = () => this.music.input();
     window.addEventListener('pointerdown', first, true);
     window.addEventListener('keydown', first, true);
@@ -78,26 +95,17 @@ export class PlayScene extends Phaser.Scene {
     this.createArt();
     for (let i = 0; i < MAX_FLOORS; i++) {
       this.labels.push(this.add.text(TOWER_L + FLOOR_SLOTS.label.x, floorY(i) - FLOOR_H / 2 + FLOOR_SLOTS.label.y, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setDepth(D.meter));
-      this.add.zone(W / 2, floorY(i), TOWER_W, FLOOR_H).setInteractive()
-        .on('pointerdown', () => { if (!this.paused && i < this.run.floors.length) sendElevator(this.run, i); })
+      this.floorZones.push(this.add.zone(W / 2, floorY(i), TOWER_W, FLOOR_H).setInteractive()
+        .on('pointerdown', () => { if (this.touchable && i < this.run.floors.length) this.pick(i); })
         .on('pointerover', () => { this.hovered = i; })
-        .on('pointerout', () => { if (this.hovered === i) this.hovered = -1; });
+        .on('pointerout', () => { if (this.hovered === i) this.hovered = -1; }));
     }
 
     const kb = this.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.up = [kb.addKey(K.W), kb.addKey(K.UP)];
-    this.down = [kb.addKey(K.S), kb.addKey(K.DOWN)];
-    for (const k of this.up) k.on('down', () => this.ride(1));
-    for (const k of this.down) k.on('down', () => this.ride(-1));
-    kb.addKey(K.SPACE).on('down', () => this.startWave());
-    kb.addKey(K.R).on('down', () => this.restart());
-    kb.addKey(K.P).on('down', () => this.togglePause());
-    kb.addKey(K.F).on('down', () => this.toggleSpeed());
-    kb.addKey(K.M).on('down', () => this.sfx.toggleMute());
-    kb.addKey(K.B).on('down', () => this.sfx.cyclePigeonSet());
-    [K.ONE, K.TWO, K.THREE, K.FOUR].forEach((code, i) =>
-      kb.addKey(code).on('down', () => { if (!this.paused) addFloor(this.run, FLOOR_KINDS[i]!); }));
+    // Only for holding a key to keep riding. Every key press is handled in one place: HudScene.key.
+    this.upKeys = [kb.addKey(K.W), kb.addKey(K.UP)];
+    this.downKeys = [kb.addKey(K.S), kb.addKey(K.DOWN)];
 
     this.scene.launch('hud');
   }
@@ -134,9 +142,9 @@ export class PlayScene extends Phaser.Scene {
 
   // ---- Actions, shared by keys and HUD buttons ----
   restart(): void {
-    if (this.modal) return;
     this.run = createRun();
-    this.paused = false;
+    this.selected = null;
+    this.builtAt = -1e9;
     this.bank = 0;
     for (const f of this.fx) for (const o of f.objects) o.destroy();
     this.fx = [];
@@ -145,15 +153,28 @@ export class PlayScene extends Phaser.Scene {
     this.doorFlash = { [-1]: 0, 1: 0 };
     this.cameras.main.resetFX();
   }
-  startWave(): void { if (!this.paused && !this.modal) startWave(this.run); }
-  togglePause(): void { if (this.modal) return; if (this.run.phase === 'fight' || this.paused) this.paused = !this.paused; }
-  toggleSpeed(): void { if (this.modal) return; this.speed = this.speed === 1 ? 2 : 1; }
+  /** Not for a moment after a wave: a press meant for the fight must not skip the whole build phase. */
+  get canStart(): boolean { return !this.paused && this.run.phase === 'build' && this.run.floors.length > 0 && performance.now() - this.builtAt > 900; }
+  startWave(): void { if (this.canStart && startWave(this.run)) this.selected = null; }
+  build(kind: FloorKind): void { if (!this.paused) addFloor(this.run, kind); }
+  /** Sends the Super to a floor. Between waves that also opens the floor's panel. */
+  pick(level: number): void {
+    sendElevator(this.run, level);
+    if (this.run.phase === 'build') this.selected = this.run.floors[level]?.id ?? null;
+  }
+  /** Swaps the selected floor with its neighbour. The selection stays on the floor, not the slot. */
+  move(by: 1 | -1): void {
+    const at = this.selectedLevel;
+    if (!this.paused && at >= 0 && swapUp(this.run, by === 1 ? at : at - 1)) this.sfx.play('elevator_ding');
+  }
+  toggleSpeed(): void { this.speed = this.speed === 1 ? 2 : 1; }
   sell(level: number): void {
     if (this.paused) return;
     const value = sellValue(this.run, level);
     if (!sellFloor(this.run, level)) return;
+    this.selected = null;
     this.sfx.play('kill_pop'); // the sound that already goes with "+$" when an enemy drops gold
-    this.float(`+$${value}`, W / 2, floorY(level), 44, 1.1, 30, '#ffe66d');
+    this.float(`+$${value}`, TOWER_L - 80, floorY(level), 44, 1.1, 30, '#ffe66d');
   }
   /** Buys the next tier of a floor. Build phase only; the rules decide whether it is allowed. */
   upgrade(level: number): void {
@@ -163,7 +184,8 @@ export class PlayScene extends Phaser.Scene {
     const tier = this.run.floors[level]!.tier;
     this.sfx.play(tier >= MAX_TIER ? 'overcharge_start' : 'elevator_ding');
     const y = floorY(level), top = y - FLOOR_H / 2;
-    this.float(`Upgraded  -$${cost}`, W / 2, y - 6, 36, 1.2, 24, tier >= MAX_TIER ? '#ffe66d' : '#b8f5c4');
+    this.float(`Upgraded  -$${cost}`, TOWER_L - 110, y, // beside the tower, so the floor's name stays readable
+       36, 1.2, 24, tier >= MAX_TIER ? '#ffe66d' : '#b8f5c4');
     this.once('impact', TOWER_L + 150, top + 14, 0.2);
     this.once('impact', TOWER_L + 36, top + 40, 0.2);
     // A burst of pixel sparks and a fading white flash, on the game's clock like every other effect.
@@ -177,7 +199,11 @@ export class PlayScene extends Phaser.Scene {
       }
     });
   }
-  private ride(dir: number): void { if (!this.paused) sendElevator(this.run, this.run.elevator.target + dir); }
+  ride(dir: number): void {
+    if (this.paused) return;
+    if (this.selected !== null) this.pick(Math.max(0, Math.min(this.run.floors.length - 1, this.run.elevator.target + dir))); // the open panel follows
+    else sendElevator(this.run, this.run.elevator.target + dir);
+  }
 
   update(_time: number, delta: number): void {
     // A long stall (hidden tab) should not fast-forward the fight.
@@ -196,11 +222,12 @@ export class PlayScene extends Phaser.Scene {
     // HUD buttons swallow the pointer, so the tower can miss its "out" event.
     const { x, y } = this.input.activePointer;
     if (x < TOWER_L || x > TOWER_R || y < TOP_OF_TOWER || y > GROUND) this.hovered = -1;
+    if (this.run.phase !== 'build' || this.selectedLevel < 0) this.selected = null;
     this.draw();
   }
 
   private holdToRide(dt: number): void {
-    const dir = (this.up.some((k) => k.isDown) ? 1 : 0) - (this.down.some((k) => k.isDown) ? 1 : 0);
+    const dir = (this.upKeys.some((k) => k.isDown) ? 1 : 0) - (this.downKeys.some((k) => k.isDown) ? 1 : 0);
     this.held = dir === this.held.dir ? { dir, time: this.held.time + dt } : { dir, time: 0 };
     const { pos, target } = this.run.elevator;
     if (dir && this.held.time > HOLD_DELAY && pos === target) this.ride(dir);
@@ -310,6 +337,8 @@ export class PlayScene extends Phaser.Scene {
       this.cameras.main.shake(140, 0.003 + ev.damage * 0.001);
       this.once('impact', wallX(ev.side) + ev.side * 20, GROUND - 26, 0.25);
       this.float(`-${ev.damage}`, wallX(ev.side) + ev.side * 34, GROUND - 60, 50, 0.8, 26, '#ff6b6b');
+    } else if (ev.type === 'phase') {
+      if (ev.phase === 'build') this.builtAt = performance.now();
     } else if (ev.type === 'drained') {
       this.sfx.play('empty_warning');
     } else if (ev.type === 'arrive') {
@@ -375,7 +404,8 @@ export class PlayScene extends Phaser.Scene {
     this.drawRange();
 
     this.lot.setVisible(built === 0);
-    this.scaffolds.forEach((s, i) => s.setVisible(i >= Math.max(1, built)));
+    this.floorZones.forEach((z, i) => { z.input!.cursor = i < built ? 'pointer' : ''; });
+    this.scaffolds.forEach((s, i) => s.setVisible(i >= Math.max(1, built) && !this.screens.has('title')));
     this.roof.setVisible(built > 0).setY(GROUND - built * FLOOR_H);
     this.glow.setVisible(false);
     this.rooms.forEach((room, level) => {
@@ -386,6 +416,8 @@ export class PlayScene extends Phaser.Scene {
       this.badges[level]!.setVisible(tier > 0).setFrame(tier >= MAX_TIER ? 1 + (animFrame('tier_badge', this.clock) % 2) : 0);
     });
     this.labels.forEach((label, i) => label.setText(run.floors[i] ? FLOORS[run.floors[i].kind].name : ''));
+    this.outline(this.hovered < built ? this.hovered : -1, 0xffffff);
+    this.outline(this.selectedLevel, 0xffe66d);
     this.drawElevator();
     for (const side of [-1, 1] as Side[]) this.doors[side].setVisible(built > 0).setFrame(this.doorFlash[side] > 0 ? 1 : 0);
 
@@ -413,7 +445,6 @@ export class PlayScene extends Phaser.Scene {
     const here = superFloor(run) === level;
     room.setTexture(key, over ? 1 + (animFrame(key, this.clock) % 2) : 0);
     if (over) this.glow.setVisible(true).setY(y).setFrame(animFrame('overcharge', this.clock));
-    else if (this.hovered === level) g.lineStyle(PX, 0xffffff, 1).strokeRect(TOWER_L + 1, top + 1, TOWER_W - 2, FLOOR_H - 2);
 
     // Charge: quiet while it waits, with a bright tip once full; bright in use; red when the Super stands on an empty one.
     const { x: mx, y: my, w, h } = FLOOR_SLOTS.meter;
@@ -422,6 +453,14 @@ export class PlayScene extends Phaser.Scene {
     if (empty) { g.fillStyle(Math.floor(this.clock * 3) % 2 ? 0xe4572e : 0xb03336).fillRect(x, top + my, w, h); return; }
     g.fillStyle(over ? 0xffe66d : floor.charge >= 1 ? 0xd1953a : 0xc06a35).fillRect(x, top + my, snap(w * floor.charge), h);
     if (floor.charge >= 1 && !over) g.fillStyle(0xffe66d).fillRect(x + w - 10, top + my, 10, h);
+  }
+
+  /** A frame around a floor, outside the floor's own border so an upgrade's silver or gold edge stays visible. */
+  private outline(level: number, color: number): void {
+    if (level < 0) return;
+    const top = floorY(level) - FLOOR_H / 2;
+    this.top.lineStyle(PX * 3, 0x14101f, 1).strokeRect(TOWER_L - 5, top - 3, TOWER_W + 10, FLOOR_H + 6);
+    this.top.lineStyle(PX, color, 1).strokeRect(TOWER_L - 5, top - 3, TOWER_W + 10, FLOOR_H + 6);
   }
 
   private drawElevator(): void {
@@ -440,10 +479,10 @@ export class PlayScene extends Phaser.Scene {
     hero.setY(bottom - 8).setFrame(animFrame('super', this.clock, mood));
   }
 
-  /** Reach of the floor under the pointer, or the one the Super is on. */
+  /** Reach of the floor under the pointer, else the selected one, else the one the Super is on. */
   private drawRange(): void {
     const { range: g, run } = this;
-    const level = this.hovered >= 0 && this.hovered < run.floors.length ? this.hovered : superFloor(run);
+    const level = this.hovered >= 0 && this.hovered < run.floors.length ? this.hovered : this.selectedLevel >= 0 ? this.selectedLevel : superFloor(run);
     const floor = run.floors[level];
     if (!floor) return;
     const def = FLOORS[floor.kind];

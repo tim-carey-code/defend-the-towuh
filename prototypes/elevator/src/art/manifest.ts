@@ -38,6 +38,19 @@ export const ART = {
   door: {"file":"art/door.png","w":14,"h":26,"frames":2,"originX":0,"originY":1,"anims":{"play":{"start":0,"end":1,"fps":10}}},
   scaffold: {"file":"art/scaffold.png","w":110,"h":33,"frames":1,"originX":0,"originY":0,"anims":{}},
   lot: {"file":"art/lot.png","w":134,"h":33,"frames":1,"originX":0.5,"originY":1,"anims":{}},
+  ui_panel: {"file":"art/ui_panel.png","w":24,"h":24,"frames":1,"originX":0,"originY":0,"anims":{}},
+  ui_focus: {"file":"art/ui_focus.png","w":16,"h":16,"frames":1,"originX":0,"originY":0,"anims":{}},
+  ui_green: {"file":"art/ui_green.png","w":16,"h":16,"frames":4,"originX":0,"originY":0,"anims":{"play":{"start":0,"end":3,"fps":0}}},
+  ui_purple: {"file":"art/ui_purple.png","w":16,"h":16,"frames":4,"originX":0,"originY":0,"anims":{"play":{"start":0,"end":3,"fps":0}}},
+  ui_red: {"file":"art/ui_red.png","w":16,"h":16,"frames":4,"originX":0,"originY":0,"anims":{"play":{"start":0,"end":3,"fps":0}}},
+  ui_blue: {"file":"art/ui_blue.png","w":16,"h":16,"frames":4,"originX":0,"originY":0,"anims":{"play":{"start":0,"end":3,"fps":0}}},
+  ui_card_pizza: {"file":"art/ui_card_pizza.png","w":118,"h":46,"frames":1,"originX":0,"originY":0,"anims":{}},
+  ui_card_laundry: {"file":"art/ui_card_laundry.png","w":118,"h":46,"frames":1,"originX":0,"originY":0,"anims":{}},
+  ui_card_bowling: {"file":"art/ui_card_bowling.png","w":118,"h":46,"frames":1,"originX":0,"originY":0,"anims":{}},
+  ui_card_pigeon: {"file":"art/ui_card_pigeon.png","w":118,"h":46,"frames":1,"originX":0,"originY":0,"anims":{}},
+  ui_bullet: {"file":"art/ui_bullet.png","w":16,"h":16,"frames":3,"originX":0.5,"originY":0.5,"anims":{"play":{"start":0,"end":2,"fps":0}}},
+  ui_logo: {"file":"art/ui_logo.png","w":242,"h":54,"frames":1,"originX":0.5,"originY":0,"anims":{}},
+  ui_icons: {"file":"art/ui_icons.png","w":11,"h":11,"frames":12,"originX":0.5,"originY":0.5,"anims":{"play":{"start":0,"end":11,"fps":0}}},
 } as const satisfies Record<string, ArtDef>;
 
 export type ArtKey = keyof typeof ART;

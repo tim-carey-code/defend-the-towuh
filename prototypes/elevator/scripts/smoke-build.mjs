@@ -28,6 +28,9 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.locator('canvas').waitFor();
   await page.waitForTimeout(800);
+  assert.ok(await page.evaluate(() => [...document.fonts].some((f) => f.family.includes('Jersey 10') && f.status === 'loaded')), 'the sign font should load');
+  await page.keyboard.press('Enter'); // Play
+  await page.waitForTimeout(300);
   for (const k of ['1', '2', 'Space']) { await page.keyboard.press(k); await page.waitForTimeout(150); }
   // Music starts on the first key press: the list is fetched and a track plays.
   await page.waitForFunction(() => window.__media.some((m) => m.currentTime > 0.5 && !m.paused), null, { timeout: 15000 });

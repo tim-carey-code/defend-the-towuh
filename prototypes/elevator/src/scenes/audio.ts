@@ -2,6 +2,8 @@
 // A name whose file did not load is skipped silently, so a sound can be added later by one line here.
 // Only type imports here: the sim scripts and tests import this file from plain Node.
 import type Phaser from 'phaser';
+import { ampForStep, MAX_STEP, parseStep } from '../music/tracks.ts';
+import { recall, remember } from '../storage.ts';
 
 /** The pigeon attack sounds the player can compare in the game. The first one is the default. */
 export const PIGEON_SETS: readonly { id: string; label: string }[] = [
@@ -37,9 +39,7 @@ const gapFor = (cue: string): number => (cue === PIGEON_CUE ? 240 : FAST.has(cue
 const MUTE_KEY = 'towuh-muted';
 const PIGEON_KEY = 'towuh-pigeon-sound';
 
-// A browser can refuse to store site data. The game still has to run, it just forgets the choice.
-const recall = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
-const remember = (key: string, value: string): void => { try { localStorage.setItem(key, value); } catch { /* not saved */ } };
+const VOLUME_KEY = 'towuh-sound-volume';
 
 export class Sfx {
   /** How many times each cue was triggered. Used by the browser playtest. */
@@ -51,11 +51,15 @@ export class Sfx {
   private scene: Phaser.Scene;
   /** Our own copy: Phaser's `sound.mute` reads the live gain, which lags behind a change. */
   private isMuted: boolean;
+  /** 0 to 10. Full is how loud the sounds have always been, so the slider only turns them down. */
+  step: number;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.isMuted = recall(MUTE_KEY) === '1';
     scene.sound.mute = this.isMuted;
+    this.step = parseStep(recall(VOLUME_KEY), MAX_STEP);
+    scene.sound.volume = ampForStep(this.step);
     const saved = recall(PIGEON_KEY);
     this.setIndex = Math.max(0, PIGEON_SETS.findIndex((s) => s.id === saved)); // unknown value: the default
   }
@@ -68,12 +72,18 @@ export class Sfx {
     remember(MUTE_KEY, this.isMuted ? '1' : '0');
   }
 
+  stepVolume(by: number): void {
+    this.step = Math.max(0, Math.min(MAX_STEP, this.step + by));
+    this.scene.sound.volume = ampForStep(this.step);
+    remember(VOLUME_KEY, String(this.step));
+  }
+
   /** The pigeon sound in use. */
   get pigeonSet(): { id: string; label: string } { return PIGEON_SETS[this.setIndex] ?? { id: '', label: '' }; }
 
-  /** Switch to the next pigeon sound, remember it, and play it once so the player hears the change. */
-  cyclePigeonSet(): void {
-    this.setIndex = (this.setIndex + 1) % PIGEON_SETS.length;
+  /** Switch to the next (or previous) pigeon sound, remember it, and play it once so the player hears the change. */
+  cyclePigeonSet(by = 1): void {
+    this.setIndex = (this.setIndex + by + PIGEON_SETS.length) % PIGEON_SETS.length;
     remember(PIGEON_KEY, this.pigeonSet.id);
     this.trigger(PIGEON_CUE);
   }

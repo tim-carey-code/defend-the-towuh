@@ -1,6 +1,6 @@
 // Plays the real game in Chromium through clicks and key presses. Game state is only ever read;
 // the one thing set directly is the clock speed, so whole runs finish quickly.
-// Usage: npm run playtest [controls|sell|upgrade|shift|lose|win|small|music|music2|credits]   (no argument runs them all at once)
+// Usage: npm run playtest [controls|sell|upgrade|shift|lose|win|small|music|music2|credits|screens|tips]   (no argument runs them all at once)
 // Screenshots and reports go to playtest-out/.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -12,10 +12,10 @@ import { ART } from '../src/art/manifest.ts';
 import { bestFloor } from '../src/sim/bots.ts';
 import { FLOOR_KINDS, FLOORS, MAX_FLOORS, MAX_TIER, SELL_REFUND, START_GOLD, TOWER_HP, UPGRADE_COST_SHARE } from '../src/sim/config.ts';
 import { CUES, PIGEON_SETS, SOUNDS } from '../src/scenes/audio.ts';
-import { floorY, SELL_X, UPGRADE_X } from '../src/scenes/layout.ts';
+import { CARD, floorY, PANEL } from '../src/scenes/layout.ts';
 import { routeStubs, stubTracks } from './music-stubs.mjs';
 
-const PARTS = ['controls', 'win', 'sell', 'upgrade', 'shift', 'lose', 'small', 'music', 'music2', 'credits'];
+const PARTS = ['controls', 'win', 'sell', 'upgrade', 'shift', 'lose', 'small', 'music', 'music2', 'credits', 'screens', 'tips'];
 const REAL_MUSIC = process.env.MUSIC_REAL === '1'; // run against public/music instead of the stand-in tones
 const part = process.argv[2];
 if (!part) {
@@ -85,10 +85,24 @@ try {
     return { played: { ...p.sfx.played }, muted: p.sfx.muted, loaded: names.filter((n) => window.game.cache.audio.exists(n)) };
   }, SOUNDS);
   const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png` });
-  const card = (kind) => click(24 + FLOOR_KINDS.indexOf(kind) * 245 + 150, 664);
+  const card = (kind) => click(CARD.x + FLOOR_KINDS.indexOf(kind) * CARD.step + 150, 664);
 
-  const sellButton = (level) => click(SELL_X + 30, floorY(level));
-  const upgradeButton = (level) => click(UPGRADE_X + 30, floorY(level));
+  // The floor panel: click a floor to open it, then its buttons.
+  const mid = PANEL.x + PANEL.w / 2;
+  const panel = {
+    sell: () => click(mid, PANEL.y + 402), upgrade: () => click(mid, PANEL.y + 246), close: () => click(PANEL.x + PANEL.w - 31, PANEL.y + 34),
+    up: () => click(PANEL.x + 130, PANEL.y + 325), down: () => click(PANEL.x + PANEL.w - 110, PANEL.y + 325),
+  };
+  const selected = () => page.evaluate(() => window.game.scene.getScene('play').selectedLevel);
+  const untilSelected = (level) => until((_r, p, l) => p.selectedLevel === l, level, 5000);
+  const pick = async (level) => { await click(600, floorY(level)); await untilSelected(level); await page.waitForTimeout(350); };
+  const top = (pg = page) => pg.evaluate(() => window.game.scene.getScene('play').screens.top);
+  const untilTop = (id, pg = page) => pg.waitForFunction((i) => window.game.scene.getScene('play').screens.top === i, id, { timeout: 5000 });
+  const ready = (pg = page) => pg.waitForFunction(() => window.game?.scene?.isActive?.('play') && window.game.scene.isActive('hud'));
+  /** From the title into the game, by the Play button. */
+  const enter = async (pg = page) => { await untilTop('title', pg); await pg.keyboard.press('Enter'); await untilTop(null, pg); await pg.waitForTimeout(250); };
+  /** R asks first while a run is going: the second button is the one that restarts. */
+  const restart = async () => { await page.keyboard.press('r'); await untilTop('restart'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await untilTop(null); await page.waitForTimeout(250); };
   const upCost = (kind, tier) => Math.round(FLOORS[kind].cost * UPGRADE_COST_SHARE[tier]);
   const paidFor = (kind, tier) => FLOORS[kind].cost + Array.from({ length: tier }, (_, t) => upCost(kind, t)).reduce((a, b) => a + b, 0);
   // What is drawn on a floor for its tier: plaque and border sprites, whether shown and which frame.
@@ -99,13 +113,19 @@ try {
   const pointAway = () => page.mouse.move(5, 300);
   const refund = (kind) => Math.floor(FLOORS[kind].cost * SELL_REFUND + 1e-9);
   const ids = (r) => r.floors.map((f) => f.id);
-  // What the HUD shows right now: text and where it is. Skips the end-of-run panel.
-  const texts = () => page.evaluate(() => window.game.scene.getScene('hud').children.list
-    .filter((o) => o.type === 'Text' && o.visible && o.text)
-    .map((o) => { const { x, y, width, height } = o.getBounds(); return { text: o.text, x, y, width, height }; }));
+  // What can be read right now: the open screen's text, or the HUD's when none is open.
+  const texts = (pg = page) => pg.evaluate(() => {
+    const all = window.game.scene.getScene('hud').children.list.filter((o) => o.type === 'Text' && o.visible && o.text);
+    const screen = all.filter((o) => o.depth >= 1000);
+    return (screen.length ? screen : all).map((o) => { const { x, y, width, height } = o.getBounds(); return { text: o.text, x, y, width, height }; });
+  });
   const showing = async (part) => (await texts()).filter((t) => t.text.includes(part)).length;
-  const untilShowing = (part, count = 1, atStart = false) => page.waitForFunction(([p, n, start]) => window.game.scene.getScene('hud').children.list
-    .filter((o) => o.type === 'Text' && o.visible && (start ? o.text.startsWith(p) : o.text.includes(p))).length === n, [part, count, atStart], { timeout: 5000 });
+  const untilShowing = async (part, count = 1, atStart = false) => {
+    for (const t0 = Date.now(); Date.now() - t0 < 5000; await page.waitForTimeout(30)) {
+      if ((await texts()).filter((t) => (atStart ? t.text.startsWith(part) : t.text.includes(part))).length === count) return;
+    }
+    throw new Error(`waited for ${count} x "${part}", showing: ${(await texts()).map((t) => t.text).join(' | ')}`);
+  };
   const checkLayout = async (when) => {
     const all = await texts();
     for (const [i, t] of all.entries()) {
@@ -117,23 +137,6 @@ try {
     }
   };
   const pigeonSet = () => page.evaluate(() => window.game.scene.getScene('play').sfx.pigeonSet.id);
-  // Step through every pigeon sound once and end on the one we started with.
-  const cyclePigeons = async (change, when) => {
-    const start = await pigeonSet();
-    const seen = [];
-    for (const _ of PIGEON_SETS) {
-      const before = await pigeonSet();
-      await change();
-      await page.waitForFunction((b) => window.game.scene.getScene('play').sfx.pigeonSet.id !== b, before, { timeout: 5000 });
-      const now = await pigeonSet();
-      seen.push(now);
-      await untilShowing(`Pigeon: ${PIGEON_SETS.find((p) => p.id === now).label}`);
-      await checkLayout(`${when}, pigeon ${now}`);
-    }
-    assert.deepEqual([...seen].sort(), PIGEON_SETS.map((p) => p.id).sort(), 'B should reach every pigeon sound');
-    assert.equal(await pigeonSet(), start);
-  };
-
   const fastClock = () => page.evaluate(() => { window.game.scene.getScene('play').speed = 4; });
   const playOut = async (onBuild, onFight) => {
     for (const t0 = Date.now(); Date.now() - t0 < 120_000;) {
@@ -146,8 +149,10 @@ try {
   // Everything the game scene is showing: what, which frame, where.
   const picture = () => page.evaluate(() => window.game.scene.getScene('play').children.list
     .map((o) => [o.type, o.texture?.key, o.frame?.name, o.x, o.y, o.alpha, o.visible, o.tintMode]));
-  const startWave = async () => { await page.keyboard.press('Space'); await until((r) => r.phase !== 'build'); };
+  const startWave = async () => { await until((_r, p) => p.canStart); await page.keyboard.press('Space'); await until((r) => r.phase !== 'build'); };
   let s, a;
+
+  if (part !== 'music' && part !== 'screens') await enter();
 
   if (part === 'controls') {
   // 1. Opening
@@ -171,13 +176,12 @@ try {
   await page.keyboard.press('m');
   await muted(false);
   // The choice survives a reload, both ways, and two quick presses cancel out
-  const ready = () => page.waitForFunction(() => window.game?.scene.isActive('play') && window.game.scene.isActive('hud'));
   for (const want of [true, false]) {
     await page.keyboard.press('m');
     await muted(want);
     await page.reload();
     await ready();
-    await page.mouse.click(5, 400); // browsers only start audio after a first input
+    await enter(); // browsers only start audio after a first input
     await page.waitForTimeout(200);
     assert.equal((await audio()).muted, want, `muted should still be ${want} after a reload`);
     assert.equal(await page.evaluate(() => window.game.sound.mute), want, 'the sound itself agrees with the button');
@@ -193,18 +197,12 @@ try {
   await blocked.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }));
   await blocked.goto(server.resolvedUrls.local[0]);
   await blocked.waitForFunction(() => window.game?.scene.isActive('play') && window.game.scene.isActive('hud'));
+  await enter(blocked);
   for (const k of ['m', 'b', '1']) await blocked.keyboard.press(k);
   await blocked.waitForFunction(() => window.game.scene.getScene('play').run.floors.length === 1);
   assert.deepEqual(crashes, [], 'no errors with storage blocked');
   await blocked.close();
   log('ok  all sounds loaded, M mutes and unmutes, remembered after a reload, works without storage');
-  assert.ok(PIGEON_SETS.length > 1);
-  await cyclePigeons(() => page.keyboard.press('b'), 'opening');
-  const pb = (await texts()).find((t) => t.text.includes('Pigeon:'));
-  await cyclePigeons(() => click(pb.x + pb.width / 2, pb.y + pb.height / 2), 'opening');
-  assert.ok((await audio()).played.shot_pigeon >= PIGEON_SETS.length, 'switching plays the new sound once');
-  log('ok  B and its button step through every pigeon sound');
-
   // 2. Build by clicking cards, swap, then start
   await card('pizza');
   await until((r) => r.floors.length === 1);
@@ -212,12 +210,14 @@ try {
   await until((r) => r.floors.length === 2);
   s = await state();
   assert.equal(s.gold, START_GOLD - FLOORS.pizza.cost - FLOORS.laundry.cost);
-  await click(530 - 44, 604 - 66);
-  await until((r) => r.floors[0].kind === 'laundry');
+  await pick(0);
   await shot('02-built');
+  await panel.up();
+  await until((r) => r.floors[0].kind === 'laundry');
   await page.keyboard.press('Space');
   await until((r) => r.phase === 'fight');
-  log('ok  build, swap, start');
+  assert.equal(await selected(), -1, 'starting the wave closes the panel');
+  log('ok  build, move, start');
 
   // 3. Ride with a key, then by clicking a floor
   await page.keyboard.press('w');
@@ -239,19 +239,21 @@ try {
   await page.waitForTimeout(400);
   assert.deepEqual(await picture(), still, 'pause must freeze every sprite, shot and label');
   assert.equal((await state()).waveTime, frozen, 'pause must stop time');
-  await cyclePigeons(() => page.keyboard.press('b'), 'paused');
-  assert.equal((await state()).waveTime, frozen, 'switching sounds must not unpause');
   await shot('04-paused');
   await page.keyboard.press('p');
   await until((r, p) => !p.paused);
   await page.keyboard.press('f');
   await until((r, p) => p.speed === 2);
-  await cyclePigeons(() => page.keyboard.press('b'), 'fight');
-  log('ok  pause freezes the picture, 2x speed; pigeon sounds switch while paused and mid-fight');
+  log('ok  pause freezes the picture, 2x speed');
 
   // Restart with shots in the air: nothing of the old fight may stay behind
   await until((r, p) => p.children.list.some((o) => o.texture?.key.startsWith('shot_')));
   await page.keyboard.press('r');
+  await untilTop('restart');
+  await page.keyboard.press('Enter'); // the first button keeps playing
+  await untilTop(null);
+  assert.equal((await state()).phase, 'fight', 'a stray R and Enter lose nothing');
+  await restart();
   await until((r) => r.phase === 'build' && r.floors.length === 0);
   await page.waitForTimeout(400);
   assert.equal((await picture()).length, atStart, 'restart must clear enemies, shots and labels');
@@ -265,110 +267,135 @@ try {
   await until((r) => r.floors.length === 1);
   await card('laundry');
   await until((r) => r.floors.length === 2);
-  await untilShowing('Sell $100', 2);
-  await untilShowing('Need $', FLOOR_KINDS.length, true); // the build cards; the Upgrade buttons say it on a second line
+  await untilShowing('Need $', FLOOR_KINDS.length, true);
   assert.equal(await showing('Full:'), 0, 'short of gold is not the same as full');
+  assert.equal(await showing('Sell $'), 0, 'nothing to sell until a floor is picked');
   await checkLayout('two new floors');
+  // The panel opens on a click, and closes by its x, by Esc and by a click on nothing
+  for (const close of [panel.close, () => page.keyboard.press('Escape'), () => click(480, 300)]) {
+    await pick(0);
+    await untilShowing('Sell $100');
+    await close();
+    await untilSelected(-1);
+    await untilShowing('Sell $', 0);
+  }
+  assert.equal(await top(), null, 'that Esc closed the panel and did not open the menu');
+  await pick(0);
+  await checkLayout('floor panel');
   let before = await state();
-  await sellButton(0);
+  await panel.sell();
   await until((r) => r.floors.length === 1);
   s = await state();
   assert.equal(s.gold, before.gold + FLOORS.pizza.cost);
   assert.deepEqual(ids(s), [before.floors[1].id], 'the floor above drops down');
+  assert.equal(await selected(), -1, 'the panel closes with its floor');
   await page.waitForTimeout(150);
   await shot('11-sold-unfought');
   assert.equal((await audio()).played.kill_pop, 1);
-  await card('pizza');
+  await page.mouse.dblclick(CARD.x + 150, 664);
   await until((r) => r.floors.length === 2);
-  // The floor above drops under the pointer: a double-click must sell one floor, not both
-  await page.waitForTimeout(400);
-  await sellButton(0);
-  await sellButton(0);
+  await page.waitForTimeout(150);
+  assert.equal((await state()).floors.length, 2, 'a double-click on a shop builds one floor');
+  await pick(0);
+  await page.mouse.dblclick(mid, PANEL.y + 402);
   await until((r) => r.floors.length < 2);
   await page.waitForTimeout(200);
   assert.equal((await state()).floors.length, 1, 'a double-click sells one new floor');
   await card('pizza');
   await until((r) => r.floors.length === 2);
-  log('ok  unfought floor sells for a full refund, one per double-click');
+  log('ok  the panel opens and closes three ways; an unfought floor sells for a full refund, one per double-click');
 
-  // No selling during a fight, paused or not
+  // No panel and no selling during a fight, paused or not
   await startWave();
-  await untilShowing('Sell $', 0);
   before = await state();
-  const tryBoth = async () => {
-    for (const level of [0, 0, 1, 1]) { await sellButton(level); await page.waitForTimeout(350); }
+  const tryAll = async () => {
+    for (const level of [0, 1]) { await click(600, floorY(level)); await page.waitForTimeout(100); await panel.sell(); await page.waitForTimeout(350); await panel.sell(); }
+    for (const k of ['x', 'u', 'e', 'q']) await page.keyboard.press(k);
+    await page.waitForTimeout(150);
     s = await state();
-    assert.deepEqual([ids(s), s.gold], [ids(before), before.gold]);
+    assert.deepEqual([ids(s), s.gold, s.floors.map((f) => f.tier)], [ids(before), before.gold, [0, 0]]);
+    assert.equal(await selected(), -1, 'no panel in a fight');
   };
-  await tryBoth();
+  await tryAll();
   assert.equal(s.phase, 'fight');
   await page.keyboard.press('p');
-  await until((r, p) => p.paused);
-  await tryBoth();
+  await untilTop('menu');
+  for (const k of ['x', 'u', 'e', 'q', '1']) await page.keyboard.press(k);
   await page.keyboard.press('p');
-  await until((r, p) => !p.paused);
-  log('ok  nothing sells mid-fight');
+  await untilTop(null);
+  s = await state();
+  assert.deepEqual([ids(s), s.gold >= before.gold], [ids(before), true]);
+  log('ok  no panel and nothing sells mid-fight');
 
-  // A floor that fought asks first
+  // Space pressed as the wave ends must not start the next one
   await fastClock();
   await until((r) => r.phase === 'build' && r.wave === 1, null, 60000);
-  await untilShowing(`Sell $${refund('laundry')}`, 2);
+  for (let i = 0; i < 5; i++) { await page.keyboard.press('Space'); await page.waitForTimeout(60); }
+  assert.equal((await state()).phase, 'build', 'the build phase cannot be skipped by accident');
+  // A floor that fought asks first
   before = await state();
   const unsold = async (why) => { s = await state(); assert.deepEqual([ids(s), s.gold], [ids(before), before.gold], why); };
   const sure = `Sure? $${refund('laundry')}`;
-  await sellButton(0);
+  await pick(0);
+  await untilShowing(`Sell $${refund('laundry')}`);
+  await panel.sell();
   await untilShowing(sure);
   await checkLayout('confirming');
   await shot('12-confirm');
   await unsold('one click must not sell');
   await pointAway();
   await untilShowing('Sure?', 0);
-  await sellButton(0);
+  await panel.sell();
   await untilShowing(sure);
   await page.waitForTimeout(1500);
   assert.equal(await showing('Sure?'), 1, 'the confirm should wait a moment');
   await untilShowing('Sure?', 0); // the pointer has not moved: this is the timeout
   await unsold('the confirm ran out');
-  await page.mouse.dblclick(SELL_X + 30, floorY(0));
+  await page.mouse.dblclick(mid, PANEL.y + 402);
   await untilShowing(sure);
   await page.waitForTimeout(350);
   await unsold('a double-click must not sell');
-  await sellButton(1);
-  await page.waitForTimeout(150);
+  await page.keyboard.press('w'); // the panel moves on to the other floor
+  await untilSelected(1);
+  await untilShowing('Sure?', 0);
+  await page.waitForTimeout(350);
+  await panel.sell();
+  await untilShowing(sure);
   await unsold('the confirm must not carry over to another floor');
-  assert.equal(await showing('Sure?'), 1);
   // Building a floor changes the tower, so the next click has to ask again
   await page.keyboard.press(String(FLOOR_KINDS.indexOf('pizza') + 1));
   await until((r) => r.floors.length === 3);
   await untilShowing('Sure?', 0);
   before = await state();
   await page.waitForTimeout(350);
-  await sellButton(1);
+  await panel.sell();
   await untilShowing(sure);
   await unsold('asks again after the tower changed');
   await pointAway();
   await untilShowing('Sure?', 0);
   log('ok  one click, a double-click, a timeout, leaving and a changed tower never sell');
 
-  await sellButton(0);
+  // The keys do the same: X asks, X again sells
+  await pick(0);
+  await pointAway();
+  await page.keyboard.press('x');
   await untilShowing(sure);
   await page.waitForTimeout(350);
-  await sellButton(0);
+  await page.keyboard.press('x');
   await until((r) => r.floors.length === 2);
   s = await state();
   assert.equal(s.gold, before.gold + refund('laundry'));
   assert.deepEqual(ids(s), ids(before).slice(1), 'both floors above drop one level');
-  await page.waitForTimeout(150);
   await shot('13-sold-fought');
-  await page.waitForTimeout(350);
   before = await state();
-  await sellButton(0); // the floor that dropped under the pointer
-  await untilShowing(sure);
-  await unsold('the floor that dropped in must ask for itself');
-  await page.keyboard.press('r');
-  await until((r) => r.wave === 0 && r.floors.length === 0);
-  await untilShowing('Sure?', 0);
-  log('ok  fought floor sells for part of its price on the second click');
+  await page.waitForTimeout(350);
+  await page.keyboard.press('x'); // nothing is selected: this only opens the panel
+  await untilSelected(before.elevator.target);
+  await unsold('X with no panel open only opens it');
+  await restart();
+  assert.equal((await state()).floors.length, 0);
+  assert.equal(await selected(), -1);
+  log('ok  fought floor sells for part of its price on the second click or key');
   }
 
 
@@ -379,21 +406,18 @@ try {
   s = await state();
   assert.equal(s.floors[0].tier, 0);
   assert.deepEqual((await marks(0)).badge[0], false, 'a plain floor has no tier plaque');
+  // The panel says what the floor is now and what the next upgrade does
+  await pick(0);
+  await untilShowing('Tier 0 of 2');
+  await untilShowing(`Upgrade $${cost1}`);
+  await untilShowing('Wider splash, 5% more damage');
+  await untilShowing('to 80'); // splash radius 60 to 80
+  await checkLayout('first floor panel');
+  await shot('21-panel');
   await pointAway();
-  await untilShowing(`Upgrade $${cost1}  ${'Wider splash'}`);
-  await untilShowing(`Sell $${FLOORS.pizza.cost}`);
-  await checkLayout('first floor with an upgrade button');
-  // Pointing at the floor says what it is now and what the next upgrade does
-  await page.mouse.move(600, floorY(0) - 10);
-  await untilShowing('tier 0 of 2');
-  await untilShowing(`Next upgrade ($${cost1}): Wider splash`);
-  await checkLayout('hovering a floor');
-  await shot('21-hover-info');
-  await pointAway();
-  await page.waitForTimeout(350);
   let heard = (await audio()).played;
   let before = await state();
-  await upgradeButton(0);
+  await panel.upgrade();
   await until((r) => r.floors[0].tier === 1);
   s = await state();
   assert.equal(s.gold, before.gold - cost1, 'the price came out of the gold');
@@ -407,24 +431,18 @@ try {
   await checkLayout('second upgrade out of reach');
   // Too poor: the greyed button must not spend anything
   await page.waitForTimeout(350);
-  await upgradeButton(0);
+  await panel.upgrade();
   await page.waitForTimeout(200);
   assert.deepEqual([(await state()).gold, (await state()).floors[0].tier], [s.gold, 1], 'cannot upgrade without the gold');
-  log('ok  first upgrade: price taken, tier plaque and border drawn, sound and label, hover info, greyed when short');
+  log('ok  first upgrade: price taken, tier plaque and border drawn, sound and label, before and after numbers, greyed when short');
 
   // Nothing to buy mid-fight, and a click where the button was does nothing
   await startWave();
   await untilShowing('Upgrade $', 0);
-  await upgradeButton(0);
+  await panel.upgrade();
+  await page.keyboard.press('u');
   await page.waitForTimeout(200);
   assert.deepEqual([(await state()).gold, (await state()).floors[0].tier], [s.gold, 1], 'no upgrading mid-fight');
-  await page.keyboard.press('p');
-  await until((r, p) => p.paused);
-  await upgradeButton(0);
-  await page.waitForTimeout(200);
-  assert.equal((await state()).floors[0].tier, 1, 'no upgrading while paused');
-  await page.keyboard.press('p');
-  await until((r, p) => !p.paused);
 
   // Earn the money for the second upgrade by playing, riding to the best floor
   await fastClock();
@@ -444,11 +462,13 @@ try {
   await earn((r) => r.gold >= cost2);
   await page.keyboard.press('f');
   await until((r, p) => p.speed === 1);
+  await page.keyboard.press('Enter'); // opens the panel on the Super's floor
+  await untilSelected(0);
   await page.waitForTimeout(400);
   await untilShowing(`Upgrade $${cost2}`);
   before = await state();
   heard = (await audio()).played;
-  await upgradeButton(0);
+  await page.keyboard.press('u');
   await until((r) => r.floors[0].tier === 2);
   s = await state();
   assert.equal(s.gold, before.gold - cost2);
@@ -458,10 +478,12 @@ try {
   assert.ok((await audio()).played.overcharge_start > (heard.overcharge_start ?? 0), 'the last tier has the bigger sound');
   await page.waitForTimeout(150);
   await shot('23-upgraded-twice');
-  // A third upgrade does not exist: the button is gone and a click there does nothing
+  // A third upgrade does not exist
   await page.waitForTimeout(400);
   await untilShowing('Upgrade $', 0);
-  await upgradeButton(0);
+  await untilShowing('Fully upgraded');
+  await panel.upgrade();
+  await page.keyboard.press('u');
   await page.waitForTimeout(250);
   assert.deepEqual([(await state()).gold, (await state()).floors[0].tier], [s.gold, MAX_TIER], 'no third upgrade');
   log('ok  second upgrade works, a third is impossible, nothing sold mid-fight');
@@ -474,25 +496,37 @@ try {
   await card('laundry');
   await until((r) => r.floors.length === 2);
   await page.waitForTimeout(350);
-  await click(530 - 44, 604 - 66);
+  await pick(0);
+  await page.keyboard.press('q'); // already at the bottom
+  await page.waitForTimeout(100);
+  assert.equal((await state()).floors[0].kind, 'pizza');
+  await page.keyboard.press('e');
+  await until((r) => r.floors[0].kind === 'laundry');
+  assert.equal(await selected(), 1, 'the selection follows the floor up');
+  await panel.up(); // already at the top
+  await page.waitForTimeout(100);
+  await panel.down();
+  await until((r) => r.floors[0].kind === 'pizza');
+  assert.equal(await selected(), 0, 'and down');
+  await panel.up();
   await until((r) => r.floors[0].kind === 'laundry');
   s = await state();
   assert.deepEqual(s.floors.map((f) => [f.kind, f.tier]), [['laundry', 0], ['pizza', MAX_TIER]], 'tier belongs to the floor, not the slot');
   assert.equal((await marks(0)).badge[0], false);
   assert.equal((await marks(1)).border[0], true);
   await pointAway();
-  await untilShowing('Upgrade $');
+  await untilShowing('Fully upgraded');
   await checkLayout('after a swap');
   await shot('24-swapped');
-  log('ok  a swap carries the upgrade with its floor');
+  log('ok  Move up and Move down, by button and key, carry the upgrade and the selection with the floor');
 
   // Selling the upgraded floor refunds the upgrades too (70% for a floor that fought)
   before = await state();
   const worth = Math.floor(paidFor('pizza', MAX_TIER) * SELL_REFUND + 1e-9);
-  await sellButton(1);
+  await panel.sell();
   await untilShowing(`Sure? $${worth}`);
   await page.waitForTimeout(350);
-  await sellButton(1);
+  await panel.sell();
   await until((r) => r.floors.length === 1);
   s = await state();
   assert.equal(s.gold, before.gold + worth, 'refund includes what the upgrades cost');
@@ -515,29 +549,28 @@ try {
   assert.deepEqual(s.floors.map((f) => [f.kind, f.tier, f.fought]), [['pizza', 0, true], ['laundry', 0, true]]);
   const sure = `Sure? $${refund('pizza')}`;
   let before;
-  await page.waitForTimeout(400);
-  await untilShowing(`Upgrade $${upCost('pizza', 0)}`, 2, true);
-  await sellButton(0);
+  await pick(0);
+  await panel.sell();
   await untilShowing(sure);
   await page.waitForTimeout(350);
-  await sellButton(0);
-  await upgradeButton(0); // straight away: the laundromat has just dropped under this button
-  await page.waitForTimeout(100);
+  await panel.sell();
+  await panel.upgrade(); // straight away: the laundromat has just dropped into that slot
   await until((r) => r.floors.length === 1);
   before = await state();
   await page.waitForTimeout(150);
   s = await state();
   assert.deepEqual([s.floors[0].kind, s.floors[0].tier, s.gold], ['laundry', 0, before.gold], 'a click meant for the sold floor must not upgrade the one that dropped');
-  assert.equal(before.gold >= upCost('laundry', 0), true, 'it could have afforded it, so only the guard stopped it');
-  // The guard is short: a little later the same button works
-  await page.waitForTimeout(450);
-  await upgradeButton(0);
+  assert.equal(before.gold >= upCost('laundry', 0), true, 'it could have afforded it');
+  // A double-click on Upgrade buys one tier, even with gold for both
+  await pick(0);
+  await page.mouse.dblclick(mid, PANEL.y + 246);
   await until((r) => r.floors[0].tier === 1);
-  assert.equal((await state()).gold, before.gold - upCost('laundry', 0));
-  log('ok  an upgrade click right after a sale is ignored, then the button works again');
+  await page.waitForTimeout(150);
+  assert.deepEqual([(await state()).floors[0].tier, (await state()).gold], [1, before.gold - upCost('laundry', 0)]);
+  log('ok  an upgrade click right after a sale does nothing, and a double-click buys one tier');
 
   // The effect of that upgrade is still on screen. Start the wave and pause: it must freeze, then finish later.
-  await page.keyboard.press('Space');
+  await startWave();
   await page.keyboard.press('p');
   await until((r, p) => r.phase === 'fight' && p.paused);
   const floating = (await page.evaluate(() => window.game.scene.getScene('play').children.list.filter((o) => o.type === 'Text' && o.text.startsWith('Upgraded')).map((o) => [o.text, o.y, o.alpha])));
@@ -563,15 +596,22 @@ try {
   const lost = await playOut(startWave, () => page.waitForTimeout(200));
   assert.equal(lost.phase, 'lost');
   assert.equal(lost.hp, 0);
-  await page.waitForTimeout(200);
+  await untilTop('end');
+  for (const k of ['r', 'Space', 'Enter', 'r']) await page.keyboard.press(k);
+  assert.equal(await top(), 'end', 'keys mashed as the fight ends do not skip the results');
+  await page.waitForTimeout(1100);
+  await untilShowing('The Towuh fell');
+  await untilShowing('New best!');
+  await checkLayout('lost');
   await shot('05-lost');
   a = await audio();
   assert.ok(a.played.door_hit > 0, 'enemies reached the door: the door sound should have played');
   assert.ok(a.played.shot_laundry > 0 && a.played.shot_pizza > 0, 'floors fired');
   log(`ok  lost on wave ${lost.wave + 1} without riding; sounds played: ${JSON.stringify(a.played)}`);
 
-  // 6. Restart in the same tab
+  // 6. Restart in the same tab. The run is over, so R does not ask
   await page.keyboard.press('r');
+  await untilTop(null);
   await until((r) => r.phase === 'build');
   s = await state();
   assert.deepEqual([s.hp, s.gold, s.wave, s.floors.length, s.stats.kills, s.enemies.length], [TOWER_HP, START_GOLD, 0, 0, 0, 0]);
@@ -598,18 +638,18 @@ try {
       // Full tower before the last wave: sell a floor, build a different one
       const full = await state();
       assert.equal(full.floors.length, MAX_FLOORS, 'this plan should fill the tower by now');
-      await untilShowing('Full: sell a floor first', FLOOR_KINDS.length);
-      await untilShowing('Tower full: sell a floor to make room.');
+      await untilShowing('Full: sell a floor', FLOOR_KINDS.length);
+      await pick(4);
       await checkLayout('full tower');
       await shot('14-full-tower');
       assert.ok(full.gold >= FLOORS.bowling.cost, 'rich enough to build, so only the full tower is in the way');
       await card('bowling');
       await page.waitForTimeout(150);
       assert.equal((await state()).floors.length, MAX_FLOORS);
-      await sellButton(4);
+      await panel.sell();
       await untilShowing(`Sure? $${refund('pizza')}`);
       await page.waitForTimeout(350);
-      await sellButton(4);
+      await panel.sell();
       await until((run, _p, want) => run.floors.length === want, MAX_FLOORS - 1);
       await untilShowing('Full:', 0);
       await page.waitForTimeout(100);
@@ -631,7 +671,11 @@ try {
     }
     await page.waitForTimeout(40);
   });
-  await page.waitForTimeout(200);
+  await untilTop('end');
+  await page.waitForTimeout(1100);
+  await untilShowing('The Towuh stands!');
+  await untilShowing(' stopped', MAX_FLOORS);
+  await checkLayout('won');
   await shot('08-end');
   assert.equal(won.phase, 'won');
   assert.ok(traded, 'sold and rebuilt before the last wave');
@@ -641,8 +685,9 @@ try {
 
   writeFileSync(`${OUT}/report.json`, JSON.stringify({ browser: browser.version(), hp: won.hp, ...won.stats }, null, 2));
   // Restart by clicking the end-screen button
-  await click(640, 460);
+  await click(875, 528);
   await until((r) => r.phase === 'build' && r.wave === 0);
+  assert.equal(await top(), null);
   log('ok  end-screen button restarts');
   }
 
@@ -652,19 +697,19 @@ try {
   await page.waitForTimeout(300);
   await card('pigeon');
   await until((r) => r.floors.length === 1);
-  await page.waitForTimeout(400);
-  await upgradeButton(0);
+  await click(600, floorY(0));
+  await untilSelected(0);
+  await page.waitForTimeout(350);
+  await panel.upgrade();
   await until((r) => r.floors[0].tier === 1);
   await card('pigeon');
   await until((r) => r.floors.length === 2);
   await page.waitForTimeout(1500); // the upgrade burst is over
-  await pointAway();
   await checkLayout('small');
   assert.equal((await marks(0)).badge[0], true);
-  await page.mouse.move(600 * 1024 / 1280, floorY(1) * 600 / 720);
-  await untilShowing('tier 0 of 2');
-  await checkLayout('small, hovering');
-  await shot('26-small-hover');
+  await shot('26-small-panel');
+  await panel.close();
+  await untilSelected(-1);
   await pointAway();
   await shot('09-small-build');
   await page.keyboard.press('Space');
@@ -688,11 +733,9 @@ try {
     if (init) await pg.addInitScript(init);
     const asked = REAL_MUSIC ? [] : await routeStubs(pg, { tracksJson, missing });
     await pg.goto(server.resolvedUrls.local[0]);
-    await pg.waitForFunction(() => window.game?.scene?.isActive?.('play') && window.game.scene.isActive('hud'));
+    await ready(pg);
     return { ctx, pg, errors, asked };
   };
-  const hudText = (pg, part) => pg.evaluate((p) => window.game.scene.getScene('hud').children.list
-    .filter((o) => o.type === 'Text' && o.visible && o.text.includes(p)).map((o) => { const b = o.getBounds(); return { text: o.text, x: b.x, y: b.y, width: b.width, height: b.height }; }), part);
   const press = async (pg, key, times = 1) => { for (let i = 0; i < times; i++) await pg.keyboard.press(key); };
 
   if (part === 'music') {
@@ -701,7 +744,7 @@ try {
     let m = await musicNow();
     assert.deepEqual([m.trackId, m.playing, m.unlocked], [null, false, false]);
     if (!REAL_MUSIC) assert.deepEqual([...m.tracks].sort(), stubIds);
-    await untilShowing('starts on your first key');
+    assert.equal(await top(), 'title');
     await page.waitForTimeout(400);
     assert.ok(!askedMusic.some((n) => n.endsWith('.ogg')), `no track file before input, but asked for ${askedMusic}`);
     await shot('30-music-waiting');
@@ -712,9 +755,10 @@ try {
     assert.equal(m.history.length, 1);
     await untilMusic((m) => m.preloaded && m.preloaded !== m.trackId);
     m = await musicNow();
-    if (!REAL_MUSIC) assert.deepEqual([...new Set(askedMusic.filter((n) => n.endsWith('.ogg')))].sort(), [m.trackId, m.preloaded].map((i) => `${i}.ogg`).sort(), 'only the current and the next track are fetched');
+    if (!REAL_MUSIC) assert.deepEqual([...new Set(askedMusic.filter((n) => n.endsWith('.ogg')))].sort(), [...new Set([...m.history, m.preloaded])].map((i) => `${i}.ogg`).sort(), `only the current and the next track are fetched: ${askedMusic} vs ${JSON.stringify(m)}`);
     await untilMusic((m) => Math.abs(m.volume - 0.25) < 0.02, null, 8000); // the default step 5 is 0.25 once faded in
-    await untilShowing(`\u266a ${m.title}`);
+    await enter();
+    await untilShowing(m.title.slice(0, 8));
     await checkLayout('music playing');
     log('ok  music waits for the first input, then plays one shuffled track and reads ahead one');
 
@@ -740,6 +784,32 @@ try {
     assert.equal((await musicNow()).playing, true);
     log(`ok  N skips; order so far ${m.history.join(' ')}`);
 
+    // 4b. B goes back through the same tracks, N forward again through them, and only then on to new ones
+    {
+      const now = async () => (await musicNow()).trackId;
+      const go = async (key, want) => { await page.keyboard.press(key); await untilMusic((m, id) => m.trackId === id && m.playing, want, 20000); };
+      await skip(); await skip(); await skip();
+      const played = (await musicNow()).history.slice(-3);
+      assert.equal(await now(), played[2]);
+      await go('b', played[1]);
+      await go('b', played[0]);
+      await go('n', played[1]);
+      const button = async (hint) => { const b = { back: 1026, on: 1066, next: 1106 }[hint]; await click(b, 28); };
+      await button('back'); await untilMusic((m, id) => m.trackId === id && m.playing, played[0], 20000);
+      await button('next'); await untilMusic((m, id) => m.trackId === id && m.playing, played[1], 20000);
+      await go('n', played[2]);
+      // Later than 3 seconds in, Back starts the same track over
+      for (let i = 0; i < 40 && (await musicNow()).duration < 7.5; i++) { await skip(); await untilMusic((m) => m.duration > 0); } // the short tones end too soon
+      const id = await now(), count = (await musicNow()).history.length;
+      await untilMusic((m) => m.position > 3.1, null, 8000);
+      await page.keyboard.press('b');
+      await untilMusic((m) => m.position < 1.5, null, 5000);
+      assert.deepEqual([await now(), (await musicNow()).history.length], [id, count], 'the same track, from the start');
+      await untilMusic((m) => m.playing && m.position > 0.1);
+      await page.mouse.move(5, 300);
+      log('ok  Back plays the previous track, Next retraces, and Back late in a track restarts it');
+    }
+
     // 5. Volume: keys and buttons, clamped, shown on the HUD
     await untilMusic((m) => m.volume > 0.2, null, 6000);
     await page.keyboard.press(']');
@@ -747,12 +817,8 @@ try {
     await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
     await press(page, '[', 2);
     await untilShowing('Volume 4/10');
-    const minus = (await texts()).find((t) => t.text.startsWith('[') && t.text.includes('-'));
-    const plus = (await texts()).find((t) => t.text.startsWith(']') && t.text.includes('+'));
-    await click(plus.x + plus.width / 2, plus.y + plus.height / 2);
+    await press(page, ']', 1);
     await untilShowing('Volume 5/10');
-    await click(minus.x + minus.width / 2, minus.y + minus.height / 2);
-    await untilShowing('Volume 4/10');
     await press(page, ']', 12);
     await untilShowing('Volume 10/10');
     await press(page, '[', 14);
@@ -764,7 +830,7 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem('towuh-music-volume')), '6');
     await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
     await checkLayout('music volume');
-    log('ok  [ ] and the buttons change the volume (0 to 10, squared), clamped and saved');
+    log('ok  [ ] change the volume (0 to 10, squared), clamped and saved');
 
     // 6. T turns music off and on at the same place in the track
     await untilMusic((m) => m.position > 0.2 && m.duration - m.position > 3.8, null, 20000); // not about to change track by itself
@@ -773,7 +839,7 @@ try {
     await untilMusic((m) => !m.playing && m.volume < 0.005);
     const off = await musicNow();
     assert.deepEqual([off.enabled, off.trackId], [false, at.trackId]);
-    await untilShowing('Press T to turn it on');
+    await untilShowing('Music off');
     await page.waitForTimeout(600);
     assert.ok(Math.abs((await musicNow()).position - off.position) < 0.2, 'off means stopped, not running silent');
     await checkLayout('music off');
@@ -793,7 +859,7 @@ try {
     await page.keyboard.press('m');
     await untilMusic((m) => m.volume < 0.005);
     assert.equal((await musicNow()).playing, true);
-    await untilShowing('sound is muted');
+    await untilShowing('Muted: press M');
     await checkLayout('music muted');
     await page.keyboard.press('m');
     await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
@@ -810,21 +876,21 @@ try {
     // Far enough from the end of the track that it cannot change by itself during the next half second.
     await untilMusic((m) => m.position > 0.3 && m.duration - m.position > 4.2 && m.volume > 0.3, null, 20000);
     const mid = await musicNow();
-    await page.keyboard.press('r');
+    await restart();
     await until((r) => r.phase === 'build' && r.floors.length === 0);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(300);
     const after = await musicNow();
     assert.equal(after.trackId, mid.trackId, 'R does not change the song');
     assert.ok(after.position > mid.position, 'R does not restart it');
     assert.equal(after.history.length, mid.history.length);
-    log('ok  M mutes music, pause turns it down and keeps it playing, R leaves it alone');
+    log('ok  M mutes music, pause turns it down and keeps it playing, a restart leaves it alone');
 
     // 8. Layout at both sizes: build phase with the hover panel, then a fight (the full tower is checked by the sell part)
     await page.mouse.move(5, 300);
     for (let i = 0; i < 2; i++) { await card(FLOOR_KINDS[i]); await until((r, _p, n) => r.floors.length === n, i + 1); }
     await page.waitForTimeout(500);
-    await page.mouse.move(640, floorY(1), { steps: 4 }); // a jump from a HUD button can miss the tower's hover
-    await untilShowing('tier 0 of 2');
+    await pick(1);
+    await untilShowing('Tier 0 of 2');
     await checkLayout('music, hovering');
     await shot('33-music-1280');
     await page.setViewportSize({ width: 1024, height: 600 });
@@ -840,7 +906,7 @@ try {
     await page.waitForTimeout(300);
     await checkLayout('music, fight');
     await shot('37-music-fight-1280');
-    log('ok  music corner clears every other HUD text at 1280x720 and 1024x600');
+    log('ok  music strip clears every other HUD text at 1280x720 and 1024x600');
   }
 
   if (part === 'music2') {
@@ -855,13 +921,14 @@ try {
       await untilMusic((m) => !m.enabled && m.step === 8, null, 15000, pg);
       assert.deepEqual(await pg.evaluate(() => [localStorage.getItem('towuh-music-on'), localStorage.getItem('towuh-music-volume')]), ['0', '8']);
       await pg.reload();
-      await pg.waitForFunction(() => window.game?.scene?.isActive?.('play') && window.game.scene.isActive('hud'));
+      await ready(pg);
       await untilMusic((m) => m.status === 'ready', null, 15000, pg);
       await pg.mouse.click(5, 400);
       await pg.waitForTimeout(1200);
       const m = await musicNow(pg);
       assert.deepEqual([m.enabled, m.step, m.playing, m.trackId], [false, 8, false, null], 'still off, still 8, after a reload');
-      assert.ok((await hudText(pg, 'Press T to turn it on')).length > 0 && (await hudText(pg, 'Volume 8/10')).length > 0);
+      await enter(pg);
+      assert.ok((await texts(pg)).some((t) => t.text === 'Music off'));
       await press(pg, 't');
       await untilMusic((m) => m.playing && m.enabled, null, 15000, pg);
       assert.equal(await pg.evaluate(() => localStorage.getItem('towuh-music-on')), '1');
@@ -882,6 +949,7 @@ try {
       await untilMusic((m) => m.playing, null, 15000, pg);
       await press(pg, ']'); await press(pg, '[', 2); await press(pg, 'm', 2); await press(pg, 't', 2); await press(pg, 'n');
       await untilMusic((m) => m.step === 4 && m.enabled && m.history.length >= 2, null, 15000, pg);
+      await enter(pg);
       await press(pg, '1');
       await pg.waitForFunction(() => window.game.scene.getScene('play').run.floors.length === 1);
       assert.deepEqual(errors, [], `${name}: no errors`);
@@ -898,11 +966,12 @@ try {
       const { ctx, pg, errors } = await freshPage({ tracksJson });
       await untilMusic((m) => m.status === 'none', null, 15000, pg);
       await pg.mouse.click(5, 400);
-      await press(pg, 't'); await press(pg, 'n'); await press(pg, ']'); await press(pg, 't');
+      await press(pg, 't'); await press(pg, 'n'); await press(pg, 'b'); await press(pg, ']'); await press(pg, 't');
       await pg.waitForTimeout(300);
       const m = await musicNow(pg);
       assert.deepEqual([m.playing, m.trackId], [false, null], `${name}: no music`);
-      assert.ok((await hudText(pg, 'Credits')).length > 0, `${name}: the credits button is still there`);
+      assert.ok((await texts(pg)).some((t) => t.text === 'Credits'), `${name}: the credits button is still there`);
+      await enter(pg);
       await press(pg, '1');
       await pg.waitForFunction(() => window.game.scene.getScene('play').run.floors.length === 1);
       await press(pg, 'Space');
@@ -931,6 +1000,7 @@ try {
       await all.pg.mouse.click(5, 400);
       await untilMusic((m) => m.status === 'none' && m.failed.length === 8, null, 20000, all.pg);
       assert.equal((await musicNow(all.pg)).playing, false);
+      await enter(all.pg);
       await press(all.pg, '1');
       await all.pg.waitForFunction(() => window.game.scene.getScene('play').run.floors.length === 1);
       assert.deepEqual(all.errors, []);
@@ -972,8 +1042,8 @@ try {
       }
       return all.map((t) => t.text);
     };
-    const creditsOpen = () => page.evaluate(() => window.game.scene.getScene('hud').music.creditsOpen);
-    const untilCredits = (open) => page.waitForFunction((o) => window.game.scene.getScene('hud').music.creditsOpen === o, open, { timeout: 5000 });
+    const creditsOpen = () => page.evaluate(() => window.game.scene.getScene('play').screens.top === 'credits');
+    const untilCredits = (open) => page.waitForFunction((o) => (window.game.scene.getScene('play').screens.top === 'credits') === o, open, { timeout: 5000 });
     const pageNumber = async () => Number(/Page (\d+) of (\d+)/.exec((await creditTexts()).map((t) => t.text).join('\n'))?.[1]);
     const pageCount = async () => Number(/Page (\d+) of (\d+)/.exec((await creditTexts()).map((t) => t.text).join('\n'))?.[2]);
     const everything = () => page.evaluate(() => {
@@ -989,8 +1059,8 @@ try {
     const before = await everything();
     await page.keyboard.press('c');
     await untilCredits(true);
-    const flags = await page.evaluate(() => { const p = window.game.scene.getScene('play'); return [p.paused, p.modal]; });
-    assert.deepEqual(flags, [true, true], 'the game stands still behind the credits');
+    const flags = await page.evaluate(() => { const p = window.game.scene.getScene('play'); return p.paused; });
+    assert.equal(flags, true, 'the game stands still behind the credits');
     // Every track is listed, with title, artist, licence and source, across the pages
     const seen = new Set();
     const total = await pageCount();
@@ -1016,10 +1086,10 @@ try {
     log(`ok  credits list all ${tracks.length} tracks (title, artist, licence, source) over ${total} pages, plus sound effects and art`);
 
     // 2. Clicks and keys on the screen reach nothing underneath
-    const spots = [[174, 664], [419, 664], [664, 664], [909, 664], [1145, 664], [640, 500], [640, 560], [820, 560], [820, floorY(0)], [880, floorY(1)], [486, 538], [640, 100], [60, 60], [1220, 670]];
+    const spots = [[174, 664], [419, 664], [664, 664], [909, 664], [960, 664], [640, 500], [640, 560], [820, 560], [820, floorY(0)], [880, floorY(1)], [486, 538], [640, 100], [60, 60], [1220, 670]];
     for (const [x, y] of spots) { await click(x, y); await page.waitForTimeout(40); }
     await page.mouse.wheel(0, 300);
-    for (const k of ['Space', 'r', 'p', 'f', '1', '2', '3', '4', 'w', 's', 'ArrowUp']) await page.keyboard.press(k);
+    for (const k of ['r', 'p', 'f', 'u', 'x', 'e', 'q', '1', '2', '3', '4', 'w', 's', 'ArrowUp']) await page.keyboard.press(k);
     await page.waitForTimeout(600);
     assert.equal(await creditsOpen(), true, 'clicking inside the screen does not close it');
     assert.deepEqual({ ...(await everything()), paused: false }, before, 'nothing underneath reacted (the game is held paused meanwhile)');
@@ -1032,15 +1102,17 @@ try {
     await page.keyboard.press('Escape'); await untilCredits(false);
     assert.deepEqual(await everything(), before);
     // The button on the HUD
-    const cb = (await texts()).find((t) => t.text.includes('Credits'));
-    await click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    const byMenu = async () => { await click(1234, 28); await untilTop('menu'); const cb = (await texts()).find((t) => t.text === 'Credits'); await click(cb.x + cb.width / 2, cb.y + cb.height / 2); };
+    await byMenu();
     await untilCredits(true);
     const closeBtn = (await creditTexts()).find((t) => t.text.includes('Close'));
     await click(closeBtn.x + closeBtn.width / 2, closeBtn.y + closeBtn.height / 2);
-    await untilCredits(false);
+    await untilTop('menu'); // back to the screen it was opened from
+    await page.keyboard.press('Escape'); await untilTop(null);
+    await page.waitForTimeout(250);
     assert.deepEqual(await everything(), before, 'Close button');
     // A click on the dark margin closes it, and must not reach the HUD button or build card under that spot
-    for (const [x, y, what] of [[30, 700, 'the Pizzeria card'], [1210, 27, 'Restart'], [980, 27, 'Speed'], [860, 27, 'Sound'], [1090, 27, 'Pause']]) {
+    for (const [x, y, what] of [[30, 700, 'the Pizzeria card'], [1255, 27, 'Menu'], [1164, 27, 'Speed'], [1066, 27, 'Music'], [40, 120, 'the wave board']]) {
       await page.keyboard.press('c'); await untilCredits(true);
       await click(x, y);
       await untilCredits(false);
@@ -1048,10 +1120,11 @@ try {
       assert.deepEqual(await everything(), before, `the closing click did not fall through to ${what}`);
     }
     // And the click that opened it did not close it again (opened by the button above, still open for a moment)
-    await click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    await byMenu();
     await page.waitForTimeout(400);
     assert.equal(await creditsOpen(), true, 'opening with a click leaves it open');
-    await page.keyboard.press('Escape'); await untilCredits(false);
+    await page.keyboard.press('Escape'); await untilTop('menu');
+    await page.keyboard.press('Escape'); await untilTop(null);
     log('ok  C, Esc, Close and a click outside all close it; nothing underneath reacts');
 
     // 4. In a fight it holds the fight, and gives it back in the same state
@@ -1065,7 +1138,7 @@ try {
     await page.waitForTimeout(400);
     assert.equal((await state()).waveTime, frozenAt, 'the fight is frozen behind the credits');
     assert.ok(frozenAt >= w1);
-    for (const [x, y] of [[640, floorY(0)], [640, floorY(1)]]) await click(x, y);
+    for (const [x, y] of [[640, floorY(0)], [600, floorY(1)]]) await click(x, y);
     await page.waitForTimeout(100);
     assert.equal((await state()).elevator.target, 0, 'no ride from a click on the screen');
     await page.keyboard.press('Escape'); await untilCredits(false);
@@ -1101,7 +1174,7 @@ try {
       const { ctx, pg, errors } = await freshPage({ tracksJson: null });
       await untilMusic((m) => m.status === 'none', null, 15000, pg);
       await press(pg, 'c');
-      await pg.waitForFunction(() => window.game.scene.getScene('hud').music.creditsOpen, null, { timeout: 5000 });
+      await pg.waitForFunction(() => window.game.scene.getScene('play').screens.top === 'credits', null, { timeout: 5000 });
       const lines = await pg.evaluate(() => window.game.scene.getScene('hud').children.list.filter((o) => o.type === 'Text' && o.depth >= 1000).map((o) => o.text));
       assert.ok(lines.some((l) => l.includes('Stable Audio')) && lines.some((l) => l.includes('Page 1 of 1')), 'sound and art credits without music');
       await press(pg, 'Escape');
@@ -1109,6 +1182,164 @@ try {
       await ctx.close();
       log('ok  credits still open with no music installed');
     }
+  }
+
+  if (part === 'screens') {
+    const p = (fn) => page.evaluate(fn);
+    const key = async (...ks) => { for (const k of ks) { await page.keyboard.press(k); await page.waitForTimeout(40); } };
+    const focus = () => p(() => window.game.scene.getScene('play').screens.focus);
+    // Title: game keys do nothing here, and the HUD is hidden
+    await untilTop('title');
+    await checkLayout('title');
+    await shot('50-title');
+    await key('1', '2', 'Escape', 'r', 'p', 'u', 'x');
+    assert.deepEqual([await top(), (await state()).floors.length], ['title', 0]);
+    assert.equal(await p(() => window.game.scene.getScene('hud').children.list.filter((o) => o.type === 'Text' && o.visible && o.depth < 1000).length), 0, 'no HUD text under the title');
+    // Settings by keyboard alone, every control, and back to the button it was opened from
+    await key('ArrowDown', 'Enter');
+    await untilTop('settings');
+    await checkLayout('settings');
+    await shot('51-settings');
+    const sound = () => p(() => { const { sfx, music } = window.game.scene.getScene('play'); return { music: music.enabled, vol: music.step, muted: sfx.muted, sfx: sfx.step, pigeon: sfx.pigeonSet.id, real: window.game.sound.volume }; });
+    assert.deepEqual(await sound(), { music: true, vol: 5, muted: false, sfx: 10, pigeon: 'splat', real: 1 });
+    await key('Enter', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowRight');
+    let now = await sound();
+    assert.deepEqual([now.music, now.vol, now.muted, now.sfx, now.pigeon], [false, 7, true, 7, 'slingshot']);
+    assert.ok(Math.abs(now.real - 0.49) < 0.01, `effects volume reaches the sound system: ${now.real}`);
+    for (const want of ['Off', 'Muted', 'Slingshot']) await untilShowing(want);
+    await key('ArrowLeft', 'ArrowLeft');
+    assert.equal((await sound()).pigeon, 'swoosh', 'the choice wraps the other way');
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp'); // the focus wraps round and never gets lost
+    assert.equal(await focus(), (4 + 7 * 2 - 12) % 7);
+    // The same controls with the mouse: the arrows, and a click on the volume bar
+    const right = 936 - 27, left = 936 - 291, row = (i) => 222 + i * 54;
+    await click(right, row(0)); await click(left, row(2)); await click(right, row(4));
+    await click(674 + 16 * 3 - 8, row(1)); await click(674 + 16 * 10 - 8, row(3));
+    now = await sound();
+    assert.deepEqual([now.music, now.vol, now.muted, now.sfx, now.pigeon], [true, 3, false, 10, 'splat']);
+    await page.reload();
+    await ready();
+    now = await sound();
+    assert.deepEqual([now.music, now.vol, now.muted, now.sfx, now.pigeon], [true, 3, false, 10, 'splat'], 'settings survive a reload');
+    await key('ArrowDown', 'Enter'); await untilTop('settings');
+    await key('Escape'); await untilTop('title');
+    assert.equal(await focus(), 1, 'back on the Settings button');
+    log('ok  title and settings work by keyboard alone and by mouse, and settings are remembered');
+
+    // Play by mouse, then the pause menu
+    await click(640, 354);
+    await untilTop(null);
+    await page.waitForTimeout(250);
+    await key('1', '2');
+    await startWave();
+    await until((r) => r.enemies.length > 0);
+    await key('Escape');
+    await untilTop('menu');
+    const t = (await state()).waveTime;
+    await checkLayout('menu');
+    await shot('52-menu');
+    await page.waitForTimeout(300);
+    assert.equal((await state()).waveTime, t, 'the menu freezes the fight');
+    // A double-click on Resume must not also ride to the floor behind it
+    const before = (await state()).elevator.target;
+    await page.mouse.dblclick(430, 224);
+    await untilTop(null);
+    await page.waitForTimeout(100);
+    assert.equal((await state()).elevator.target, before);
+    // Restart and Quit both ask, and the safe answer is the first one
+    for (const [downs, id] of [[3, 'restart'], [4, 'quit']]) {
+      await key('Escape'); await untilTop('menu');
+      await key(...Array(downs).fill('ArrowDown'), 'Enter');
+      await untilTop(id);
+      await checkLayout(id);
+      await key('Enter');
+      await untilTop('menu');
+      assert.equal(await focus(), downs, 'back on the button that asked');
+      await key('Escape'); await untilTop(null);
+      assert.equal((await state()).floors.length, 2);
+    }
+    await shot('53-back-in-fight');
+    await key('r'); await untilTop('restart'); await shot('54-confirm'); await key('Escape'); await untilTop(null);
+    await key('Escape'); await untilTop('menu');
+    await key('ArrowUp', 'Enter'); await untilTop('quit');
+    await key('ArrowRight', 'Enter'); await untilTop('title');
+    assert.deepEqual([(await state()).floors.length, (await state()).phase], [0, 'build'], 'quitting ends the run');
+    // With nothing to lose, R and Quit do not ask
+    await key('ArrowUp', 'ArrowUp', 'ArrowUp');
+    await key('Enter'); await untilTop(null);
+    await key('Escape'); await untilTop('menu'); await key('ArrowUp', 'Enter'); await untilTop('title');
+    log('ok  menu, restart and quit by keyboard; a running game is never lost without a yes');
+
+    // Best run: kept over a reload, "New best!" only when it is one
+    const finish = async (won, hp) => {
+      await untilTop(null);
+      await page.evaluate(([w, h]) => { const { run } = window.game.scene.getScene('play'); run.phase = w ? 'won' : 'lost'; run.hp = h; run.wave = w ? 4 : 2; }, [won, hp]);
+      await page.keyboard.press('Escape');
+      assert.notEqual(await top(), 'menu', 'no pause menu over a finished run');
+      await untilTop('end');
+      await page.waitForTimeout(1100);
+    };
+    await key('Enter');
+    await finish(true, 12);
+    await untilShowing('New best!'); await untilShowing('Won with 12/20 health');
+    await key('c'); await untilTop('credits'); await key('Escape'); await untilTop('end');
+    await untilShowing('New best!'); // still, after a look at the credits
+    await key('Escape'); assert.equal(await top(), 'end', 'Esc does not close the results');
+    await key('r'); await finish(false, 0);
+    await untilShowing('New best!', 0); await untilShowing('Won with 12/20 health');
+    await page.reload(); await ready(); await key('Enter'); await finish(true, 15);
+    await untilShowing('New best!'); await untilShowing('Won with 15/20 health');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.waitForTimeout(300);
+    await shot('55-end-1920');
+    await key('ArrowDown', 'Enter'); await untilTop('title');
+    await shot('56-title-1920');
+    await page.setViewportSize({ width: 1024, height: 600 });
+    await page.waitForTimeout(300);
+    await shot('57-title-1024');
+    log('ok  best run is kept and only beaten by a better one');
+  }
+
+  if (part === 'tips') {
+    const tip = { build: 'Pick a shop', start: 'then start the wave', ride: 'press W and S, to ride', manage: 'upgrade, move or sell it' };
+    const only = async (id) => { for (const [k, text] of Object.entries(tip)) await untilShowing(text, k === id ? 1 : 0); await checkLayout(`tip ${id}`); };
+    await only('build');
+    await shot('60-tip-build');
+    await card('laundry'); await until((r) => r.floors.length === 1);
+    await only('start');
+    await card('pizza'); await until((r) => r.floors.length === 2);
+    await startWave();
+    await only('ride');
+    await shot('61-tip-ride');
+    await page.keyboard.press('w');
+    await only(null);
+    await page.keyboard.press('s');
+    await fastClock();
+    await until((r) => r.phase === 'build' && r.wave === 1, null, 60000);
+    await only('manage');
+    await shot('62-tip-manage');
+    await pick(0);
+    await only(null);
+    await page.reload(); await ready(); await enter();
+    await page.waitForTimeout(200);
+    await only(null);
+    log('ok  four tips, each gone once done, and none after a reload');
+    // Settings brings them back; Skip tips ends them all
+    await page.keyboard.press('Escape'); await untilTop('menu');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await untilTop('settings');
+    await click(487, 510);
+    await untilShowing('Tips are back on');
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await untilTop(null);
+    await page.waitForTimeout(250);
+    await only('build');
+    await click(24 + 440 - 48, 520 + 28);
+    await only(null);
+    await card('pizza'); await until((r) => r.floors.length === 1);
+    await only(null);
+    await startWave();
+    await page.waitForTimeout(150);
+    await only(null);
+    log('ok  tips can be brought back and skipped');
   }
 
   assert.deepEqual(problems, []);

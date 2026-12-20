@@ -241,4 +241,95 @@ function street(g) {
   for (let x = 16; x < 640; x += 64) g.rect(x, 34, 30, 2, '3');
 }
 
-export const GENERATORS = { room, car, lane, window: window_, parapet, scaffold, lot, burst, splat, marquee, tierframe, sky, far, near, street };
+// ---- Street-sign UI ----
+/** A rectangle with its corner pixels cut. */
+const plate = (g, x, y, w, h, c) => { g.rect(x + 1, y, w - 2, h, c); g.rect(x, y + 1, w, h - 2, c); };
+
+/** Black subway sign: the white line under the top edge is the station-sign one. Stretch the middle, keep 6 px edges. */
+function uipanel(g) {
+  plate(g, 0, 0, g.w, g.h, '0');
+  plate(g, 1, 1, g.w - 2, g.h - 2, '4');
+  g.rect(2, 2, g.w - 4, g.h - 4, '1');
+  g.rect(2, 4, g.w - 4, 1, 'b');
+}
+
+const SIGNS = { green: 'r', purple: '3', red: 'd', blue: 'k' };
+/** Enamel street sign. States: up, hover, down, off. Keep 4 px edges. */
+function uibutton(g, [color, state]) {
+  const y = state === 'down' ? 2 : 0;
+  const h = g.h - 2;
+  plate(g, 0, state === 'down' ? 2 : 0, g.w, state === 'down' ? h : g.h, '0');
+  plate(g, 1, y + 1, g.w - 2, h - 2, state === 'off' ? '3' : state === 'hover' ? 'i' : state === 'down' ? 'i' : color === 'purple' ? '5' : 'b');
+  plate(g, 2, y + 2, g.w - 4, h - 4, state === 'off' ? '1' : SIGNS[color]);
+}
+function uifocus(g) {
+  plate(g, 0, 0, g.w, g.h, 'i');
+  for (let y = 2; y < g.h - 2; y++) for (let x = 2; x < g.w - 2; x++) g.set(x, y, '.');
+}
+
+const SHOPS = { pizza: ['e', 'b', 'd'], laundry: ['m', 'b', 'l'], bowling: ['p', 'j', 'o'], pigeon: ['s', 'b', 'r'] };
+/** A shopfront build card: striped awning with a scalloped hem over a dark window. */
+function uicard(g, [kind]) {
+  const [a, b, dark] = SHOPS[kind];
+  g.rect(2, 4, g.w - 4, g.h - 4, '0');
+  g.rect(3, 4, g.w - 6, g.h - 5, dark);
+  g.rect(4, 4, g.w - 8, g.h - 6, '1');
+  g.rect(0, 0, g.w, 1, '0');
+  for (let x = 0; x < g.w; x++) {
+    const i = Math.floor((x + 1) / 8), at = (x + 1) % 8;
+    const hem = at === 0 || at === 7 ? 6 : at === 1 || at === 6 ? 7 : 8;
+    g.rect(x, 1, 1, hem, i % 2 ? b : a);
+    g.rect(x, hem, 1, 1, i % 2 ? (kind === 'bowling' ? 'h' : 'a') : dark);
+    g.set(x, hem + 1, '0');
+  }
+  g.rect(0, 1, 1, 6, '0'); g.rect(g.w - 1, 1, 1, 6, '0');
+}
+
+/** Subway route bullet: next, now, done. */
+function uibullet(g, [state]) {
+  const [rim, fill] = { next: ['5', '1'], now: ['j', 'i'], done: ['s', 'r'] }[state];
+  const c = (g.w - 1) / 2;
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+    const d = Math.hypot(x - c, y - c);
+    if (d <= c + 0.3) g.set(x, y, d > c - 0.9 ? '0' : d > c - 2 ? rim : fill);
+  }
+}
+
+/** TOWUH in brick, each letter a building with a few lights on. */
+function logo(g) {
+  const r = rng(11), H = 44, S = 13, TOP = 4;
+  const letters = [
+    [40, [[0, 0, 40, S], [13, 0, 14, H]]],
+    [40, [[0, 0, 40, S], [0, 0, S, H], [27, 0, S, H], [0, H - S, 40, S]]],
+    [53, [[0, 0, S, H], [20, 12, S, H - 12], [40, 0, S, H], [0, H - S, 53, S]]],
+    [40, [[0, 0, S, H], [27, 0, S, H], [0, H - S, 40, S]]],
+    [40, [[0, 0, S, H], [27, 0, S, H], [0, 16, 40, S]]],
+  ];
+  let x0 = 3;
+  for (const [w, bars] of letters) {
+    const inside = (x, y) => bars.some(([bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh);
+    for (let y = -2; y < H + 5; y++) for (let x = -2; x < w + 2; x++) {
+      let near = false;
+      for (let j = -5; j <= 2; j++) for (let i = -2; i <= 2; i++) if (inside(x + i, y + j)) near = true;
+      if (near) g.set(x0 + x, TOP + y, '0');
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
+      if (!inside(x, y)) continue;
+      const brick = y % 3 === 2 || (x + (Math.floor(y / 3) % 2) * 3) % 6 === 0;
+      g.set(x0 + x, TOP + y, !inside(x, y - 1) ? 'j' : !inside(x, y - 2) ? 'g' : !inside(x + 1, y) ? 'c' : brick ? 'd' : 'e');
+      if (inside(x, y) && !inside(x, y + 1)) for (let k = 1; k <= 3; k++) if (!inside(x, y + k)) g.set(x0 + x, TOP + y + k, 'c');
+    }
+    // Windows sit on a grid, only where a whole one fits inside the letter.
+    for (let y = 4; y < H - 5; y += 9) for (const x of w === 53 ? [4, 24, 44] : [4, 18, 31]) {
+      const fits = [[-2, -2], [6, -2], [-2, 6], [6, 6]].every(([i, j]) => inside(x + i, y + j));
+      if (!fits) continue;
+      const lit = r() < 0.65;
+      g.rect(x0 + x, TOP + y, 5, 5, '0');
+      g.rect(x0 + x + 1, TOP + y + 1, 3, 3, lit ? 'i' : '2');
+      if (lit) g.set(x0 + x + 1, TOP + y + 1, 'j');
+    }
+    x0 += w + 6;
+  }
+}
+
+export const GENERATORS = { uipanel, uibutton, uifocus, uicard, uibullet, logo, room, car, lane, window: window_, parapet, scaffold, lot, burst, splat, marquee, tierframe, sky, far, near, street };

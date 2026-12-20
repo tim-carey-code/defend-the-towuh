@@ -30,5 +30,18 @@
   "scaffold": "c3722426b0121b7e",
   "lot": "7ca66dff29592ecb",
   "tier_badge": "5d75da50ea29cc51",
-  "tier_frame": "1013478298b99eac"
+  "tier_frame": "1013478298b99eac",
+  "ui_panel": "1a06186f8fdbb6e7",
+  "ui_focus": "732f1463093b87ab",
+  "ui_green": "ee595c5999dffb25",
+  "ui_purple": "bf71596879e32629",
+  "ui_red": "4e172938a3ae90e1",
+  "ui_blue": "08e9e58407acc9ba",
+  "ui_card_pizza": "585488077bed1809",
+  "ui_card_laundry": "b4d5831cccaee9f8",
+  "ui_card_bowling": "9f4f17c41d7ac0b0",
+  "ui_card_pigeon": "3f000d7de3441fe7",
+  "ui_bullet": "b71a95249c21e53b",
+  "ui_logo": "ac6187cc607912dd",
+  "ui_icons": "5e3ca2fe223c0e97"
 }

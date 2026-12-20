@@ -593,6 +593,21 @@ describe('upgrades', () => {
   });
 });
 
+describe('per-floor totals', () => {
+  it('count only health removed, and add up to everything stopped', () => {
+    const run = arena(['bowling']);
+    enemy(run, 'goon', 100, 1, 5); // far less health than one hit
+    step(run);
+    expect([run.floors[0]!.damage, run.floors[0]!.kills]).toEqual([5, 1]);
+    const armored = arena(['laundry']);
+    const mover = enemy(armored, 'mover', 100);
+    step(armored);
+    expect(armored.floors[0]!.damage).toBeCloseTo(C.ENEMIES.mover.hp - mover.hp);
+    const whole = playRun(['pizza', 'laundry', 'bowling', 'pigeon', 'pizza', 'laundry'], 'moving');
+    expect(whole.floors.reduce((n, f) => n + f.kills, 0)).toBe(whole.stats.kills);
+  });
+});
+
 describe('does riding matter?', () => {
   const score = (r: Run) => r.wave * 1000 + r.stats.kills + r.hp;
   const builds: FloorKind[][] = [

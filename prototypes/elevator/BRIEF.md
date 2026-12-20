@@ -25,6 +25,9 @@ Balance (4,096 build orders): moving wins 47% before and 52% with an upgrading b
 wins 4% before and 8% with upgrades; fully upgrading everything for free lifts wave 5 wins from
 80% to 95% of the builds that reach it, so it does not trivialise it.
 
+CONTROLS: click a floor between waves to upgrade, move or sell it. W and S (or a click) ride.
+Space starts the wave, Esc opens the menu, which lists every key. B and N are music back and next.
+
 All tuning values are in `src/sim/config.ts`.
 
 - `npm run dev`: play it

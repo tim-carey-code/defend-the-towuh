@@ -34,10 +34,11 @@ try {
   };
   const setUp = (wave, floors) => page.evaluate(([w, kinds]) => {
     const { play } = window;
+    play.screens.reset(); // the title screen, and the results of the last clip
     play.restart();
     play.run.wave = w;
     play.run.hp = 20;
-    play.run.floors = kinds.map((kind, i) => ({ id: 1000 + i, kind, charge: 1, cooldown: 0, fought: false }));
+    play.run.floors = kinds.map((kind, i) => ({ id: 1000 + i, kind, charge: 1, cooldown: 0, tier: 0, damage: 0, kills: 0, fought: false }));
     play.startWave();
   }, [wave, floors]);
   const until = (src) => page.evaluate((s) => {

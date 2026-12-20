@@ -39,6 +39,7 @@ try {
     characters: ['goon', 'scooter', 'mover', 'drone', 'super', 'elevator_car', 'door'],
     floors: ['floor_pizza', 'floor_laundry', 'floor_bowling', 'floor_pigeon', 'roof', 'scaffold', 'lot'],
     effects: ['shot_pizza', 'shot_zap', 'shot_bowling', 'shot_pigeon', 'coin', 'impact', 'splat', 'overcharge', 'icon_pizza', 'icon_laundry', 'icon_bowling', 'icon_pigeon'],
+    interface: ['tier_badge', 'tier_frame', ...Object.keys(ART).filter((k) => k.startsWith('ui_'))],
     background: ['bg_sky', 'bg_far', 'bg_near', 'bg_street'],
   };
   const missing = Object.keys(ART).filter((k) => !Object.values(groups).flat().includes(k));

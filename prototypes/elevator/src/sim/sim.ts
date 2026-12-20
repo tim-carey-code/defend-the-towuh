@@ -8,6 +8,8 @@ export interface Floor {
   charge: number; // 0..1
   cooldown: number;
   tier: number; // upgrades bought, 0..MAX_TIER
+  damage: number; // health this floor has taken off enemies, for the end screen only
+  kills: number;
   fought: boolean; // has been through a fight, so it no longer sells at full price
 }
 export interface Enemy {
@@ -100,7 +102,7 @@ export function addFloor(run: Run, kind: FloorKind): boolean {
   const { cost } = C.FLOORS[kind];
   if (run.phase !== 'build' || run.floors.length >= C.MAX_FLOORS || run.gold < cost) return false;
   run.gold -= cost;
-  run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0, tier: 0, fought: false });
+  run.floors.push({ id: run.nextId++, kind, charge: 1, cooldown: 0, tier: 0, damage: 0, kills: 0, fought: false });
   return true;
 }
 
@@ -304,15 +306,18 @@ function updateFloor(run: Run, level: number, dt: number): void {
     }
   }
   run.events.push({ type: 'shot', floor: level, kind: floor.kind, overcharged: over, targets: hits.map((h) => point(h.enemy)) });
-  for (const h of hits) hurt(run, h.enemy, h.damage, def.ignoresArmor ?? false);
+  for (const h of hits) hurt(run, floor, h.enemy, h.damage, def.ignoresArmor ?? false);
   run.enemies = run.enemies.filter((e) => e.hp > 0);
 }
 
-function hurt(run: Run, enemy: Enemy, damage: number, ignoresArmor: boolean): void {
+function hurt(run: Run, by: Floor, enemy: Enemy, damage: number, ignoresArmor: boolean): void {
   if (enemy.hp <= 0) return; // already dead: never pay twice
   const def = C.ENEMIES[enemy.kind];
-  enemy.hp -= ignoresArmor ? damage : Math.max(1, damage - def.armor);
+  const dealt = ignoresArmor ? damage : Math.max(1, damage - def.armor);
+  by.damage += Math.min(enemy.hp, dealt); // overkill does not count
+  enemy.hp -= dealt;
   if (enemy.hp > 0) return;
+  by.kills++;
   run.gold += def.bounty;
   run.stats.kills++;
   run.events.push({ type: 'kill', kind: enemy.kind, at: point(enemy), bounty: def.bounty });
