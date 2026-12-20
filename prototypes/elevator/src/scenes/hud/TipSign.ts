@@ -6,11 +6,15 @@ import { Ui } from '../../ui/widgets.ts';
 import { sized, view, WIDE_COLUMN } from '../layout.ts';
 import type { PlayScene } from '../PlayScene.ts';
 import type { FloorKind } from '../../sim/config.ts';
-import { shopFor } from '../tips.ts';
+import type { Run } from '../../sim/sim.ts';
+import { shopsFor } from '../tips.ts';
 import type { TipId } from '../tips.ts';
 
 const W = 440, H = 62;
-type Sign = { x: number; y: number; w?: number; h?: number; text: string; arrow?: [number, number, 'down' | 'right'] };
+type Sign = { x: number; y: number; w?: number; h?: number; text: string | ((run: Run) => string); arrow?: [number, number, 'down' | 'right'] };
+const second = (run: Run) => `You have $${run.gold} left.\nBuild a second shop!`;
+/** With no gold for another shop, the way out is selling: a shop that has not fought sells for its full price. */
+const walkers = (run: Run) => (shopsFor('walkers', run).length ? 'No flyers yet. Build a\nshop that hits walkers.' : 'No flyers yet. Sell one\nand build another shop.');
 const SIGNS: Record<TipId, Sign> = {
   build: { x: 24, y: 520, text: 'Pick a shop to build your first floor.\nEach one goes on top.', arrow: [142, 598, 'down'] },
   start: { x: 816, y: 520, text: 'Build more if you can afford it,\nthen start the wave.', arrow: [1136, 598, 'down'] },
@@ -18,6 +22,8 @@ const SIGNS: Record<TipId, Sign> = {
   manage: { x: 24, y: 520, text: 'Click a floor to upgrade, move or sell it.', arrow: [484, 551, 'right'] },
   mover: { x: 24, y: 520, text: 'Movers wear armor.\nBuild a Bowling Alley.' },
   drone: { x: 24, y: 520, text: 'Drones fly.\nBuild a Pigeon Coop to hit them.' },
+  second: { x: 850, y: 520, w: 410, text: second }, // clear of the sign about the shop just bought, which the mouse is still on
+  walkers: { x: 24, y: 520, text: walkers },
 };
 
 const TOUCH_SIGNS: Record<TipId, Sign> = {
@@ -27,6 +33,8 @@ const TOUCH_SIGNS: Record<TipId, Sign> = {
   manage: { x: 24, y: 482, w: 452, text: 'Tap a floor to upgrade,\nmove or sell it.', arrow: [500, 551, 'right'] },
   mover: { x: 24, y: 482, w: 452, text: 'Movers wear armor.\nBuild a Bowling Alley.' },
   drone: { x: 24, y: 482, w: 452, text: 'Drones fly. Build a\nPigeon Coop to hit them.' },
+  second: { x: 24, y: 482, w: 452, text: second },
+  walkers: { x: 24, y: 482, w: 452, text: walkers },
 };
 
 /** Made when shown, because the right edge depends on the phone. */
@@ -39,6 +47,8 @@ const wideSigns = (): Record<TipId, Sign> => {
     manage: { x, y: 484, w, text: 'Tap a floor to upgrade,\nmove or sell it.' },
     mover: { x, y: 508, w, h: 98, text: 'Movers wear armor.\nBuild a Bowling Alley.' },
     drone: { x, y: 508, w, h: 98, text: 'Drones fly. Build a\nPigeon Coop to hit them.' },
+    second: { x, y: 508, w, h: 98, text: second },
+    walkers: { x, y: 508, w, h: 98, text: walkers },
   };
 };
 
@@ -49,30 +59,38 @@ export class TipSign {
   private readonly signs = view.wide ? wideSigns() : this.touch ? TOUCH_SIGNS : SIGNS;
   private ui: Ui | null = null;
   private shown: TipId | null = null;
+  private text = '';
   private arrow: Phaser.GameObjects.Sprite | null = null;
 
   constructor(scene: Phaser.Scene, play: PlayScene) { this.scene = scene; this.play = play; }
 
-  /** The shop the sign says to build. */
-  get shop(): FloorKind | null { return shopFor(this.shown); }
+  /** The shops the sign says to build. */
+  get shops(): FloorKind[] { return shopsFor(this.shown, this.play.run); }
 
-  update(visible: boolean, now: number): void {
+  /** `over` is another sign that may be on top of this one, which then steps aside. */
+  update(visible: boolean, now: number, over: { x: number; w: number } | null): void {
     const { run, tips, selected } = this.play;
     const next = visible ? tips.next(run, selected !== null) : null;
     const tip = this.touch && selected !== null ? null : next; // the touch floor panel covers the sign's place
-    if (tip !== this.shown) this.show(tip);
-    if (!tip || !this.arrow) return;
+    const text = tip && this.signs[tip].text;
+    const words = typeof text === 'function' ? text(run) : text ?? ''; // some mention the gold left
+    if (tip !== this.shown || words !== this.text) this.show(tip, words);
+    if (!tip) return;
+    const { x: left, w = W } = this.signs[tip];
+    this.ui?.show(!over || over.x >= left + w || over.x + over.w <= left);
+    if (!this.arrow) return;
     const [x, y, way] = this.signs[tip].arrow!;
     const push = Math.floor(now / 400) % 2 ? 4 : 0;
     this.arrow.setPosition(x + (way === 'right' ? push : 0), y + (way === 'down' ? push : 0));
   }
 
-  private show(tip: TipId | null): void {
+  private show(tip: TipId | null, text: string): void {
     this.ui?.destroy();
     this.ui = this.arrow = null;
     this.shown = tip;
+    this.text = text;
     if (!tip) return;
-    const { x, y, w = W, h: tall, text, arrow } = this.signs[tip];
+    const { x, y, w = W, h: tall, arrow } = this.signs[tip];
     const { touch } = this;
     const h = tall ?? (touch ? 100 : H);
     const ui = this.ui = new Ui(this.scene, DEPTH.tip);

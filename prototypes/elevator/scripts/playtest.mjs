@@ -1345,13 +1345,19 @@ try {
   }
 
   if (part === 'tips') {
-    const tip = { build: 'Pick a shop', start: 'then start the wave', ride: 'press W and S, to ride', manage: 'upgrade, move or sell it' };
+    const tip = { build: 'Pick a shop', start: 'then start the wave', ride: 'press W and S, to ride', manage: 'upgrade, move or sell it', second: 'Build a second shop' };
     const only = async (id) => { for (const [k, text] of Object.entries(tip)) await untilShowing(text, k === id ? 1 : 0); await checkLayout(`tip ${id}`); };
     await only('build');
     await shot('60-tip-build');
     await card('laundry'); await until((r) => r.floors.length === 1);
-    await only('start');
+    await only('second');
+    // The mouse is still on the card it bought: its sign stays down until the mouse moves, and then no tip lies under it
+    await untilShowing('If built as', 0);
+    await page.mouse.move(CARD.x + FLOOR_KINDS.indexOf('pizza') * CARD.step + 100, 660); await untilShowing('If built as'); await only('second');
+    await page.mouse.move(CARD.x + 3 * CARD.step + 100, 660); await untilShowing('Hits flyers only'); await only(null);
+    await page.mouse.move(5, 300); await untilShowing('If built as', 0); await only('second');
     await card('pizza'); await until((r) => r.floors.length === 2);
+    await only('start');
     await startWave();
     await only('ride');
     await shot('61-tip-ride');
@@ -1367,7 +1373,7 @@ try {
     await page.reload(); await ready(); await enter();
     await page.waitForTimeout(200);
     await only(null);
-    log('ok  four tips, each gone once done, and none after a reload');
+    log('ok  five tips, each gone once done, and none after a reload');
     // Settings brings them back; Skip tips ends them all
     await page.keyboard.press('Escape'); await untilTop('menu');
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await untilTop('settings');

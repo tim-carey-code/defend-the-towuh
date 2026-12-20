@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addFloor, createRun, sendElevator, startWave } from '../sim/sim.ts';
-import { shopFor, Tips } from './tips.ts';
+import { addFloor, createRun, sellFloor, sendElevator, startWave } from '../sim/sim.ts';
+import { shopsFor, Tips } from './tips.ts';
 
 describe('first-run tips', () => {
   it('follow the player through building, starting, riding and managing, once each', () => {
@@ -38,7 +38,7 @@ describe('first-run tips', () => {
     expect(tips.next(run, false)).toBe('manage'); // not a wave early
     run.wave = wave;
     expect(tips.next(run, false)).toBe(enemy); // ahead of manage
-    expect(shopFor(enemy)).toBe(shop);
+    expect(shopsFor(enemy, run)).toEqual([shop]);
     addFloor(run, shop);
     expect(tips.next(run, false)).toBe('manage');
   });
@@ -87,5 +87,45 @@ describe('first-run tips', () => {
     expect(tips.next(run, false)).toBeNull();
     expect(tips.next(createRun(), false)).toBe('build');
     expect(new Tips(null).reset(createRun())).toBe(true);
+  });
+
+  it.each(['pizza', 'laundry', 'bowling'] as const)('asks for a second shop after a lone %s, once', (kind) => {
+    const tips = new Tips(null);
+    const run = createRun();
+    addFloor(run, kind);
+    expect(tips.next(run, false)).toBe('second');
+    expect(shopsFor('second', run)).toEqual(['pizza', 'laundry', 'bowling'].filter((k) => k !== 'bowling' || run.gold >= 110));
+    addFloor(run, 'laundry');
+    expect(tips.next(run, false)).toBe('start');
+    const again = createRun();
+    addFloor(again, kind);
+    expect(tips.next(again, false)).toBe('start');
+  });
+
+  it('asks for a shop that hits walkers when there are only pigeons', () => {
+    const tips = new Tips(null);
+    const run = createRun();
+    addFloor(run, 'pigeon');
+    expect(tips.next(run, false)).toBe('walkers');
+    expect(shopsFor('walkers', run)).toEqual(['pizza', 'laundry', 'bowling']);
+    addFloor(run, 'pigeon');
+    expect(tips.next(run, false)).toBe('walkers');
+    expect(shopsFor('walkers', run)).toEqual([]); // has to sell one first
+    sellFloor(run, 0); addFloor(run, 'pizza');
+    expect(tips.next(run, false)).toBe('start'); // no gold for another
+  });
+
+  it('counts the wave 1 advice as seen once the wave starts, and skips and resets it', () => {
+    const tips = new Tips(null);
+    const run = createRun();
+    addFloor(run, 'pizza');
+    tips.skip();
+    expect(tips.next(run, false)).toBeNull();
+    tips.reset();
+    expect(tips.next(run, false)).toBe('second');
+    startWave(run); tips.next(run, false);
+    const again = createRun();
+    addFloor(again, 'pizza');
+    expect(tips.next(again, false)).toBeNull();
   });
 });

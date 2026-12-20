@@ -57,7 +57,7 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
     ui.text(z.r1, y + 3, z.small, `${f.kills} stopped`, { body: true, ox: 1, color: COLOR.dim });
     for (let t = 0; t < f.tier; t++) ui.icon('star', z.x1 + (touch ? sized(250, 268) : 230) + t * 26, y + 13);
     bars.fillStyle(0x322b4e).fillRect(z.x1 + 66, y + bar, z.barW, 14).fillStyle(FLOORS[f.kind].color).fillRect(z.x1 + 66, y + bar, Math.round((z.barW * f.damage) / most / 2) * 2, 14);
-    ui.text(z.r1, y + (touch ? 32 : 25), z.small, `${Math.round(f.damage).toLocaleString('en-US')} dmg`, { body: true, ox: 1 });
+    ui.text(z.r1, y + (touch ? sized(32, 42) : 25), z.small, `${Math.round(f.damage).toLocaleString('en-US')} dmg`, { body: true, ox: 1 });
   });
   if (!count) ui.text(z.x1, z.stats, touch ? sized(22, 28) : 16, 'No floors were standing.', { body: true, color: COLOR.dim });
 

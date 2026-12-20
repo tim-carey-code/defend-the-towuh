@@ -1,24 +1,30 @@
 // Tips: which one applies right now, and which are done. A tip is done when the player does the thing.
 import { recall, remember } from '../storage.ts';
-import { WAVES } from '../sim/config.ts';
+import { FLOORS, FLOOR_KINDS, WAVES } from '../sim/config.ts';
 import type { EnemyKind, FloorKind } from '../sim/config.ts';
 import type { Run } from '../sim/sim.ts';
 
 export const TIPS_KEY = 'floored-tips';
-export const TIP_IDS = ['build', 'start', 'ride', 'manage', 'mover', 'drone'] as const;
+export const TIP_IDS = ['build', 'start', 'ride', 'manage', 'mover', 'drone', 'walkers', 'second'] as const;
 export type TipId = (typeof TIP_IDS)[number];
 /** Enemies that need one particular shop. Their tip names it before the wave, if it is missing. */
 const COUNTERS = { mover: 'bowling', drone: 'pigeon' } as const satisfies Partial<Record<EnemyKind, FloorKind>>;
 type EnemyTip = keyof typeof COUNTERS;
 const ENEMY_TIPS = Object.keys(COUNTERS) as EnemyTip[];
-/** The shop a tip tells the player to build, if it is about one. */
-export const shopFor = (tip: TipId | null): FloorKind | null => (tip && tip in COUNTERS ? COUNTERS[tip as EnemyTip] : null);
+const WALKER_SHOPS = FLOOR_KINDS.filter((k) => FLOORS[k].hits === 'ground');
+const hitsWalkers = (run: Run): number => run.floors.filter((f) => FLOORS[f.kind].hits === 'ground').length;
+const affordable = (run: Run): FloorKind[] => WALKER_SHOPS.filter((k) => FLOORS[k].cost <= run.gold);
+/** The shops a tip tells the player to build, if it is about any. */
+export function shopsFor(tip: TipId | null, run: Run): FloorKind[] {
+  if (tip === 'second' || tip === 'walkers') return affordable(run);
+  return tip && tip in COUNTERS ? [COUNTERS[tip as EnemyTip]] : [];
+}
 
 const fresh = (run: Run): boolean => run.phase === 'build' && run.wave === 0 && run.floors.length === 0 && run.stats.rides === 0;
 
 export class Tips {
   private done: Set<TipId>;
-  private warned: EnemyTip | null = null; // the enemy tip that is up
+  private advice: TipId | null = null; // the tip about what to build that is up
   /** Reset asked for mid-run: the current run already did those things, so the tips wait for the next run. */
   private pending = false;
   constructor(saved: string | null = recall(TIPS_KEY)) { this.done = new Set(TIP_IDS.filter((t) => (saved ?? '').split(',').includes(t))); }
@@ -33,14 +39,23 @@ export class Tips {
     if (run.floors.length > 0) this.finish('build');
     if (run.phase === 'fight') {
       this.finish('start');
-      if (this.warned) this.finish(this.warned);
+      if (this.advice) this.finish(this.advice);
     }
-    this.warned = run.phase === 'build' ? this.enemyTip(run) : null;
-    if (this.warned) { if (selected) this.finish('manage'); return this.warned; }
+    if (this.advice === 'walkers' && hitsWalkers(run) > 0) this.finish('walkers');
+    if (this.advice === 'second' && hitsWalkers(run) > 1) this.finish('second');
+    this.advice = run.phase === 'build' ? this.firstShops(run) ?? this.enemyTip(run) : null;
+    if (this.advice) { if (selected) this.finish('manage'); return this.advice; }
     if (run.stats.rides > 0) this.finish('ride');
     if (selected) this.finish('manage');
     const want: TipId | null = run.phase === 'fight' ? (run.floors.length > 1 ? 'ride' : null) : run.phase !== 'build' ? null : run.wave === 0 ? (run.floors.length ? 'start' : 'build') : run.floors.length ? 'manage' : null;
     return want && !this.done.has(want) ? want : null;
+  }
+  /** Wave 1 is all walkers, and one shop alone can let a lot of them through. */
+  private firstShops(run: Run): TipId | null {
+    if (run.wave > 0 || run.floors.length === 0) return null;
+    const count = hitsWalkers(run);
+    if (count === 0) return this.done.has('walkers') ? null : 'walkers';
+    return count === 1 && affordable(run).length > 0 && !this.done.has('second') ? 'second' : null;
   }
   /** An enemy in the coming wave whose shop is not in the tower. */
   private enemyTip(run: Run): EnemyTip | null {

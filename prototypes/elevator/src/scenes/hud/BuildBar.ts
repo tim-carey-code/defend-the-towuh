@@ -21,7 +21,7 @@ export class BuildBar {
   private press: { i: number; at: number } | null = null; // the finger on a card
   private over = -1;
   private clicked = { kind: '', at: -1e9 };
-  private tip: { ui: Ui; key: string } | null = null; // the sign about the shop under the pointer or finger
+  private tip: { ui: Ui; key: string; x: number; w: number } | null = null; // the sign about the shop under the pointer or finger
 
   constructor(scene: Phaser.Scene, play: PlayScene) {
     this.play = play;
@@ -33,8 +33,13 @@ export class BuildBar {
   /** A finger is holding a card and its details are up, where a tip would be. */
   get explaining(): boolean { return this.touch && this.ui.visible && this.over >= 0; }
 
-  /** Takes the shop sign down. Also called when the shop itself goes away. */
-  clearTip(): void { this.tip?.ui.destroy(); this.tip = null; }
+  /** Where the mouse's shop sign is, if it is up. */
+  get sign(): { x: number; w: number } | null { return this.touch ? null : this.tip; }
+
+  /** The shop has gone away: nothing is pointed at until the mouse moves over a card again. */
+  rest(): void { this.over = -1; this.clearTip(); }
+
+  private clearTip(): void { this.tip?.ui.destroy(); this.tip = null; }
 
   /** A small sign beside the shop: what it would do as the next floor, one stat to a line. */
   private showTip(kind: FloorKind, at: number): void {
@@ -63,7 +68,7 @@ export class BuildBar {
       ui.text(x + z.w - z.pad, line - 1, z.row + 2, value, { ox: 1, color: COLOR.gold });
     }
     ui.text(x + z.pad, line + z.step, z.row, `Hits ${def.hits === 'air' ? 'flyers' : 'walkers'} only`, { body: true, color: COLOR.good });
-    this.tip = { ui, key };
+    this.tip = { ui, key, x, w: z.w };
   }
 
   /** A double-click buys one floor, not two. */
@@ -71,7 +76,9 @@ export class BuildBar {
     const now = performance.now();
     if (this.clicked.kind === kind && now - this.clicked.at < 300) return;
     this.clicked = { kind, at: now };
+    const { run } = this.play, before = run.floors.length;
     this.play.build(kind);
+    if (run.floors.length !== before) this.over = -1; // bought: the sign would cover what comes up next
   }
 
   private card(kind: FloorKind, i: number) {
@@ -91,7 +98,7 @@ export class BuildBar {
           if (quick && this.play.touchable) this.buy(kind);
         });
     } else zone
-      .on('pointerover', () => { this.over = i; }).on('pointerout', () => { if (this.over === i) this.over = -1; })
+      .on('pointermove', () => { this.over = i; }).on('pointerout', () => { if (this.over === i) this.over = -1; })
       .on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.button === 0 && this.play.touchable) this.buy(kind); });
     const ring = ui.add(ui.slice('ui_focus', x, y - 4, w, h + 8, 4), 2);
     if (wide) {
@@ -116,8 +123,8 @@ export class BuildBar {
     return { kind, ring, parts, why: ui.text(x + 74, y + 67, 13, '', { body: true }) };
   }
 
-  /** `wanted` is the shop a tip says to build. */
-  update(wanted: FloorKind | null): void {
+  /** `wanted` are the shops a tip says to build. */
+  update(wanted: FloorKind[]): void {
     const { run } = this.play;
     const full = run.floors.length >= MAX_FLOORS;
     if (this.touch) this.over = this.press && performance.now() - this.press.at >= HOLD_MS ? this.press.i : -1;
@@ -128,7 +135,7 @@ export class BuildBar {
       c.parts.forEach((p, n) => p.setAlpha(settling ? 0.4 : !why ? 1 : view.wide ? (n === 0 ? 0.9 : n === 1 ? 0.4 : 1) : n === 0 ? 0.8 : 0.7));
       if (this.touch) c.why.setText(full ? 'Full' : short > 0 ? `$${short} short` : FLOORS[c.kind].hits === 'air' ? 'flyers' : 'walkers').setColor(full ? '#ffb86b' : short > 0 ? COLOR.bad : COLOR.text);
       else c.why.setText(why).setColor(full ? '#ffb86b' : COLOR.dim);
-      c.ring.setVisible(!settling && (c.kind === wanted || (this.over === i && !why)));
+      c.ring.setVisible(!settling && (wanted.includes(c.kind) || (this.over === i && !why)));
     });
     // What the shop under the pointer would do on the floor it would get.
     const kind = full ? undefined : FLOOR_KINDS[this.over];

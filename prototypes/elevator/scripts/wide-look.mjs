@@ -56,7 +56,7 @@ try {
     };
     const floor = (i) => tap('play', 640, 604 - 66 * (i + 0.5));
     await shot('title'); await press('Play'); await shot('empty');
-    await press('Pizzeria'); await press('Laundromat'); assert.equal((await st()).floors.length, 2);
+    await press('Pizzeria'); await shot('tip-second'); await press('Laundromat'); assert.equal((await st()).floors.length, 2);
     await shot('built'); await press('Start wave'); assert.equal((await st()).phase, 'fight');
     await floor(1); assert.equal((await st()).target, 1); await floor(0); assert.equal((await st()).target, 0);
     await page.waitForTimeout(2500); await shot('fight');
@@ -77,6 +77,11 @@ try {
     await press('x'); await shot('six');
     await page.evaluate(() => { const { run } = window.game.scene.getScene('play'); run.wave = 3; run.gold = 30; run.floors[2].tier = 1; run.floors[4].tier = 2; }); await page.waitForTimeout(200); await shot('four-kinds');
     await floor(4); await shot('panel-top'); await floor(3); await shot('panel-poor'); await press('x');
+    for (const [n, kinds] of [['tip-walkers', ['pigeon']], ['tip-sell', ['pigeon', 'pigeon']]]) {
+      await page.evaluate(async (kinds) => { const s = await import('/src/sim/sim.ts'), p = window.game.scene.getScene('play'); window.was = p.run; p.run = s.createRun(); p.tips.reset(); for (const k of kinds) s.addFloor(p.run, k); }, kinds);
+      await page.waitForTimeout(200); await shot(n);
+      await page.evaluate(() => { const p = window.game.scene.getScene('play'); p.tips.skip(); p.run = window.was; });
+    }
     // The two enemy tips, each in the wave where its enemy first comes
     for (const [n, wave, kind] of [['tip-mover', 2, 'bowling'], ['tip-drone', 3, 'pigeon']]) {
       await page.evaluate(([wave, kind]) => { const p = window.game.scene.getScene('play'), { run } = p; p.tips.reset(); run.wave = wave; window.kept = run.floors.slice(); run.floors.splice(0, 9, ...window.kept.filter((f) => f.kind !== kind)); }, [wave, kind]);
@@ -102,8 +107,8 @@ try {
   }));
   if (!only || only === 'other') for (const [w, h] of [[1024, 768], [1280, 720]]) {
     const p = await open(w, h, w === 1024);
-    for (const [n, wave, kinds] of [['mover', 2, ['pizza', 'laundry']], ['drone', 3, ['pizza', 'bowling', 'laundry']]]) {
-      await p.evaluate(async ([wave, kinds]) => { const s = await import('/src/sim/sim.ts'); const y = window.game.scene.getScene('play'); y.restart(); y.screens.reset(); y.tips.reset(); y.run.gold = 400; for (const k of kinds) s.addFloor(y.run, k); y.run.wave = wave; }, [wave, kinds]);
+    for (const [n, wave, kinds] of [['second', 0, ['pizza']], ['walkers', 0, ['pigeon']], ['sell', 0, ['pigeon', 'pigeon']], ['mover', 2, ['pizza', 'laundry']], ['drone', 3, ['pizza', 'bowling', 'laundry']]]) {
+      await p.evaluate(async ([wave, kinds]) => { const s = await import('/src/sim/sim.ts'); const y = window.game.scene.getScene('play'); y.restart(); y.screens.reset(); y.tips.reset(); if (wave) y.run.gold = 400; for (const k of kinds) s.addFloor(y.run, k); y.run.wave = wave; }, [wave, kinds]);
       await p.waitForTimeout(400); await p.screenshot({ path: `${out}/other-${w}-tip-${n}.png` });
     }
     await p.close();

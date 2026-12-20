@@ -91,15 +91,15 @@ export class HudScene extends Phaser.Scene {
     const board = building && !(view.wide && play.selectedLevel >= 0); // the wide floor panel takes its place
     this.board.ui.show(board);
     this.bar.ui.show(building);
-    if (!building) this.bar.clearTip();
+    if (!building) this.bar.rest();
     const fighting = !title && run.phase === 'fight';
     this.floors?.ui.show(fighting);
     if (fighting) this.floors?.update(now);
     if (!title) this.top.update(now);
     if (board) this.board.update(now);
-    if (building) this.bar.update(this.tip.shop);
+    if (building) this.bar.update(this.tip.shops);
     this.panel.update();
-    this.tip.update(!title && !this.bar.explaining, now);
+    this.tip.update(!title && !this.bar.explaining, now, this.bar.sign);
     screens.update();
   }
 }
