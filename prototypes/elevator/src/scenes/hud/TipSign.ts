@@ -5,6 +5,7 @@ import { DEPTH } from '../../ui/theme.ts';
 import { Ui } from '../../ui/widgets.ts';
 import { sized, view, WIDE_COLUMN } from '../layout.ts';
 import type { PlayScene } from '../PlayScene.ts';
+import { FLOORS, MAX_FLOORS } from '../../sim/config.ts';
 import type { FloorKind } from '../../sim/config.ts';
 import type { Run } from '../../sim/sim.ts';
 import { shopsFor } from '../tips.ts';
@@ -15,13 +16,16 @@ type Sign = { x: number; y: number; w?: number; h?: number; text: string | ((run
 const second = (run: Run) => `You have $${run.gold} left.\nBuild a second shop!`;
 /** With no gold for another shop, the way out is selling: a shop that has not fought sells for its full price. */
 const walkers = (run: Run) => (shopsFor('walkers', run).length ? 'No flyers yet. Build a\nshop that hits walkers.' : 'No flyers yet. Sell one\nand build another shop.');
+const mustSell = (run: Run, kind: FloorKind) => run.floors.length >= MAX_FLOORS || run.gold < FLOORS[kind].cost;
+const mover = (run: Run) => (mustSell(run, 'bowling') ? 'Movers wear armor. Sell\none for a Bowling Alley.' : 'Movers wear armor.\nBuild a Bowling Alley.');
+const drone = (run: Run) => (mustSell(run, 'pigeon') ? 'Drones fly. Sell one\nfor a Pigeon Coop.' : 'Drones fly. Build a\nPigeon Coop to hit them.');
 const SIGNS: Record<TipId, Sign> = {
   build: { x: 24, y: 520, text: 'Pick a shop to build your first floor.\nEach one goes on top.', arrow: [142, 598, 'down'] },
   start: { x: 816, y: 520, text: 'Build more if you can afford it,\nthen start the wave.', arrow: [1136, 598, 'down'] },
   ride: { x: 420, y: 636, text: 'Click a floor, or press W and S, to ride.\nIt fires 2.5x faster until its bar runs out.' },
   manage: { x: 24, y: 520, text: 'Click a floor to upgrade, move or sell it.', arrow: [484, 551, 'right'] },
-  mover: { x: 24, y: 520, text: 'Movers wear armor.\nBuild a Bowling Alley.' },
-  drone: { x: 24, y: 520, text: 'Drones fly.\nBuild a Pigeon Coop to hit them.' },
+  mover: { x: 24, y: 520, text: mover },
+  drone: { x: 24, y: 520, text: drone },
   second: { x: 850, y: 520, w: 410, text: second }, // clear of the sign about the shop just bought, which the mouse is still on
   walkers: { x: 24, y: 520, text: walkers },
 };
@@ -31,8 +35,8 @@ const TOUCH_SIGNS: Record<TipId, Sign> = {
   start: { x: 764, y: 482, w: 504, text: 'Add more if you can pay,\nthen start the wave.', arrow: [1136, 596, 'down'] },
   ride: { x: 300, y: 108, w: 680, text: 'Tap a floor below to send the Super.\nIt fires 2.5x faster until its bar runs out.' },
   manage: { x: 24, y: 482, w: 452, text: 'Tap a floor to upgrade,\nmove or sell it.', arrow: [500, 551, 'right'] },
-  mover: { x: 24, y: 482, w: 452, text: 'Movers wear armor.\nBuild a Bowling Alley.' },
-  drone: { x: 24, y: 482, w: 452, text: 'Drones fly. Build a\nPigeon Coop to hit them.' },
+  mover: { x: 24, y: 482, w: 452, text: mover },
+  drone: { x: 24, y: 482, w: 452, text: drone },
   second: { x: 24, y: 482, w: 452, text: second },
   walkers: { x: 24, y: 482, w: 452, text: walkers },
 };
@@ -45,8 +49,8 @@ const wideSigns = (): Record<TipId, Sign> => {
     start: { x, y: 484, w, text: 'Add more shops, then\nstart the wave.', arrow: [view.right - 140, 596, 'down'] },
     ride: { x, y: 108, w, h: 140, text: 'Tap a floor to send the\nSuper. It fires 2.5x faster\nuntil its bar runs out.' },
     manage: { x, y: 484, w, text: 'Tap a floor to upgrade,\nmove or sell it.' },
-    mover: { x, y: 508, w, h: 98, text: 'Movers wear armor.\nBuild a Bowling Alley.' },
-    drone: { x, y: 508, w, h: 98, text: 'Drones fly. Build a\nPigeon Coop to hit them.' },
+    mover: { x, y: 508, w, h: 98, text: mover },
+    drone: { x, y: 508, w, h: 98, text: drone },
     second: { x, y: 508, w, h: 98, text: second },
     walkers: { x, y: 508, w, h: 98, text: walkers },
   };

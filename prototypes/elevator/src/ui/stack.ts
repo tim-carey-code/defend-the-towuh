@@ -1,7 +1,7 @@
 // Which screens are open, top last. No Phaser: the drawing side is src/scenes/Screens.ts.
 // The game stands still whenever this is not empty, so there is no separate paused flag to get out of step.
 export class ScreenStack<Id extends string> {
-  private items: { id: Id; focus: number }[] = [];
+  private items: { id: Id; focus: number; page: number }[] = [];
   /** Goes up on every change, so the drawing side knows when to rebuild. */
   version = 0;
 
@@ -13,10 +13,14 @@ export class ScreenStack<Id extends string> {
   get focus(): number { return this.items.at(-1)?.focus ?? 0; }
   set focus(i: number) { const t = this.items.at(-1); if (t) t.focus = i; }
 
+  /** The page the top screen is on. It outlives a redraw, such as when a phone's browser bars change the size. */
+  get page(): number { return this.items.at(-1)?.page ?? 0; }
+  set page(i: number) { const t = this.items.at(-1); if (t) t.page = i; }
+
   /** Opens a screen over the rest. Opening the one already on top does nothing. */
   open(id: Id): void {
     if (this.top === id) return;
-    this.items.push({ id, focus: 0 });
+    this.items.push({ id, focus: 0, page: 0 });
     this.version++;
   }
   /** Closes the top screen. False when none was open. */
@@ -27,7 +31,7 @@ export class ScreenStack<Id extends string> {
   }
   /** Closes everything, then opens `id` if one is given. */
   reset(id?: Id): void {
-    this.items = id ? [{ id, focus: 0 }] : [];
+    this.items = id ? [{ id, focus: 0, page: 0 }] : [];
     this.version++;
   }
 }

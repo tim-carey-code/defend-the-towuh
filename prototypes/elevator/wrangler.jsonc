@@ -1,7 +1,8 @@
 {
-  // Static files only: Cloudflare serves dist/ as it is. `npm run deploy` tests, builds and uploads.
+  // Cloudflare serves dist/ as it is, except music, which goes through worker/index.ts. `npm run deploy` tests, builds and uploads.
   "name": "defend-the-towuh",
-  "account_id": "a29cb41ff0d447fd74768cf30982be22", // the timcarey1989 account: uploads can go nowhere else
+  "account_id": "a29cb41ff0d447fd74768cf30982be22", // uploads can go nowhere else
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/music/*"] }
 }

@@ -17,7 +17,7 @@ const ART_LINES = [
 function touchCredits({ ui, play, go }: ScreenContext): Built {
   // The list may still be loading when this opens, so it is read again on every render.
   const left = 70, wide = 1140, perPage = 2;
-  let page = 0, pages = 2, waiting = play.music.status === 'loading';
+  let page = play.screens.page, pages = 2, listed = 0;
   let sheet = new Ui(ui.scene, ui.depth);
   ui.panel(30, 6, 1220, 708);
   ui.text(left, 20, 38, 'Credits');
@@ -27,6 +27,9 @@ function touchCredits({ ui, play, go }: ScreenContext): Built {
     sheet = new Ui(ui.scene, ui.depth);
     const { tracks } = play.music, music = Math.ceil(tracks.length / perPage);
     pages = music + 2;
+    listed = tracks.length;
+    if (page >= pages) page = pages - 1;
+    play.screens.page = page;
     label.setText(`Page ${page + 1} of ${pages}`);
     let y = 84;
     const line = (text: string, color: string = COLOR.text) => {
@@ -62,7 +65,7 @@ function touchCredits({ ui, play, go }: ScreenContext): Built {
   return {
     controls: [b(1018, 'Close', () => go.back(), true), b(42, 'Prev', () => turn(-1)), b(270, 'Next', () => turn(1))],
     key: (k) => { if (k !== 'ArrowLeft' && k !== 'ArrowRight') return false; turn(k === 'ArrowRight' ? 1 : -1); return true; },
-    update: () => { if (waiting && play.music.status !== 'loading') { waiting = false; render(); } },
+    update: () => { if (play.music.tracks.length !== listed) render(); }, // the list arrived, perhaps after a retry
     destroy: () => sheet.destroy(),
   };
 }
@@ -74,7 +77,7 @@ export function creditsScreen(c: ScreenContext): Built {
   let tracks = play.music.tracks;
   let pages = Math.ceil(tracks.length / PER_PAGE) + 1; // the last one is sound effects and art
   const left = 84, wide = 1112;
-  let page = 0, sounds = 0, gone = false;
+  let page = play.screens.page, sounds = 0, gone = false;
   let sheet = new Ui(ui.scene, ui.depth);
 
   ui.panel(50, 34, 1180, 652);
@@ -85,6 +88,7 @@ export function creditsScreen(c: ScreenContext): Built {
     tracks = play.music.tracks;
     pages = Math.ceil(tracks.length / PER_PAGE) + 1;
     if (page >= pages) page = pages - 1;
+    play.screens.page = page;
     sheet.destroy();
     sheet = new Ui(ui.scene, ui.depth);
     label.setText(`Page ${page + 1} of ${pages}   (left and right arrows)`);
@@ -122,12 +126,6 @@ export function creditsScreen(c: ScreenContext): Built {
   };
   const turn = (by: number) => { page = (page + by + pages) % pages; render(); };
   render();
-  // Re-draw once the track list arrives, if it was not there yet.
-  const wait = play.music.status === 'loading' ? setInterval(() => {
-    if (play.music.status === 'loading') return;
-    clearInterval(wait);
-    if (!gone) render();
-  }, 250) : undefined;
   void fetch('audio/sfx-credits.json').then((r) => r.json()).then((json: object) => {
     sounds = Object.keys(json).length;
     if (!gone && page === pages - 1) render();
@@ -145,6 +143,7 @@ export function creditsScreen(c: ScreenContext): Built {
       else return false;
       return true;
     },
-    destroy: () => { gone = true; if (wait) clearInterval(wait); sheet.destroy(); },
+    update: () => { if (play.music.tracks !== tracks && play.music.tracks.length !== tracks.length) render(); }, // the list arrived, perhaps after a retry
+    destroy: () => { gone = true; sheet.destroy(); },
   };
 }

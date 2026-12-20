@@ -12,7 +12,8 @@
     "playtest:mobile": "node scripts/mobile.mjs",
     "playtest:touch": "node scripts/touch.mjs",
     "smoke": "node scripts/smoke-build.mjs",
-    "deploy": "npm test && npm run build && npm run smoke && wrangler deploy"
+    "smoke:hosting": "node scripts/smoke-hosting.mjs",
+    "deploy": "npm test && npm run build && npm run smoke && npm run smoke:hosting && wrangler deploy"
   },
   "dependencies": {
     "phaser": "4.3"

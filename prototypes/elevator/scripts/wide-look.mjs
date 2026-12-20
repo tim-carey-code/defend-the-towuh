@@ -63,7 +63,15 @@ try {
     await press('Menu'); assert.equal((await st()).top, 'menu'); await shot('menu');
     await press('Settings'); await tap('hud', 794, 280); // the third step of the music volume bar
     assert.equal(await page.evaluate(() => window.game.scene.getScene('play').music.step), 3); await shot('settings'); await press('Back');
-    await press('Credits'); await shot('credits'); await press('Close');
+    await press('Credits'); await shot('credits');
+    // The browser's bars change the height: Credits stays on its page. A list that arrives late is drawn.
+    const says = (t) => page.waitForFunction((t) => window.game.scene.getScene('hud').children.list.some((o) => o.type === 'Text' && o.visible && o.text.startsWith(t)), t, { timeout: 4000 });
+    await press('Next'); await press('Next'); await says('Page 3 of');
+    await page.setViewportSize({ width: w, height: h + 30 }); await page.waitForTimeout(400); await says('Page 3 of');
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400); await says('Page 3 of');
+    await page.evaluate(() => { const { music } = window.game.scene.getScene('play'); window.list = music.tracks; music.tracks = []; }); await says('Page 2 of 2');
+    await page.evaluate(() => { window.game.scene.getScene('play').music.tracks = window.list; }); await says('Page 2 of'); await page.waitForFunction(() => !window.game.scene.getScene('hud').children.list.some((o) => o.text === 'Page 2 of 2'));
+    await press('Close');
     await press('Restart'); await shot('confirm'); await press('Go back'); await press('Resume');
     await page.evaluate(() => { window.game.scene.getScene('play').speed = 4; });
     // Layout is what is checked here, so the wave is ended instead of played out.
@@ -89,6 +97,9 @@ try {
       const want = kind === 'bowling' ? 'Movers wear' : 'Drones fly';
       assert.ok(await page.evaluate((t) => window.game.scene.getScene('hud').children.list.some((o) => o.type === 'Text' && o.visible && o.text.startsWith(t)), want), `${n} is not up`);
       await shot(n);
+      const gold = await page.evaluate(() => { const { run } = window.game.scene.getScene('play'), g = run.gold; run.gold = 30; return g; });
+      await says(kind === 'bowling' ? 'Movers wear armor. Sell' : 'Drones fly. Sell'); await shot(`${n}-poor`);
+      await page.evaluate((g) => { window.game.scene.getScene('play').run.gold = g; }, gold);
       await page.evaluate(() => { const p = window.game.scene.getScene('play'); p.tips.skip(); p.run.floors.splice(0, 9, ...window.kept); });
     }
     const card = await page.evaluate(() => { const t = window.game.scene.getScene('hud').children.list.find((o) => o.type === 'Text' && o.visible && o.text === 'Pizzeria'); const b = window.game.canvas.getBoundingClientRect(), c = window.game.scene.getScene('hud').cameras.main.worldView; return [b.x + (t.x - c.x) / c.width * b.width, b.y + (t.y - c.y) / c.height * b.height]; });
@@ -110,6 +121,7 @@ try {
     for (const [n, wave, kinds] of [['second', 0, ['pizza']], ['walkers', 0, ['pigeon']], ['sell', 0, ['pigeon', 'pigeon']], ['mover', 2, ['pizza', 'laundry']], ['drone', 3, ['pizza', 'bowling', 'laundry']]]) {
       await p.evaluate(async ([wave, kinds]) => { const s = await import('/src/sim/sim.ts'); const y = window.game.scene.getScene('play'); y.restart(); y.screens.reset(); y.tips.reset(); if (wave) y.run.gold = 400; for (const k of kinds) s.addFloor(y.run, k); y.run.wave = wave; }, [wave, kinds]);
       await p.waitForTimeout(400); await p.screenshot({ path: `${out}/other-${w}-tip-${n}.png` });
+      if (wave) { await p.evaluate(() => { window.game.scene.getScene('play').run.gold = 30; }); await p.waitForTimeout(200); await p.screenshot({ path: `${out}/other-${w}-tip-${n}-poor.png` }); }
     }
     await p.close();
   }
