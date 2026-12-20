@@ -127,21 +127,23 @@ export interface Wave {
 
 // Each wave opens with its new enemy alone, then mixes it with what came before.
 export const WAVES: Wave[] = [
+  // Waves 1 and 2 are packed so that a tower nobody rides in already leaks (about 3 health in wave 1, most of the
+  // wave 2 health bar), while a rider loses almost nothing. Long quiet gaps here let new players miss the elevator.
   {
     clearBonus: 40,
     groups: [
-      { kind: 'goon', count: 5, spacing: 1.6, at: 0, side: -1 },
-      { kind: 'goon', count: 5, spacing: 1.6, at: 11, side: 1 },
-      { kind: 'goon', count: 8, spacing: 0.9, at: 23, side: 0 },
+      { kind: 'goon', count: 8, spacing: 1.0, at: 0, side: -1 },
+      { kind: 'goon', count: 8, spacing: 1.0, at: 7, side: 1 },
+      { kind: 'goon', count: 12, spacing: 0.55, at: 14, side: 0 },
     ],
   },
   {
     clearBonus: 45,
     groups: [
-      { kind: 'scooter', count: 5, spacing: 0.8, at: 0, side: 1 },
-      { kind: 'goon', count: 8, spacing: 1.0, at: 7, side: -1 },
-      { kind: 'scooter', count: 6, spacing: 0.6, at: 16, side: -1 },
-      { kind: 'scooter', count: 10, spacing: 0.5, at: 25, side: 0 },
+      { kind: 'scooter', count: 6, spacing: 0.6, at: 0, side: 1 },
+      { kind: 'goon', count: 10, spacing: 0.75, at: 5, side: -1 },
+      { kind: 'scooter', count: 8, spacing: 0.45, at: 12, side: -1 },
+      { kind: 'scooter', count: 12, spacing: 0.4, at: 19, side: 0 },
     ],
   },
   {

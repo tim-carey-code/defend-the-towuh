@@ -11,6 +11,7 @@
     "playtest": "node scripts/playtest.mjs",
     "playtest:mobile": "node scripts/mobile.mjs",
     "playtest:touch": "node scripts/touch.mjs",
+    "gate": "node scripts/gate.mjs",
     "smoke": "node scripts/smoke-build.mjs",
     "smoke:hosting": "node scripts/smoke-hosting.mjs",
     "deploy": "npm test && npm run build && npm run smoke && npm run smoke:hosting && wrangler deploy"
