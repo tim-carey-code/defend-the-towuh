@@ -10,7 +10,7 @@ Several Claude Code sessions may work on this repo at the same time. Each job ha
 | `defend-the-towuh-phone` | `feature/phone-layout` | Phone, touch, hosting and tips (PR #2) |
 | `defend-the-towuh-<job>` | `feature/<job>` | Any other job |
 
-- One session per folder, one branch per folder. For a new job, run `git worktree add ../defend-the-towuh-<job> -b feature/<job> <base>`, then `npm install` in `prototypes/elevator`. Add a row above.
+- One session per folder, one branch per folder. For a new job, run `git worktree add ../defend-the-towuh-<job> -b feature/<job> <base>`, then `npm install` in `game`. Add a row above.
 - Before editing, run `git status` and `git worktree list`. Changes you did not make belong to someone else: ask first.
 - Never edit, switch, stash or clean another session's folder. Leave worktrees under `/tmp` alone.
 - Give each folder its own dev server port with `--strictPort`: 5173 for `defend-the-towuh`, 5174 for `defend-the-towuh-phone`, then 5175 and up.

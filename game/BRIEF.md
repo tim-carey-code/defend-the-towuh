@@ -1,6 +1,6 @@
 # Floored: the elevator game
 
-The prototype below answered its question well enough in simulation to be built out (code kept, not rewritten: the rules in `src/sim` are separate from the screen, tested, and tuned as data). Its original record follows the release notes.
+The prototype below answered its question well enough to be built out, and the finished game now lives in `game/` (code kept, not rewritten: the rules in `src/sim` are separate from the screen, tested, and tuned as data). Its original record follows the release notes.
 
 ## Release candidate results (2026-12-20)
 

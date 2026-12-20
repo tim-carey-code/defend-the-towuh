@@ -2,14 +2,14 @@
 
 A tower defense game about one Brooklyn high-rise, built floor by floor. You are the Super: ride the elevator to the floor that matters right now and overcharge it while pizza, laundry, bowling and pigeon floors hold off the street.
 
-**Status:** release candidate, not yet published. A free browser game with three ways to play: a 15-wave **campaign** (three bosses, a tower that grows to nine floors, two shops that unlock along the way, Normal and Hard), an **endless** mode, and the original five-wave **classic**. Progress is saved in the browser. Automated players measure balance and bugs; whether riding the elevator is *fun* has not been tested by a person (see `prototypes/elevator/PLAYTEST.md`).
+**Status:** release candidate, not yet published. A free browser game with three ways to play: a 15-wave **campaign** (three bosses, a tower that grows to nine floors, two shops that unlock along the way, Normal and Hard), an **endless** mode, and the original five-wave **classic**. Progress is saved in the browser. Automated players measure balance and bugs; whether riding the elevator is *fun* has not been tested by a person (see `game/PLAYTEST.md`).
 
 ## Play it
 
 Needs Node.js.
 
 ```sh
-cd prototypes/elevator
+cd game
 npm install
 npm run dev        # http://127.0.0.1:5173
 ```
@@ -18,7 +18,7 @@ Controls: `1` to `6` (or a click on a card) build a floor, click a floor between
 
 ## Develop
 
-All commands run in `prototypes/elevator`.
+All commands run in `game`.
 
 | Command | What it does |
 | --- | --- |
@@ -46,8 +46,8 @@ The game is static files plus one small Cloudflare Worker that serves the music 
 
 ## Credits and licences
 
-Music is free-licensed (CC0 and CC BY), sound effects are AI-generated with Stable Audio 3 Small-SFX, and the font is Jersey 10 (SIL OFL). Full attributions, which CC BY requires to appear in the game and on any store page, are in [`prototypes/elevator/CREDITS.md`](prototypes/elevator/CREDITS.md).
+Music is free-licensed (CC0 and CC BY), sound effects are AI-generated with Stable Audio 3 Small-SFX, and the font is Jersey 10 (SIL OFL). Full attributions, which CC BY requires to appear in the game and on any store page, are in [`game/CREDITS.md`](game/CREDITS.md).
 
-The source code (TypeScript, JavaScript and config under `prototypes/elevator/`) is MIT licensed: see [`LICENSE-CODE`](LICENSE-CODE).
+The source code (TypeScript, JavaScript and config under `game/`) is MIT licensed: see [`LICENSE-CODE`](LICENSE-CODE).
 
 Everything else is **not** under that licence and stays all rights reserved: the pixel art (`art/pixel/`, `public/art/`), the sound effects, and the game's name and design. The music and font keep their own licences, listed in `CREDITS.md`.

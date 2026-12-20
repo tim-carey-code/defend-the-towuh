@@ -10,7 +10,7 @@ const SFX_LINES = [
 const ART_LINES = [
   'Pixel art: sprites drawn as text files and built into PNG sheets by this project\'s own build script; they stay editable in Pixelorama.',
   'Font: Jersey 10, copyright 2023 The Soft Type Project Authors, SIL Open Font License 1.1.',
-  'Everything else (code, layout, design): this prototype.',
+  'Everything else (code, layout, design): made for Floored.',
 ];
 
 /** Bigger text that wraps instead of being cut, so two tracks to a page. */

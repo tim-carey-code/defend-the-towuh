@@ -13,12 +13,13 @@
 - 20 new sound effects, 11 new sprites (two floors, four enemies, icons, cards, a shot). Reduce motion setting; the mixed-up pigeon sound option was removed.
 
 **Under the hood**
+- The game moved from `prototypes/elevator/` to `game/`, and the npm package is now `floored`: it is past being a prototype.
 - Modes, difficulty, bosses, regeneration, slow and support floors are rules in `src/sim`, with tests; simulated players (`src/sim/bots.ts`) drive two balance gates.
 - Saves are versioned and migrate the old best-run record; a corrupt save starts fresh.
 - Public page: no longer hidden from search, real title, description and sharing tags.
 
 **Known limits**
-- Nobody has played it. The balance gates and playtests are automated, and the 20 new sounds, the new art and the names are unheard and unreviewed by the owner (see `prototypes/elevator/TASTE-REVIEW.md`).
+- Only the owner has played it so far: no outside playtest yet. The balance gates and playtests are automated. The new art, sounds and names were approved by the owner (see `game/TASTE-REVIEW.md`).
 - Only one new regular enemy was added (the plan allowed 3 or 4), besides the three bosses.
 - Phone checks are Chromium emulation, not a real iPhone.
 - Sharing previews need an image at an absolute address; add `og:image` once the final domain is known.
