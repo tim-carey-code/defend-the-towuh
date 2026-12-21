@@ -3,9 +3,10 @@ import { fit } from '../../ui/widgets.ts';
 import type { Built, ScreenContext } from '../Screens.ts';
 import { BUILD } from '../../ui/build.ts';
 import { COLOR } from '../../ui/theme.ts';
+import { kindsFor } from '../../sim/config.ts';
 
-const KEYS: [string, string][] = [
-  ['Esc', 'this menu'], ['W  S', 'ride the elevator'], ['1 to 6', 'build a floor'], ['Space', 'start the wave'], ['Enter', 'floor panel, between waves'],
+const keys = (shops: number): [string, string][] => [
+  ['Esc', 'this menu'], ['W  S', 'ride the elevator'], [`1 to ${shops}`, 'build a floor'], ['Space', 'start the wave'], ['Enter', 'floor panel, between waves'],
   ['U  X', 'upgrade, sell'], ['E  Q', 'move floor up, down'], ['F  R', 'speed, restart'], ['G', 'call the next wave early'],
   ['B  N', 'music back, next'], ['T  [  ]', 'music on or off, volume'], ['M  C', 'mute everything, credits'],
 ];
@@ -23,7 +24,8 @@ function touchMenu({ ui, play, go }: ScreenContext): Built {
   const m = (i: number, icon: 'prev' | 'pause' | 'next', onClick: () => void) => ui.button({ x: 650 + i * 160, y: 186, w: 150, h: 108, icon, onClick });
   const prev = m(0, 'prev', () => music.back()), onOff = m(1, 'pause', () => music.toggle()), next = m(2, 'next', () => music.skip());
   const mute = ui.button({ x: 650, y: 340, w: 470, h: 108, size: sized(28, 36), onClick: () => sfx.toggleMute() });
-  ui.text(650, 668, sized(18, 28), `Build ${BUILD}`, { body: true, oy: 0.5, color: COLOR.dim });
+  // The build hash is for playtests: a public build should not show it.
+  ui.text(650, 668, sized(18, 28), import.meta.env.DEV ? `Build ${BUILD}` : '', { body: true, oy: 0.5, color: COLOR.dim });
   const update = () => {
     const has = music.status === 'ready', { track } = music;
     fit(song, !has ? 'No music installed' : !music.enabled ? 'Music off' : track?.title ?? 'Music ready', 470);
@@ -46,12 +48,12 @@ function touchMenu({ ui, play, go }: ScreenContext): Built {
 export function menuScreen(c: ScreenContext): Built {
   if (c.touch) return touchMenu(c);
   const { ui, go } = c;
-  ui.panel(260, 110, 760, 460);
+  ui.panel(260, 110, 760, 490); // tall enough for all twelve key rows
   ui.text(300, 136, 34, 'Paused');
   const b = (i: number, text: string, onClick: () => void) =>
     ui.button({ x: 300, y: 200 + i * 60, w: 260, h: 48, size: 20, text, color: i === 0 ? 'green' : 'purple', onClick });
   ui.text(620, 146, 22, 'Keys', { color: COLOR.gold });
-  KEYS.forEach(([k, what], i) => {
+  keys(kindsFor(c.play.run.mode, c.play.run.wave).length).forEach(([k, what], i) => {
     ui.text(620, 196 + i * 32, 18, k, { color: COLOR.gold });
     ui.text(720, 197 + i * 32, 16, what, { body: true });
   });

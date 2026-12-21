@@ -38,6 +38,8 @@ export const floorButton = (i: number, count: number) => {
 };
 export const AIR_Y = 300;
 export const TOP_OF_TOWER = GROUND - TALLEST_TOWER * FLOOR_H;
+/** Height of the roof art over the top floor: water tower, aerials and all. */
+export const ROOF_H = 104;
 
 /** Centre line of a floor. Works for fractions, so the elevator can use it too. */
 export const floorY = (level: number) => GROUND - FLOOR_H * (level + 0.5);

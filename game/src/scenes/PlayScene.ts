@@ -14,7 +14,7 @@ import { MusicPlayer } from '../music/player.ts';
 import { animFrame, ART, artSprite, FLOOR_SLOTS, loadArt, pixelBolt, PX, snap } from '../art/index.ts';
 import type { ArtKey } from '../art/index.ts';
 import { SIGN } from '../ui/theme.ts';
-import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, SHAFT_W, TOP_OF_TOWER, TOWER_L, TOWER_R, TOWER_W, sized, view, W, wallX, WORLD } from './layout.ts';
+import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, ROOF_H, SHAFT_W, TOP_OF_TOWER, TOWER_L, TOWER_R, TOWER_W, sized, view, W, wallX, WORLD } from './layout.ts';
 
 const PLATE = { x: 6, y: 2, w: 168, h: 26 }; // shop name on a wide phone, from the floor's top left corner
 
@@ -130,6 +130,7 @@ export class PlayScene extends Phaser.Scene {
   /**
    * The wide phone layout looks closer at the tower. A tall tower (the campaign grows to nine floors) is shown from
    * further away so all of it stays on screen: the ground stays where it is and the roof comes down.
+   * The fit includes the roof itself (water tower and all), which is taller than a floor.
    */
   fitCamera(): void {
     const cam = this.cameras?.main;
@@ -137,12 +138,19 @@ export class PlayScene extends Phaser.Scene {
     const cap = this.run?.maxFloors ?? 6;
     if (cap > this.fittedCap && this.fittedCap !== 0) this.sfx?.play('tower_grows');
     this.fittedCap = cap;
-    const far = Math.min(1, (view.wide ? 500 : 450) / (cap * FLOOR_H)); // 1 for up to six floors
+    // A little sky must stay visible over the roof top: eight pixels of it.
+    const roofTop = GROUND - cap * FLOOR_H - ROOF_H;
+    const fits = Math.min(1, 604 / (612 - roofTop)); // the desktop fit, which keeps the pavement in view
+    const far = Math.min((view.wide ? 500 : 450) / (cap * FLOOR_H), fits); // 1 for up to six floors
     if (view.wide) {
-      const zoom = WORLD.zoom * far;
+      const zoom = Math.min(WORLD.zoom * far, (720 - 16) / (624 - roofTop));
       cam.setSize(view.w * view.k, 720 * view.k).setZoom(zoom * view.k).centerOn(W / 2, 624 - 360 / zoom);
       for (const label of this.labels) label.setResolution(view.k * zoom);
-    } else cam.setZoom(far).centerOn(W / 2, GROUND - (GROUND - 360) / far);
+    } else {
+      cam.setZoom(far).centerOn(W / 2, GROUND - (GROUND - 360) / far);
+      // A tall tower is drawn smaller: keep the floor names readable by undoing the camera on them.
+      for (const label of this.labels) label.setFontSize(Math.round(13 / far)).setResolution(Math.max(1, Math.round(1 / far)));
+    }
   }
 
   private art(key: ArtKey, x: number, y: number, depth: number): Sprite {
@@ -315,11 +323,20 @@ export class PlayScene extends Phaser.Scene {
     const label = this.add.text(x, y, text, {
       fontFamily: FONT, fontSize: `${isTouchUi() ? Math.max(size, sized(24, 28)) : size}px`, resolution: view.wide ? view.k * WORLD.zoom : 1, fontStyle: 'bold', color, stroke: '#14101f', strokeThickness: size > 20 ? 6 : 4,
     }).setOrigin(0.5).setDepth(D.text);
+    // Big banner text sits over the tower roof: a dark pill keeps it readable.
+    let back: Phaser.GameObjects.Graphics | undefined;
+    if (size > 30) {
+      back = this.add.graphics().setDepth(D.text - 1);
+      const pad = 18;
+      // Drawn around the object's own origin, so the rise moves the pill with the words.
+      back.fillStyle(0x14101f, 0.62).fillRoundedRect(-label.width / 2 - pad, -label.height / 2 - 8, label.width + pad * 2, label.height + 16, 10);
+    }
     const c = coin ? this.art('coin', x - label.width / 2 - 10, y, D.text) : undefined;
     this.addFx(time, (t) => {
       label.setY(y - rise * t).setAlpha(Math.min(1, 2 - 2 * t));
+      back?.setPosition(x, y - rise * t).setAlpha(label.alpha);
       c?.setY(snap(y - rise * t)).setAlpha(label.alpha).setFrame(animFrame('coin', t * time));
-    }, c ? [label, c] : [label]);
+    }, back ? [back, label, ...(c ? [c] : [])] : c ? [label, c] : [label]);
   }
 
   /** Things the player must notice when shopping opens: a new shop on offer, a taller tower allowed. */

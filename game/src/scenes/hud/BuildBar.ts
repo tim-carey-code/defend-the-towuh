@@ -163,7 +163,7 @@ export class BuildBar {
     if (g.many) {
       const parts = [
         ui.add(ui.slice(`ui_card_${kind}`, x, y, w, h, 0), 0), ui.art(`icon_${kind}`, x + 30, y + 54),
-        ui.text(x + 60, y + 24, 12, String(i + 1), { color: COLOR.dim }), ui.text(x + 72, y + 20, 15, name),
+        ui.text(x + 60, y + 24, 12, String(i + 1), { color: COLOR.dim }), ui.text(x + 62, y + 20, 15, name),
         ui.text(x + 60, y + 43, 19, `$${cost}`, { color: COLOR.gold }),
       ];
       return { kind, ring, parts, why: ui.text(x + 60, y + 67, 14, '', { body: true }) };
@@ -184,11 +184,13 @@ export class BuildBar {
     if (this.touch) this.over = this.press && performance.now() - this.press.at >= HOLD_MS ? this.press.i : -1;
     this.cards.forEach((c, i) => {
       const short = FLOORS[c.kind].cost - run.gold;
-      const why = full ? (this.kinds.length > 4 ? 'Tower full' : 'Full: sell a floor') : short > 0 ? `Need $${short} more` : '';
+      // The compact cards of five or six shops are narrow: shorter words, and the shop's trait when it is affordable.
+      const compact = this.kinds.length > 4;
+      const why = full ? (compact ? 'Tower full' : 'Full: sell a floor') : short > 0 ? compact ? `$${short} short` : `Need $${short} more` : '';
       const settling = this.touch && !this.play.shopSettled;
       c.parts.forEach((p, n) => p.setAlpha(settling ? 0.4 : !why ? 1 : view.wide ? (n === 0 ? 0.9 : n === 1 ? 0.4 : 1) : n === 0 ? 0.8 : 0.7));
       if (this.touch) c.why.setText(full ? 'Full' : short > 0 ? `$${short} short` : TRAIT[c.kind]).setColor(full ? '#ffb86b' : short > 0 ? COLOR.bad : COLOR.text);
-      else c.why.setText(why).setColor(full ? '#ffb86b' : COLOR.dim);
+      else c.why.setText(compact && !why ? TRAIT[c.kind] : why).setColor(full ? '#ffb86b' : short > 0 ? COLOR.bad : COLOR.dim);
       c.ring.setVisible(!settling && (wanted.includes(c.kind) || (this.over === i && !why)));
     });
     // What the shop under the pointer would do on the floor it would get.

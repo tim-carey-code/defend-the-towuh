@@ -12,6 +12,8 @@ import { canBuildMore, shopsFor } from '../tips.ts';
 import type { TipId } from '../tips.ts';
 
 const W = 440, H = 62;
+/** Where the touch mid-build tips sit: the free column right of the tower, matching the floor panel. */
+const TOUCH_TIP_X = 772, TOUCH_TIP_W = 496;
 type Sign = { x: number; y: number; w?: number; h?: number; text: string | ((run: Run) => string); arrow?: [number, number, 'down' | 'right'] };
 /** The tip before the first wave: suggests more shops only if one can be bought. */
 const start = (more: string, none: string) => (run: Run) => (canBuildMore(run) ? more : none);
@@ -33,14 +35,18 @@ const SIGNS: Record<TipId, Sign> = {
 };
 
 const TOUCH_SIGNS: Record<TipId, Sign> = {
+  // The right column, where the touch floor panel sits when it is up: mid-build tips must clear
+  // the wave board on the left, which grows taller as the campaign goes on.
   build: { x: 24, y: 482, w: 494, text: 'Tap a shop to build a floor.\nHold one to read about it.', arrow: [142, 596, 'down'] },
-  start: { x: 764, y: 482, w: 504, text: start('Add more if you can pay,\nthen start the wave.', 'No gold for another shop.\nStart the wave!'), arrow: [1136, 596, 'down'] },
+  start: { x: TOUCH_TIP_X, y: 482, w: TOUCH_TIP_W, text: start('Add more if you can pay,\nthen start the wave.', 'No gold for another shop.\nStart the wave!'), arrow: [1136, 596, 'down'] },
   ride: { x: 300, y: 108, w: 680, text: 'Tap a floor below to send the Super.\nIt fires 2.5x faster until its bar runs out.' },
-  manage: { x: 24, y: 482, w: 452, text: 'Tap a floor to upgrade,\nmove or sell it.', arrow: [500, 551, 'right'] },
-  mover: { x: 24, y: 482, w: 452, text: mover },
-  drone: { x: 24, y: 482, w: 452, text: drone },
-  second: { x: 24, y: 482, w: 452, text: second },
-  walkers: { x: 24, y: 482, w: 452, text: walkers },
+  // Mid-build tips live on the right, beside the tower: the "Coming next" board on the left grows
+  // with the wave list and would be covered (a tablet shows waves 1 to 15).
+  manage: { x: TOUCH_TIP_X, y: 482, w: TOUCH_TIP_W, text: 'Tap a floor to upgrade,\nmove or sell it.' },
+  mover: { x: TOUCH_TIP_X, y: 482, w: TOUCH_TIP_W, text: mover },
+  drone: { x: TOUCH_TIP_X, y: 482, w: TOUCH_TIP_W, text: drone },
+  second: { x: TOUCH_TIP_X, y: 482, w: TOUCH_TIP_W, text: second },
+  walkers: { x: TOUCH_TIP_X, y: 482, w: TOUCH_TIP_W, text: walkers },
 };
 
 /** Made when shown, because the right edge depends on the phone. */
