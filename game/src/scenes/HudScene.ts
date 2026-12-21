@@ -14,6 +14,7 @@ import { WaveBoard } from './hud/WaveBoard.ts';
 import { H, view, W } from './layout.ts';
 import { isTouchUi } from '../ui/device.ts';
 import type { PlayScene } from './PlayScene.ts';
+import { settleRun } from './progressStore.ts';
 import { Screens } from './Screens.ts';
 
 const END_DELAY = 900; // let the last hit be seen before the results cover it
@@ -86,7 +87,7 @@ export class HudScene extends Phaser.Scene {
     const { run } = play;
     const now = performance.now();
     if (run.phase === 'won' || run.phase === 'lost') {
-      if (this.over?.run !== run) this.over = { run, at: now };
+      if (this.over?.run !== run) { this.over = { run, at: now }; settleRun(run); } // saved now: the results come up a moment later
       else if (!screens.top && now - this.over.at > END_DELAY) screens.open('end');
     }
     const title = play.screens.has('title');

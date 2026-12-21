@@ -1,4 +1,4 @@
-// The best run so far. Pure: the end screen loads and saves it.
+// The best run so far in the five-wave game. Pure: progressStore.ts loads and saves it.
 import { ENEMIES } from './sim/config.ts';
 import type { EnemyKind } from './sim/config.ts';
 import type { Run } from './sim/sim.ts';

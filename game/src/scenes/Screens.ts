@@ -2,7 +2,7 @@
 // A screen's objects are made when it comes to the top and destroyed when it is covered or closed.
 import Phaser from 'phaser';
 import type { Difficulty, Mode } from '../sim/config.ts';
-import { saveRun } from './progressStore.ts';
+import { saveRun, settleRun } from './progressStore.ts';
 import { isTouchUi } from '../ui/device.ts';
 import { DEPTH } from '../ui/theme.ts';
 import { Ui } from '../ui/widgets.ts';
@@ -62,13 +62,17 @@ export class Screens {
   open(id: ScreenId): void { if (!this.top && id !== 'end' && this.finished) return; this.play.screens.open(id); this.sync(); }
   back(): void { if (this.top && !STAYS.has(this.top)) { this.play.screens.back(); this.sync(); } }
   start(): void { this.play.screens.reset(); this.sync(); }
-  /** A campaign or endless run that is left half way still records how far it got. */
-  private bankProgress(): void { if (this.underway && this.play.run.mode !== 'classic') saveRun(this.play.run); }
+  /** A campaign or endless run that is left half way still records how far it got, and a run that has ended is saved without waiting for the results. */
+  private bankProgress(): void {
+    const { run } = this.play;
+    if (this.finished) settleRun(run);
+    else if (this.underway && run.mode !== 'classic') saveRun(run);
+  }
   restart(): void { this.bankProgress(); this.play.restart(); this.start(); }
   /** Starts a new run in the chosen mode. */
   begin(setup: { mode: Mode; difficulty: Difficulty }): void { this.bankProgress(); this.play.restart(setup); this.start(); }
   toTitle(): void { this.bankProgress(); this.play.restart(); this.play.screens.reset('title'); this.sync(); }
-  /** Ignored between the end of a run and its results: the best run is only saved once they show. */
+  /** Ignored between the end of a run and its results, so a key pressed in the last fight does not skip them. */
   askRestart(): void { if (!this.top && this.finished) return; if (this.underway) this.open('restart'); else this.restart(); }
   askQuit(): void { if (this.underway) this.open('quit'); else this.toTitle(); }
 

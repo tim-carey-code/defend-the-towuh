@@ -7,8 +7,6 @@ Several Claude Code sessions may work on this repo at the same time. Each job ha
 | Folder | Branch | Job |
 | --- | --- | --- |
 | `defend-the-towuh` | `feature/release-prep` | Release prep: post-merge review fixes, playtest recorder, polish, release docs. Dev port 5173 |
-| `defend-the-towuh-m3` | `feature/m3-new-content` | PR #3, merged 2026-12-21. Its last review fixes are in `feature/release-prep`; remove once that merges |
-| `defend-the-towuh-ui-cleanup` | `feature/ui-cleanup` | PR #4, merged 2026-12-21. Its last review fixes are in `feature/release-prep`; remove once that merges |
 | `defend-the-towuh-<job>` | `feature/<job>` | Any other job |
 
 - One session per folder, one branch per folder. For a new job, run `git worktree add ../defend-the-towuh-<job> -b feature/<job> <base>`, then `npm install` in `game`. Add a row above.
