@@ -1,0 +1,552 @@
+# Floor modules, 110x33 art pixels. Frame 0 is normal, frames 1 and 2 loop while overcharged.
+# Kept clear by every room: sign x4-58 y2-11, charge slot x4-85 y28-31, shaft x88-107.
+part flue
+4554
+4554
+4554
+4554
+part oven
+......CCCCCCCCC......
+....CCC7CCCCC7CCC....
+...C7CCCCC7CCCCC7C...
+..CCCCC7CCCCCC7CCCC..
+.CC7CCCCCCCCCCCCC7CC.
+.CCCCCccccccccCCCCCC.
+CCC7Ccc000000ccCC7CCC
+CCCCcc00000000ccCCCCC
+C7CCc0000000000cCCC7C
+CCCCc0000000000cC7CCC
+CCC7c0000000000cCCCCC
+555555555555555555555
+444444444444444444444
+.CCC7CCCCCC7CCCCC7CC.
+.C7CCCCC7CCCCCC7CCCC.
+.cccccccccccccccccc.
+part fireA
+...i......
+.g.ig..i..
+.gijgi.ig.
+egijjggige
+part fireB
+......i...
+..i..gi.g.
+.igigiji.g
+eggijjjgge
+part chef
+..bbbbb....
+.bbbbbbb...
+.bbbbbbb...
+..a5b5a....
+..KK0K0....
+..KKKKKK...
+..K2222....
+.bbKKKb....
+bbbbbbbb...
+bbbbbbbbKK.
+abbbbbKKK..
+.bbbbbb....
+.88888.....
+.88.88.....
+.22.22.....
+part peel
+hhhhhhhhhb
+part pie
+..fffff..
+.fiieiif.
+fieiiiief
+fiiieiiif
+.fiiiief.
+..fffff..
+part counter
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+5bbeebbeebbeebbeebbeebbeebbeebbeebb55
+5bbeebbeebbeebbeebbeebbeebbeebbeebb55
+5eebbeebbeebbeebbeebbeebbeebbeebbee55
+5eebbeebbeebbeebbeebbeebbeebbeebbee55
+5bbeebbeebbeebbeebbeebbeebbeebbeebb55
+5bbeebbeebbeebbeebbeebbeebbeebbeebb55
+2222222222222222222222222222222222222
+part boxes
+aaaaaaaaaa
+bbbbbbbbbb
+aaaaaaaaaa
+bbbbeebbbb
+aaaaaaaaaa
+part washer
+abbbbbbbbbba
+ab999bbbeiba
+ab88888888ba
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+ab88888888ba
+9aaaaaaaaaa9
+999999999999
+.22......22.
+part dryer
+abbbbbbeibba
+a888888888ba
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+a8........8a
+a8888888888a
+999999999999
+part drum
+8kkkkkk8
+kkkkkkkk
+kkkkkkkk
+kkkmmkkk
+mmmmmmmm
+mmmeemmm
+kmmmmmmk
+8kllllk8
+part drumA
+8kkkkkk8
+kkkkkkkk
+kkkkkeek
+mmkkkeem
+mmmmmmmm
+mmmmmmmm
+kmmmmmmk
+8kllllk8
+part drumB
+8kkkkkk8
+keekkkkk
+keekkkkk
+mkkkkkmm
+mmmmmmmm
+mmmmmmmm
+kmmmmmmk
+8kllllk8
+part basket
+..vvbbii..
+.vvbbiimm.
+9999999999
+a9a9a9a9a9
+9a9a9a9a9a
+a9a9a9a9a9
+.99999999.
+part pin
+..bb..
+.bbba.
+.bbba.
+..ee..
+..ba..
+..ee..
+.bbba.
+bbbbba
+bbbbba
+bbbbba
+bbbbba
+.bbba.
+.bbaa.
+part ball
+..vvv..
+.vbvvv.
+vbvvvvv
+vvvvvvu
+vvvvvvu
+.vvvuu.
+..uuu..
+part bigball
+...mmmm...
+.mmnnmmmm.
+.mnnmm0mm.
+mmnmm0m0mm
+mmmmmmmmml
+mmmmmmmmml
+mmmmmmmmll
+.mmmmmmll.
+.lmmmmlll.
+...llll...
+part rack
+9..........................9
+99999999999999999999999999999
+9..........................9
+part star
+....i....
+....i....
+...iii...
+iiiiiiiii
+..iiiii..
+..ii.ii..
+.ii...ii.
+part chevrons
+i...i...i
+.i...i...
+..i...i..
+.i...i...
+i...i...i
+part pigeon
+.......aaa..
+......aa0aa.
+......aaaagg
+......srsa..
+.....ppssa..
+999999aaaa..
+.9889aaaaaa.
+..9998aaaaa.
+88.999aaaa..
+....9aaa....
+.....e.e....
+part nest
+hhhhhhhhhhhhhhhhh
+ffffffffffffffffC
+ff0000000000000fC
+f000000000000000C
+f000000000000000C
+f000000000000000C
+f000000000000000C
+f000000000000000C
+f000000000000000C
+f000000000000000C
+f000000000000000C
+f00h0hh0hh0h0h00C
+fhhihhihhihhihhhC
+ffffffffffffffffC
+CCCCCCCCCCCCCCCCC
+part perch
+hhhhhhhhhhhhhhhhhhhhhhhh
+CCCCCCCCCCCCCCCCCCCCCCCC
+part feather
+b.
+ab
+.a
+part seed
+...hhh....
+..hiiih...
+.hhhhhhh..
+hbbbbbbhh.
+hbbssbbhh.
+hbbssbbhh.
+hhhhhhhhf.
+.ffffffff.
+
+sprite floor_pizza size=110x33 fps=8 origin=0,0
+frame gen.room@0,0:pizza flue@70,1 oven@63,11 fireA@68,18 boxes@4,14 counter@7,19 pie@17,13 pie@30,13 chef@46,12:o peel@55,21
+frame gen.room@0,0:pizza+lit flue@70,1:m=56 oven@63,11 fireA@68,17 fireB@68,18 counter@7,19 pie@17,12 pie@30,13 chef@46,12:o peel@55,21
+frame gen.room@0,0:pizza+lit flue@70,1:m=56 oven@63,11 fireB@68,17 fireA@68,18 counter@7,19 pie@17,13 pie@30,12 chef@46,11:o peel@55,20
+
+sprite floor_laundry size=110x33 fps=8 origin=0,0
+frame gen.room@0,0:laundry drum@6,15 washer@4,12 drum@20,15 washer@18,12 drum@34,15 washer@32,12 basket@46,20 drum@62,5 dryer@60,3 drum@75,5 dryer@73,3 drum@62,17 dryer@60,15 drum@75,17 dryer@73,15
+frame gen.room@0,0:laundry+lit drumA@6,15 washer@4,12 drumB@20,15 washer@18,12 drumA@34,15 washer@32,12 basket@46,20 drumB@62,5 dryer@60,3 drumA@75,5 dryer@73,3 drumB@62,17 dryer@60,15 drumA@75,17 dryer@73,15
+frame gen.room@0,0:laundry+lit drumB@6,14 washer@4,11 drumA@20,15 washer@18,12 drumB@34,14 washer@32,11 basket@46,20 drumA@62,5 dryer@60,3 drumB@75,5 dryer@73,3 drumA@62,17 dryer@60,15 drumB@75,17 dryer@73,15
+
+sprite floor_bowling size=110x33 fps=8 origin=0,0
+frame gen.room@0,0:bowling gen.lane@30,12 ball@4,13 ball@12,13:m=vm+ul ball@20,13:m=vs+ur rack@3,20 ball@4,20:m=vg+uf ball@12,20:m=ve+ud ball@20,20:m=vi+uh star@68,2 pin@61,13 pin@73,13 pin@67,13 pin@79,13 bigball@38,15
+frame gen.room@0,0:bowling+lit gen.lane@30,12 ball@4,13 ball@12,13:m=vm+ul ball@20,13:m=vs+ur rack@3,20 ball@4,20:m=vg+uf ball@12,20:m=ve+ud ball@20,20:m=vi+uh star@68,2:m=ij pin@61,13 pin@73,13 pin@67,13 pin@79,13 bigball@44,15
+frame gen.room@0,0:bowling+lit gen.lane@30,12 ball@4,13 ball@12,13:m=vm+ul ball@20,13:m=vs+ur rack@3,20 ball@4,20:m=vg+uf ball@12,20:m=ve+ud ball@20,20:m=vi+uh star@68,2 pin@61,12 pin@73,12 pin@67,13 pin@79,12 bigball@50,15:r1
+
+sprite floor_pigeon size=110x33 fps=6 origin=0,0
+frame gen.room@0,0:pigeon nest@4,12:m=fr+C2+hs pigeon@6,14 nest@21,12:m=fr+C2+hs pigeon@23,14 nest@38,12:m=fr+C2+hs pigeon@40,14:h gen.window@58,2 perch@60,14 pigeon@61,3 pigeon@73,3:h seed@61,19 pigeon@73,16
+frame gen.room@0,0:pigeon+lit nest@4,12:m=0r+fs+Cr+hi pigeon@6,13 nest@21,12:m=0r+fs+Cr+hi pigeon@23,14 nest@38,12:m=0r+fs+Cr+hi pigeon@40,13:h gen.window@58,2:lit perch@60,14 pigeon@61,2 pigeon@73,3:h seed@61,19 pigeon@73,15 feather@56,14
+frame gen.room@0,0:pigeon+lit nest@4,12:m=0r+fs+Cr+hi pigeon@6,14 nest@21,12:m=0r+fs+Cr+hi pigeon@23,13 nest@38,12:m=0r+fs+Cr+hi pigeon@40,14:h gen.window@58,2:lit perch@60,14 pigeon@61,3 pigeon@73,2:h seed@61,19 pigeon@73,16 feather@55,17
+
+# BEGIN m3 (generated by hand-run script; edit freely)
+# Cold Storage and Gym floors. Pieces are cropped to their bounding box.
+sprite floor_freezer size=110x33 fps=8 origin=0,0
+part shelfA
+.b...b....b...b..
+8bbb.........jjj8
+8nnn.ggg.nnn.ggg8
+8nnn.eee.mmm.ggg8
+8nn9.ee9.mm9.gg98
+aaaaaaaaaaaaaaaaa
+99999999999999999
+8...............8
+8........mmm....8
+8jjj.bbb.lll.ggg8
+8vvv.nnn.lll.eee8
+8vv9.nn9.ll9.ee98
+aaaaaaaaaaaaaaaaa
+part shelfB
+.b...b....b...b..
+8nnn.........mmm8
+8mmm.jjj.bbb.lll8
+8mmm.vvv.nnn.lll8
+8mm9.vv9.nn9.ll98
+aaaaaaaaaaaaaaaaa
+99999999999999999
+8...............8
+8........bbb....8
+8jjj.ggg.nnn.nnn8
+8ggg.eee.nnn.mmm8
+8gg9.ee9.nn9.mm98
+aaaaaaaaaaaaaaaaa
+part shelfC
+.b...b....b...b..
+8ggg.........jjj8
+8eee.bbb.mmm.vvv8
+8eee.nnn.lll.vvv8
+8ee9.nn9.ll9.vv98
+aaaaaaaaaaaaaaaaa
+99999999999999999
+8...............8
+8........jjj....8
+8bbb.nnn.ggg.mmm8
+8nnn.mmm.ggg.lll8
+8nn9.mm9.gg9.ll98
+aaaaaaaaaaaaaaaaa
+part icicles
+nn.nn.nn.nn.nn.nn.nn.nn.nn.nn.nn.nn.nn.nn.nn.nn.nn.nn
+part door
+888888888888
+8bbbbbbbbbb8
+8baaaaaaaaa8
+8baaaaaaaaa8
+9bkkkkkkkka8
+9bknnnkkkka8
+9bkkkkkkkka8
+8bkkkkkkkka8
+8baaaaaaaaa8
+8baaaaaa99a8
+8baaaaaa99a8
+8baaaaaaeea8
+8baaaaaaeea8
+8baaaaaaeea8
+8baaaaaa99a8
+9baaaaaa99a8
+9baaaaaa99a8
+9baaaaaaaaa8
+8baaaaaaaaa8
+899999999998
+8baaaaaaaaa8
+8baaaaaaaaa8
+part lampOff
+mmmmmm
+mmmmmm
+part lampOn
+bbbbbb
+bbbbbb
+part fanA
+888888888888
+81119b991118
+81199n199118
+81911n111918
+89911b111998
+8bbbbaabbbb8
+89111aa11198
+89911b111998
+81911b111918
+81199b199118
+81119b991118
+888888888888
+part fanB
+888888888888
+811199991118
+81b991199b18
+819n1111b918
+8991b11b1998
+89111aa11198
+89111aa11198
+8991b11b1998
+819b1111n918
+81b991199b18
+811199991118
+888888888888
+part crates
+...bbbbbb...
+...aaaaaa...
+...nnnnnn...
+...aaaaaa...
+bbb999999bbb
+aaaaaaaaaaaa
+nnnnnnnnnnnn
+aaaaaaaaaaaa
+999999999999
+part snowA
+..n...b...
+b.........
+.......n..
+...b......
+.........b
+.....b....
+..........
+.b........
+........b.
+....n.....
+part snowB
+....n.....
+..........
+..n...b...
+b.........
+.......n..
+...b......
+.........b
+.....b....
+..........
+.b........
+........b.
+part mist
+.b...b...b...b...b...b...b
+n.n.n.n.n.n.n.n.n.n.n.n.n.
+frame gen.room@0,0:freezer shelfA@4,13 shelfB@21,13 shelfC@38,13 icicles@6,12 door@60,4 lampOff@63,2 fanA@73,3 crates@74,17
+frame gen.room@0,0:freezer+lit shelfA@4,13 shelfB@21,13 shelfC@38,13 icicles@6,12 door@60,4 lampOn@63,2 fanB@73,3 crates@74,17 snowA@74,15 mist@60,25
+frame gen.room@0,0:freezer+lit shelfA@4,13 shelfB@21,13 shelfC@38,13 icicles@6,12 door@60,4 lampOff@63,2 fanA@73,3 crates@74,17 snowB@74,15 mist@60,25
+
+sprite floor_gym size=110x33 fps=8 origin=0,0
+part bagIdle
+...b....
+...b....
+...b....
+.e9999e.
+.geeedd.
+egeeedde
+egeeedde
+ffffffff
+egeeedde
+egeeedde
+eeeeedde
+.eeeedd.
+.dddddd.
+part bagL
+....b...
+....b...
+....b...
+.e9999e.
+.geeedd.
+egeeedde
+egeeedde
+ffffffff
+egeeedde
+egeeedde
+eeeeedde
+.eeeedd.
+.dddddd.
+part bagR
+..b.....
+..b.....
+..b.....
+.e9999e.
+.geeedd.
+egeeedde
+egeeedde
+ffffffff
+egeeedde
+egeeedde
+eeeeedde
+.eeeedd.
+.dddddd.
+part barA
+edd...........................edd.
+eddcc.......................ccedd.
+eddcc.......................ccedd.
+eddcc.......................ccedd.
+eddccbbbbbbbbbbbbbbbbbbbbbbbcceddb
+eddcc88888888888888888888888ccedd8
+eddcc.......................ccedd.
+eddcc.......................ccedd.
+eddcc.......................ccedd.
+edd...........................edd.
+part barB
+edd...........................edd.
+eddcc.......................ccedd.
+eddcc.......................ccedd.
+eddcc.......................ccedd.
+eddccbbbbbbbbbbbbbbbbbbbbbbbcceddb
+eddcc88888888888888888888888ccedd8
+eddcc.......................ccedd.
+eddcc.......................ccedd.
+eddcc.......................ccedd.
+edd...........................edd.
+part bench
+98.....................98
+98.....................98
+98.....................98
+98.....................98
+98.....................98
+98.....................98
+98.....................98
+98..eeeeeeeeeeeeeeeee..98
+98..ddddddddddddddddd..98
+98..ccccccccccccccccc..98
+98....00.........00....98
+part beltA
+.........bbbbb
+..........iiia
+..........iiia
+............aa
+..888888888.aa
+..8.........aa
+..8.........aa
+..8.........aa
+.a822aa22aa2aa
+02222222222220
+00900000000000
+00000000000000
+part beltB
+.........bbbbb
+..........iiia
+..........iiia
+............aa
+..888888888.aa
+..8.........aa
+..8.........aa
+..8.........aa
+.28aa22aa22aaa
+02222222222220
+00900000000000
+00000000000000
+part dumb
+9.......ddadd.......ddad9
+9.ffaff.ddadd.ffaff.ddad9
+9.ffaff.ddadd.ffaff.ddad9
+9.......................9
+9aaaaaaaaaaaaaaaaaaaaaaa9
+99ffaff9999999ffaff999999
+9.ffaff.ddadd.ffaff.ddad9
+9.ffaff.ddadd.ffaff.ddad9
+9.......................9
+9aaaaaaaaaaaaaaaaaaaaaaa9
+9999999999999999999999999
+9.......................9
+part kb
+.888.
+8...8
+8ddd8
+dgddd
+ddddd
+ddddd
+.ddd.
+part signDim
+dddddddddddddddddddddddd
+cdccdccdccdccdccdccdccdc
+ccccccccccccchcccccccccc
+ccdddddccccchhhhhcdddddc
+ccdddddccchhhhhcccdddddc
+cccccccccccchhcccccccccc
+ccccccccccchcccccccccccc
+111111111111111111111111
+part signHot
+eeeeeeeeeeeeeeeeeeeeeeee
+dbddbddbddbddbddbddbddbd
+dddddddddddddjdddddddddd
+ddeeeeedddddjjjjjdeeeeed
+ddeeeeedddjjjjjdddeeeeed
+ddddddddddddjjdddddddddd
+dddddddddddjdddddddddddd
+111111111111111111111111
+part signMid
+ffffffffffffffffffffffff
+dbddbddbddbddbddbddbddbd
+dddddddddddddidddddddddd
+ddfffffdddddiiiiidfffffd
+ddfffffdddiiiiidddfffffd
+ddddddddddddiidddddddddd
+dddddddddddidddddddddddd
+111111111111111111111111
+frame gen.room@0,0:gym signDim@62,3 bagIdle@7,12 barA@13,13 bench@18,15 beltA@44,14 dumb@60,14 kb@66,20
+frame gen.room@0,0:gym+lit signHot@62,3 bagL@6,12 barB@13,12 bench@18,15 beltB@44,14 dumb@60,14 kb@66,20
+frame gen.room@0,0:gym+lit signMid@62,3 bagR@8,12 barA@13,13 bench@18,15 beltA@44,14 dumb@60,14 kb@66,20
+
+# END m3

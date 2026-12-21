@@ -1,0 +1,137 @@
+{
+  "defaults": {
+    "candidates": 4
+  },
+  "sounds": {
+    "shot_pizza": {
+      "prompt": "A short wet thump of a small cannon firing with a sizzling pop, dry, close microphone, no reverb, no music",
+      "max_seconds": 0.8
+    },
+    "shot_laundry": {
+      "prompt": "A short crackling electric zap, bright and snappy like a static discharge arcing, dry, no reverb, no music",
+      "max_seconds": 0.7
+    },
+    "shot_bowling": {
+      "prompt": "A heavy bowling ball striking wooden pins with a sharp crack and a low thud, short, dry, no reverb, no music",
+      "max_seconds": 1.0
+    },
+    "shot_pigeon_splat_1": {
+      "prompt": "A single small wet splat of a soft blob landing on a flat surface, light and comic, dull, quick decay, dry, close microphone, no reverb, no music, no voice",
+      "max_seconds": 0.32,
+      "gain_db": -4
+    },
+    "shot_pigeon_splat_2": {
+      "prompt": "A single small wet splat of a soft blob landing on a flat surface, light and comic, dull, quick decay, dry, close microphone, no reverb, no music, no voice",
+      "max_seconds": 0.32
+    },
+    "shot_pigeon_splat_3": {
+      "prompt": "A single small wet splat of a soft blob landing on a flat surface, light and comic, dull, quick decay, dry, close microphone, no reverb, no music, no voice",
+      "max_seconds": 0.32,
+      "gain_db": -1.5
+    },
+    "kill_pop": {
+      "prompt": "A small crisp cartoon pop with a tiny coin clink, bright and very short, dry, no reverb, no music",
+      "max_seconds": 0.5
+    },
+    "elevator_ding": {
+      "prompt": "A single bright bell ding of an old lift arriving at a floor, clean, gentle decay, no reverb, no music",
+      "max_seconds": 1.5
+    },
+    "overcharge_start": {
+      "prompt": "A rising electric whoosh with a bright crackle, like a machine charging up, dry, no music",
+      "max_seconds": 1.0
+    },
+    "door_hit": {
+      "prompt": "A heavy wooden door slammed by a hard impact, blunt with a low body, dry, no reverb, no music",
+      "gain_db": 1,
+      "max_seconds": 1.0
+    },
+    "empty_warning": {
+      "prompt": "Two quick low harsh buzzer beeps signalling an error, dry, no reverb, no music",
+      "max_seconds": 0.8
+    },
+    "cold_shot": {
+      "prompt": "A frosty ice blast shot from a freezer, a sharp icy whoosh with a crystalline crack, short, bright, dry, no reverb, no music, no voice",
+      "max_seconds": 0.8
+    },
+    "cold_slow": {
+      "prompt": "A short frozen crackle of ice crystals forming and freezing, brittle glassy creaks, quick decay, dry, no reverb, no music, no voice",
+      "max_seconds": 1.0
+    },
+    "gym_pulse": {
+      "prompt": "A rhythmic energy pulse, a gym bell ring with a metal dumbbell clank, short, punchy, dry, no reverb, no music, no voice",
+      "max_seconds": 0.8
+    },
+    "gym_overcharge": {
+      "prompt": "A big heroic energy pulse, a loud gym bell ring and heavy dumbbell clank with a rising power surge, bold, dry, no reverb, no music, no voice",
+      "max_seconds": 1.2
+    },
+    "scrapper_heal": {
+      "prompt": "A short metallic mending tick, a small wrench tap with a light repair chirp, quick, dry, no reverb, no music, no voice",
+      "max_seconds": 0.5
+    },
+    "scrapper_hit": {
+      "prompt": "A metal tin can clatter hit, a light tinny clang of scrap metal, short, dry, no reverb, no music, no voice",
+      "max_seconds": 0.5
+    },
+    "scrapper_die": {
+      "prompt": "A metallic clunk and rattle of a scrap metal robot collapsing, cans clattering, quick decay, dry, no reverb, no music, no voice",
+      "max_seconds": 1.0
+    },
+    "boss_landlord_intro": {
+      "prompt": "A deep stern grumble of a heavy man clearing his throat with a jingle of a big ring of heavy metal keys, ominous, no words, dry, no reverb, no music",
+      "max_seconds": 2.5,
+      "duration": 3
+    },
+    "boss_inspector_intro": {
+      "prompt": "A nasal official whistle blast of a referee whistle with a spinning propeller whir, quirky and stern, dry, no reverb, no music, no voice",
+      "max_seconds": 2.0
+    },
+    "boss_crew_intro": {
+      "prompt": "A heavy machinery rumble, a wrecking ball swoosh and a loud metal clang, ominous construction, dry, no reverb, no music, no voice",
+      "max_seconds": 2.5,
+      "duration": 3
+    },
+    "boss_hit": {
+      "prompt": "A heavy armored thud, a dull metal plate impact with a deep low body, short, dry, no reverb, no music, no voice",
+      "max_seconds": 0.6
+    },
+    "boss_defeated": {
+      "prompt": "A triumphant short brass fanfare ending with a cymbal crash, victorious, no voice, no reverb",
+      "max_seconds": 2.0
+    },
+    "boss_leak": {
+      "prompt": "An ominous low alarm drone, two slow deep warning tones, threatening, no music, no voice",
+      "max_seconds": 1.8
+    },
+    "wave_warning": {
+      "prompt": "A short urgent siren, two rising and falling alarm sweeps, sharp and clear, dry, no music, no voice",
+      "max_seconds": 1.4
+    },
+    "early_call": {
+      "prompt": "A quick whoosh followed by a bright coin ka-ching of a cash register bell, short, clean, no music, no voice",
+      "max_seconds": 1.0
+    },
+    "repair_tick": {
+      "prompt": "A small hammer tap and a ratchet bolt tightening click, light metal, very short, dry, no reverb, no music, no voice",
+      "max_seconds": 0.5
+    },
+    "upgrade_tier3": {
+      "prompt": "A grand bright upgrade chime, a rising shimmering bell arpeggio with a sparkling finish, majestic, no music, no voice",
+      "max_seconds": 1.5
+    },
+    "campaign_clear": {
+      "prompt": "A short victory jingle, bright fanfare of bells and brass ending on a big resolved chord, triumphant, no voice",
+      "max_seconds": 2.5,
+      "duration": 3
+    },
+    "endless_best": {
+      "prompt": "A short celebratory sparkle, a quick rising twinkle of glittering chimes, bright, no music, no voice",
+      "max_seconds": 1.2
+    },
+    "tower_grows": {
+      "prompt": "A building construction creak of wood and steel beams followed by a satisfying heavy thunk of something locking into place, dry, no reverb, no music, no voice",
+      "max_seconds": 1.4
+    }
+  }
+}
