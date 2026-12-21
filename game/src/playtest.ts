@@ -94,6 +94,10 @@ export class PlaytestLog {
     const floors = run.floors.map((f) => `${f.id}`);
     const tiers = run.floors.reduce((a, f) => a + f.tier, 0);
     const same = prev?.run === run;
+    for (const e of events) {
+      if (e.type === 'drained') this.drained = { floor: e.floor, at: this.t };
+      if (e.type === 'drained') this.first('drained', 'A floor ran out of charge with the Super on it');
+    }
     if (log && same && prev) {
       // Building, selling, moving and upgrading, told apart by how the floors changed.
       if (run.floors.length > prev.floors.length) {
@@ -113,10 +117,6 @@ export class PlaytestLog {
         this.add(`Wave ${run.wave + 1} started, health ${run.hp}/${TOWER_HP}`);
       }
       if (run.stats.rides > prev.rides) this.rode(log, s, prev.target, prev.tip === 'ride' || s.tip === 'ride');
-    }
-    for (const e of events) {
-      if (e.type === 'drained') this.drained = { floor: e.floor, at: this.t };
-      if (e.type === 'drained') this.first('drained', 'A floor ran out of charge with the Super on it');
     }
     if (s.speed > 1) this.first('speed', 'Turned on 2x speed');
     if (log && same && prev && prev.phase !== run.phase && (run.phase === 'won' || run.phase === 'lost')) this.end(log, run.phase);

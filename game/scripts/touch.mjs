@@ -177,7 +177,7 @@ try {
   for (const t0 = Date.now(); (await brief()).phase === 'fight' && Date.now() - t0 < 120_000;) await rideTo(Math.round(Math.random()), 2);
   const ended = await brief();
   assert.equal(ended.phase, 'build', 'the wave ended');
-  await page.evaluate(() => { window.game.scene.getScene('play').builtAt = performance.now(); });
+      await page.evaluate(() => { window.game.scene.getScene('play').restartShopGuard(); });
   await rideTo(0, 2); await rideTo(1, 2);
   const { late } = await brief();
   await page.waitForTimeout(400);

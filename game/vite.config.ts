@@ -21,7 +21,14 @@ function build(): string {
  */
 export function page(env: { FLOORED_PREVIEW?: string; FLOORED_URL?: string } = process.env): Plugin {
   const preview = env.FLOORED_PREVIEW === '1';
-  const url = env.FLOORED_URL ? new URL(env.FLOORED_URL.endsWith('/') ? env.FLOORED_URL : `${env.FLOORED_URL}/`).href : null;
+  let url: string | null = null;
+  if (env.FLOORED_URL) {
+    try {
+      url = new URL(env.FLOORED_URL.endsWith('/') ? env.FLOORED_URL : `${env.FLOORED_URL}/`).href;
+    } catch {
+      throw new Error(`FLOORED_URL="${env.FLOORED_URL}" is not a full address like https://example.com/`);
+    }
+  }
   let out = 'dist';
   return {
     name: 'floored-page',

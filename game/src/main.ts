@@ -28,8 +28,8 @@ game.events.once(Phaser.Core.Events.READY, () => onInterrupted(() => {
 }));
 // `?playtest`: a button on the pause menu and the results opens the log of this session, to copy.
 game.events.once(Phaser.Core.Events.READY, () => {
-  const play = game.scene.getScene('play') as PlayScene;
-  if (!play.playtest) return;
+  const play = game.scene.getScene('play') as PlayScene | null;
+  if (!play || !play.playtest) return;
   const ui = view.wide ? 'touch, wide phone layout' : isTouchUi() ? 'touch layout' : 'desktop layout';
   mountPlaytestPanel(play.playtest,
     () => [`Build ${BUILD}, ${ui}, window ${innerWidth}x${innerHeight}, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, navigator.userAgent],

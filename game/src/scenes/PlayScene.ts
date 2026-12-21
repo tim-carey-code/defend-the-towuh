@@ -221,6 +221,8 @@ export class PlayScene extends Phaser.Scene {
   get canStart(): boolean { return !this.paused && this.run.phase === 'build' && this.run.floors.length > 0 && performance.now() - this.builtAt > 900; }
   /** On a phone the floor buttons and the shop share a spot: a tap meant for the fight must not buy a floor as the wave ends. Same clock as canStart. */
   get shopSettled(): boolean { return performance.now() - this.builtAt > 900; }
+  /** Test hook: touch.mjs restarts the guard before scripted taps so a long build does not fail its own assertion. */
+  restartShopGuard(): void { this.builtAt = performance.now(); }
   startWave(): void { if (this.canStart && startWave(this.run)) this.selected = null; }
   build(kind: FloorKind): void { if (!this.paused) addFloor(this.run, kind); }
   /** Sends the Super to a floor. Between waves that also opens the floor's panel. */
