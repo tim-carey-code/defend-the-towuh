@@ -692,6 +692,9 @@ describe('campaign, endless and difficulty', () => {
     const e = run.enemies[0]!;
     const { hp, gold } = C.DIFFICULTY.hard;
     expect([e.maxHp, e.bounty]).toEqual([Math.round(38 * hp), Math.round(4 * gold * C.MODE_GOLD.classic)]);
+    // A goon's bounty rounds the same on both difficulties, so the scale itself is checked too.
+    expect(goldScale(run, 0)).toBeCloseTo(gold * C.MODE_GOLD.classic);
+    expect(goldScale(run, 0)).toBeLessThan(goldScale(createRun({ difficulty: 'normal' }), 0));
     expect(hp).toBeGreaterThan(1);
     expect(gold).toBeLessThanOrEqual(1);
   });

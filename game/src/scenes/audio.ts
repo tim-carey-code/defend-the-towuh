@@ -20,6 +20,8 @@ export const CAMPAIGN_CUES: readonly string[] = [
   'boss_landlord_intro', 'boss_inspector_intro', 'boss_crew_intro', 'boss_hit', 'boss_defeated', 'boss_leak',
   'wave_warning', 'early_call', 'repair_tick', 'upgrade_tier3', 'campaign_clear', 'endless_best', 'tower_grows',
 ];
+// cold_slow, gym_pulse, scrapper_heal and scrapper_hit ship in public/audio and have a volume below, but nothing in the sim
+// raises an event for them yet, so they are not loaded. Add them here once there is one.
 
 /** The names game code passes to play(). */
 export const CUES: readonly string[] = [...SINGLE, PIGEON_CUE];
