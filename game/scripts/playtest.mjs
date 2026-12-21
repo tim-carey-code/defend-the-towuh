@@ -743,7 +743,7 @@ try {
   await checkLayout('campaign results');
   await shot('73-campaign-results');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('floored-progress')));
-  assert.equal(saved.v, 1);
+  assert.equal(saved.v, 2);
   assert.ok(saved.campaign.normal.bestWave >= 13 || saved.campaign.normal.cleared, `progress saved: ${JSON.stringify(saved)}`);
   log(`ok  campaign ${ended.phase} on wave ${ended.wave + 1}, results and saved progress`);
   }

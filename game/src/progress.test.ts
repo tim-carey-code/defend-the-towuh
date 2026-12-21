@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestLine, campaignStars, freshProgress, hardOpen, isFromNewerBuild, parseProgress, PROGRESS_VERSION, recordRun } from './progress.ts';
+import { bestLine, campaignStars, freshProgress, hardOpen, isFromNewerBuild, mergeProgress, parseProgress, PROGRESS_VERSION, recordRun } from './progress.ts';
 import { createRun } from './sim/sim.ts';
 import type { Best } from './best.ts';
 import type { Mode } from './sim/config.ts';
@@ -17,7 +17,7 @@ describe('saved progress', () => {
     p = recordRun(p, finished('endless', 21, 0, false)).progress;
     expect(parseProgress(JSON.stringify(p))).toEqual(p);
     expect(p.campaign.normal).toEqual({ cleared: true, bestHp: 17, bestWave: 15 });
-    expect(p.endlessBest).toBe(22);
+    expect(p.endless).toEqual({ normal: 22, hard: 0 });
   });
 
   it('migrates the old best-run record: a win in the five-wave game carries over', () => {
@@ -30,12 +30,12 @@ describe('saved progress', () => {
   });
 
   it('starts fresh from anything it cannot read, and never throws', () => {
-    const junk = [null, '', 'nope', '5', '[]', '{}', '{"v":99}', `{"v":${PROGRESS_VERSION},"campaign":5}`, '{"v":1,"endlessBest":-3}', '\u0000'];
+    const junk = [null, '', 'nope', '5', '[]', '{}', '{"v":99}', `{"v":${PROGRESS_VERSION},"campaign":5}`, '{"v":1,"endlessBest":-3}', '{"v":2,"endless":5}', '{"v":0}', '\u0000'];
     for (const raw of junk) expect(parseProgress(raw)).toEqual(freshProgress());
     // A good save with a damaged field keeps the good parts.
-    const partly = parseProgress(JSON.stringify({ v: 1, classicWon: true, endlessBest: 'many', campaign: { normal: { cleared: true, bestHp: 12, bestWave: 15 } } }));
+    const partly = parseProgress(JSON.stringify({ v: 2, classicWon: true, endless: { normal: 'many', hard: 9 }, campaign: { normal: { cleared: true, bestHp: 12, bestWave: 15 } } }));
     expect(partly.classicWon).toBe(true);
-    expect(partly.endlessBest).toBe(0);
+    expect(partly.endless).toEqual({ normal: 0, hard: 9 });
     expect(partly.campaign.normal.cleared).toBe(true);
     expect(partly.campaign.hard.cleared).toBe(false);
   });
@@ -82,16 +82,57 @@ describe('how many waves a run counts', () => {
   it('leaves the endless best at 0 for a run that never fought', () => {
     const run = createRun({ mode: 'endless' });
     const r = recordRun(freshProgress(), run);
-    expect(r.progress.endlessBest).toBe(0);
+    expect(r.progress.endless).toEqual({ normal: 0, hard: 0 });
     expect(r.better).toBe(false);
   });
 });
 
 describe('a save from a newer build', () => {
   it('is recognised, so it can be left alone instead of replaced', () => {
-    expect(isFromNewerBuild(JSON.stringify({ v: PROGRESS_VERSION + 1, endlessBest: 40 }))).toBe(true);
+    expect(isFromNewerBuild(JSON.stringify({ v: PROGRESS_VERSION + 1, endless: { normal: 40, hard: 0 } }))).toBe(true);
     expect(isFromNewerBuild(JSON.stringify({ v: PROGRESS_VERSION }))).toBe(false);
     expect(isFromNewerBuild('not json')).toBe(false);
     expect(isFromNewerBuild(null)).toBe(false);
+  });
+});
+
+describe('endless bests by difficulty', () => {
+  it('keeps Normal and Hard apart, so a Hard run is judged against Hard runs', () => {
+    let p = recordRun(freshProgress(), finished('endless', 21, 0, false)).progress;
+    const hard = recordRun(p, finished('endless', 14, 0, false, 'hard'));
+    expect(hard.better).toBe(true); // wave 15 on Hard is a first, however far Normal got
+    p = hard.progress;
+    expect(p.endless).toEqual({ normal: 22, hard: 15 });
+    expect(bestLine(p, 'endless', 'normal', Infinity)).toBe('Best: wave 22');
+    expect(bestLine(p, 'endless', 'hard', Infinity)).toBe('Best: wave 15');
+    expect(recordRun(p, finished('endless', 11, 0, false, 'hard')).better).toBe(false);
+  });
+  it('reads the one endless number of a version 1 save as the Normal best', () => {
+    const old = parseProgress(JSON.stringify({ v: 1, classicWon: false, campaign: { normal: { cleared: true, bestHp: 9, bestWave: 15 } }, endlessBest: 18 }));
+    expect(old.v).toBe(PROGRESS_VERSION);
+    expect(old.endless).toEqual({ normal: 18, hard: 0 });
+    expect(old.campaign.normal).toEqual({ cleared: true, bestHp: 9, bestWave: 15 });
+  });
+});
+
+describe('joining two copies of the progress', () => {
+  const cleared = recordRun(freshProgress(), finished('campaign', 14, 12, true)).progress;
+  const endless = recordRun(freshProgress(), finished('endless', 20, 0, false)).progress;
+  it('keeps what either copy has, whichever way round', () => {
+    const joined = mergeProgress(cleared, endless);
+    expect(joined).toEqual(mergeProgress(endless, cleared));
+    expect(joined.campaign.normal).toEqual({ cleared: true, bestHp: 12, bestWave: 15 });
+    expect(joined.endless.normal).toBe(21);
+    expect(hardOpen(joined)).toBe(true);
+  });
+  it('never takes a value down, and does not change when joined with itself', () => {
+    const better = recordRun(cleared, finished('campaign', 14, 17, true)).progress;
+    expect(mergeProgress(better, cleared).campaign.normal.bestHp).toBe(17);
+    expect(mergeProgress(cleared, cleared)).toEqual(cleared);
+    expect(mergeProgress(freshProgress(), freshProgress())).toEqual(freshProgress());
+  });
+  it('keeps the classic win', () => {
+    const won = { ...freshProgress(), classicWon: true };
+    expect(mergeProgress(freshProgress(), won).classicWon).toBe(true);
   });
 });

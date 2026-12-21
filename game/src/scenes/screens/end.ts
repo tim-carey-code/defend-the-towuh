@@ -1,35 +1,18 @@
 // How the run went: the tower floor by floor, the totals and the best run so far.
 import type { Built, ScreenContext } from '../Screens.ts';
-import { BEST_KEY, gotIn, isBetter, lesson, parseBest, resultOf } from '../../best.ts';
+import { gotIn, lesson } from '../../best.ts';
 import type { Best } from '../../best.ts';
-import { recall, remember } from '../../storage.ts';
 import { FLOORS, TOWER_HP, WAVES } from '../../sim/config.ts';
 import type { Run } from '../../sim/sim.ts';
 import { floorStats, totalWaves } from '../../sim/sim.ts';
 import { bestLine } from '../../progress.ts';
-import { loadProgress, saveRun } from '../progressStore.ts';
+import { loadProgress, settleRun } from '../progressStore.ts';
 import { sized, view } from '../layout.ts';
 import { COLOR } from '../../ui/theme.ts';
 
-// Kept per run: coming back from Credits must not compare the run with itself.
-const judged = new WeakMap<Run, { best: Best; fresh: boolean; at: number }>();
-const saved = new WeakMap<Run, { fresh: boolean; at: number }>(); // every run: saved to the progress once
+// Kept per run: coming back from Credits must not lock the buttons again.
+const opened = new WeakMap<Run, number>(); // when the results first came up
 const chimed = new WeakSet<Run>(); // a new best is announced by sound once
-let kept: Best | null = null; // the best of this visit, for a browser that will not store it
-function judge(run: Run): { best: Best; fresh: boolean; at: number } {
-  const known = judged.get(run);
-  if (known) return known;
-  const now = resultOf(run);
-  const saved = parseBest(recall(BEST_KEY));
-  const old = saved && isBetter(saved, kept) ? saved : kept;
-  const fresh = isBetter(now, old);
-  const best = fresh ? now : old!;
-  kept = best;
-  if (fresh) remember(BEST_KEY, JSON.stringify(best));
-  const out = { best, fresh, at: performance.now() };
-  judged.set(run, out);
-  return out;
-}
 const describe = (b: Best) => (b.won ? `Won with ${b.hp}/${TOWER_HP} health` : `Reached wave ${b.wave} of ${WAVES.length}`);
 
 // Where things go. x2 is the right column, r1 and r2 the right edges of the two columns.
@@ -44,11 +27,11 @@ const WIDE: Layout = { ...BIG, title: [10, 50], head: [86, 34], rows: 136, step:
 export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
   const { run } = play;
   const classic = run.mode === 'classic';
-  // The five-wave game keeps its own best-run record. The other modes keep progress (clears, stars, the endless best).
-  if (!saved.has(run)) saved.set(run, { fresh: saveRun(run), at: performance.now() });
-  const verdict = classic ? judge(run) : { best: null, fresh: saved.get(run)!.fresh, at: saved.get(run)!.at };
-  if (run.mode === 'endless' && saved.get(run)!.fresh && !chimed.has(run)) { chimed.add(run); play.sfx.play('endless_best'); }
-  const { best, fresh, at } = verdict;
+  // The run was saved when it ended (the five-wave game keeps its own best run, the others the progress); this reads the verdict.
+  const { best, fresh } = settleRun(run);
+  if (!opened.has(run)) opened.set(run, performance.now());
+  const at = opened.get(run)!;
+  if (run.mode === 'endless' && fresh && !chimed.has(run)) { chimed.add(run); play.sfx.play('endless_best'); }
   const total = totalWaves(run);
   const won = run.phase === 'won';
   const s = run.stats;

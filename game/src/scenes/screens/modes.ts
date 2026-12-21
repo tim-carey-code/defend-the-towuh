@@ -22,7 +22,6 @@ export function modesScreen({ ui, play, go, touch }: ScreenContext): Built {
     : { panel: [320, 70, 640, 590] as const, title: [640, 96, 32] as const, y: 168, step: 112, h: 64, size: 26, sub: 15, diff: [510, 50] as const, back: [576, 46] as const, w: 520, x: 380 };
   ui.panel(z.panel[0], z.panel[1], z.panel[2], z.panel[3]);
   ui.text(z.title[0], z.title[1], z.title[2], 'Choose your game', { ox: 0.5, color: COLOR.gold });
-  const progress = loadProgress();
   const subs = MODES.map((_, i) => ui.text(z.x, z.y + i * z.step + z.h + 6, z.sub, '', { body: true, color: COLOR.dim }));
   const buttons: Button[] = MODES.map((m, i) => ui.button({
     x: z.x, y: z.y + i * z.step, w: z.w, h: z.h, size: z.size, text: m.name, color: m.color,
@@ -30,10 +29,11 @@ export function modesScreen({ ui, play, go, touch }: ScreenContext): Built {
   }));
   const diff = ui.button({
     x: z.x, y: z.diff[0], w: z.w, h: z.diff[1], size: Math.round(z.size * 0.8), text: 'Difficulty: Normal', color: 'blue',
-    onClick: () => { if (hardOpen(progress)) { play.preferredDifficulty = play.preferredDifficulty === 'hard' ? 'normal' : 'hard'; update(); } },
+    onClick: () => { if (hardOpen(loadProgress())) { play.preferredDifficulty = play.preferredDifficulty === 'hard' ? 'normal' : 'hard'; update(); } },
   });
   const back = ui.button({ x: z.x, y: z.back[0], w: z.w, h: z.back[1], size: Math.round(z.size * 0.8), text: 'Back', onClick: () => go.back() });
   const update = (): void => {
+    const progress = loadProgress(); // read each time: another tab may have cleared the campaign since this screen came up
     const hard = play.preferredDifficulty === 'hard' && hardOpen(progress);
     if (!hardOpen(progress)) play.preferredDifficulty = 'normal';
     const d: Difficulty = hard ? 'hard' : 'normal';
