@@ -3,6 +3,8 @@ import { HudScene } from './scenes/HudScene.ts';
 import { PlayScene } from './scenes/PlayScene.ts';
 import { fitView, H, view } from './scenes/layout.ts';
 import { isTouchUi, isUprightPhone, isWidePhone, onInterrupted } from './ui/device.ts';
+import { mountPlaytestPanel } from './ui/playtestPanel.ts';
+import { BUILD } from './ui/build.ts';
 
 const box = document.getElementById('game')!;
 view.wide = isWidePhone();
@@ -24,6 +26,15 @@ game.events.once(Phaser.Core.Events.READY, () => onInterrupted(() => {
   const play = game.scene.getScene('play') as PlayScene | null;
   if (play && !play.paused && play.run.phase === 'fight') play.screens.open('menu');
 }));
+// `?playtest`: a button on the pause menu and the results opens the log of this session, to copy.
+game.events.once(Phaser.Core.Events.READY, () => {
+  const play = game.scene.getScene('play') as PlayScene | null;
+  if (!play || !play.playtest) return;
+  const ui = view.wide ? 'touch, wide phone layout' : isTouchUi() ? 'touch layout' : 'desktop layout';
+  mountPlaytestPanel(play.playtest,
+    () => [`Build ${BUILD}, ${ui}, window ${innerWidth}x${innerHeight}, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, navigator.userAgent],
+    () => play.screens.top === 'menu' || play.screens.top === 'end');
+});
 // Safari's toolbar slides in and out without always sending a window resize.
 window.visualViewport?.addEventListener('resize', () => game.scale.refresh());
 // Wide phone layout: the canvas follows the shape of the screen as Safari's bars come and go.

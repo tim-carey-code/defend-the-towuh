@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addFloor, createRun, sellFloor, sendElevator, startWave, waveAt } from '../sim/sim.ts';
+import { addFloor, callEarly, createRun, sellFloor, sendElevator, startWave, step, waveAt } from '../sim/sim.ts';
 import { canBuildMore, shopsFor, Tips } from './tips.ts';
 
 describe('canBuildMore, which decides whether the start tip suggests another shop', () => {
@@ -151,5 +151,65 @@ describe('first-run tips', () => {
     const again = createRun();
     addFloor(again, 'pizza');
     expect(tips.next(again, false)).toBeNull();
+  });
+
+  it('sends the Super to the Pigeon Coop when flyers come and it is elsewhere, until the player does it once', () => {
+    const tips = new Tips('build,start,manage,drone,mover');
+    const run = createRun();
+    run.gold = 9999;
+    addFloor(run, 'pizza'); addFloor(run, 'laundry'); addFloor(run, 'pigeon');
+    startWave(run);
+    expect(tips.next(run, false)).toBe('ride'); // no flyers yet
+    const drone = () => run.enemies.push({ id: 99, kind: 'drone', side: 1, dist: 300, hp: 40, maxHp: 40, bounty: 6, slowFor: 0, slowFactor: 1 });
+    drone();
+    expect(tips.next(run, false)).toBe('flyers'); // ahead of the plain riding tip
+    run.floors[2]!.charge = 0;
+    expect(tips.next(run, false)).toBe('ride'); // a drained coop would not help
+    run.floors[2]!.charge = 1;
+    sendElevator(run, 1);
+    expect(tips.next(run, false)).toBe('flyers'); // riding somewhere else is not it
+    sendElevator(run, 2);
+    expect(tips.next(run, false)).toBeNull();
+    sendElevator(run, 0);
+    expect(tips.next(run, false)).toBeNull(); // learnt once is enough
+  });
+  it('does not count a Super that started on the coop', () => {
+    const tips = new Tips('build,start,manage,drone,mover');
+    const run = createRun();
+    run.gold = 9999;
+    addFloor(run, 'pigeon'); addFloor(run, 'pizza');
+    startWave(run);
+    run.enemies.push({ id: 99, kind: 'drone', side: 1, dist: 300, hp: 40, maxHp: 40, bounty: 6, slowFor: 0, slowFactor: 1 });
+    expect(tips.next(run, false)).toBe('ride');
+    run.stats.rides = 0; run.elevator.target = 1;
+    expect(tips.next(run, false)).toBe('flyers');
+  });
+  const lastWalker = () => {
+    const tips = new Tips('build,start,manage,drone,mover,ride,flyers');
+    const run = createRun({ mode: 'campaign' });
+    addFloor(run, 'pizza'); addFloor(run, 'laundry');
+    startWave(run);
+    run.spawnQueue = [];
+    run.enemies.push({ id: 99, kind: 'goon', side: 1, dist: 300, hp: 40, maxHp: 40, bounty: 6, slowFor: 0, slowFactor: 1 });
+    return { tips, run };
+  };
+  it('explains Next wave now the first time it is up, until the player calls', () => {
+    const { tips, run } = lastWalker();
+    expect(tips.next(run, false)).toBe('early');
+    callEarly(run);
+    run.spawnQueue = [];
+    expect(tips.next(run, false)).toBeNull(); // the red button warns about a second call from here
+  });
+  it('explains Next wave now for one wave only, if the player lets it go', () => {
+    const { tips, run } = lastWalker();
+    expect(tips.next(run, false)).toBe('early');
+    run.enemies = [];
+    step(run);
+    expect(run.phase).toBe('build');
+    tips.next(run, false);
+    startWave(run);
+    run.spawnQueue = [];
+    run.enemies.push({ id: 98, kind: 'goon', side: 1, dist: 300, hp: 40, maxHp: 40, bounty: 6, slowFor: 0, slowFactor: 1 });
+    expect(tips.next(run, false)).toBeNull();
   });
 });

@@ -8,7 +8,9 @@ import { reduceMotion } from '../prefs.ts';
 import { FONT_FILE } from '../ui/theme.ts';
 import { ScreenStack } from '../ui/stack.ts';
 import type { ScreenId } from './Screens.ts';
-import { Tips } from './tips.ts';
+import { Tips, TIPS_KEY } from './tips.ts';
+import { isPlaytest, PlaytestLog } from '../playtest.ts';
+import { recall } from '../storage.ts';
 import { Sfx, SOUNDS } from './audio.ts';
 import { MusicPlayer } from '../music/player.ts';
 import { animFrame, ART, artSprite, FLOOR_SLOTS, loadArt, pixelBolt, PX, snap } from '../art/index.ts';
@@ -19,6 +21,9 @@ import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, H, ROOF_H, SHAFT_
 const PLATE = { x: 6, y: 2, w: 168, h: 26 }; // shop name on a wide phone, from the floor's top left corner
 
 type Sprite = Phaser.GameObjects.Sprite;
+const BANNER_TIME = 2.6;
+const BANNER_GAP = 70; // world units between stacked banner lines
+
 /** A short effect on the game's clock. `draw` gets 0 to 1; its objects are destroyed when it ends. */
 interface Fx { age: number; time: number; draw: (t: number) => void; objects: Phaser.GameObjects.GameObject[]; then?: () => void }
 /** What is on screen for one enemy. `enemy` stays readable after the sim drops it. */
@@ -42,6 +47,10 @@ export class PlayScene extends Phaser.Scene {
   /** Open screens. While there is one, the game stands still and nothing below it reacts. */
   readonly screens = new ScreenStack<ScreenId>();
   readonly tips = new Tips();
+  /** The tip sign on show, set by the HUD. The playtest recorder reads it. */
+  tipShown: string | null = null;
+  /** Notes playtest moments with `?playtest` in the address; null otherwise. */
+  readonly playtest = isPlaytest(location.search) ? new PlaytestLog(() => performance.now() / 1000, (recall(TIPS_KEY) ?? '').split(',').filter(Boolean)) : null;
   /** Id of the floor whose panel is open, or null. Build phase only. */
   selected: number | null = null;
   private builtAt = -1e9; // when the last wave was cleared (performance.now)
@@ -51,6 +60,8 @@ export class PlayScene extends Phaser.Scene {
   music!: MusicPlayer;
   private bank = 0;
   private clock = 0;
+  /** When each banner slot, from the top, is free again. */
+  private bannerUntil: number[] = [];
   private fx: Fx[] = [];
   private views = new Map<Enemy, View>();
   private doorFlash: Record<Side, number> = { [-1]: 0, 1: 0 };
@@ -192,6 +203,7 @@ export class PlayScene extends Phaser.Scene {
     if (setup) this.setup = { ...setup };
     this.run = createRun(this.setup);
     this.speed = 1;
+    this.bannerUntil = [];
     this.shopsSeen = kindsFor(this.run.mode, this.run.wave).length;
     this.capSeen = this.run.maxFloors;
     this.selected = null;
@@ -209,6 +221,8 @@ export class PlayScene extends Phaser.Scene {
   get canStart(): boolean { return !this.paused && this.run.phase === 'build' && this.run.floors.length > 0 && performance.now() - this.builtAt > 900; }
   /** On a phone the floor buttons and the shop share a spot: a tap meant for the fight must not buy a floor as the wave ends. Same clock as canStart. */
   get shopSettled(): boolean { return performance.now() - this.builtAt > 900; }
+  /** Test hook: touch.mjs restarts the guard before scripted taps so a long build does not fail its own assertion. */
+  restartShopGuard(): void { this.builtAt = performance.now(); }
   startWave(): void { if (this.canStart && startWave(this.run)) this.selected = null; }
   build(kind: FloorKind): void { if (!this.paused) addFloor(this.run, kind); }
   /** Sends the Super to a floor. Between waves that also opens the floor's panel. */
@@ -275,7 +289,9 @@ export class PlayScene extends Phaser.Scene {
       const dt = real * this.speed;
       this.clock += dt;
       this.ageFx(dt);
-      for (const ev of this.run.events.splice(0)) this.show(ev);
+      const events = this.run.events.splice(0);
+      this.playtest?.observe(this.snapshot, events);
+      for (const ev of events) this.show(ev);
       this.syncEnemies();
       for (const side of [-1, 1] as Side[]) this.doorFlash[side] = Math.max(0, this.doorFlash[side] - dt);
     }
@@ -284,8 +300,11 @@ export class PlayScene extends Phaser.Scene {
     const { x, y } = this.cameras.main.getWorldPoint(p.x, p.y);
     if (x < TOWER_L || x > TOWER_R || y < TOP_OF_TOWER || y > GROUND) this.hovered = -1;
     if (this.run.phase !== 'build' || this.selectedLevel < 0) this.selected = null;
+    if (this.paused) this.playtest?.observe(this.snapshot);
     this.draw();
   }
+
+  private get snapshot() { return { run: this.run, screen: this.screens.top, tip: this.tipShown, panel: this.selected !== null, speed: this.speed }; }
 
   private holdToRide(dt: number): void {
     const dir = (this.upKeys.some((k) => k.isDown) ? 1 : 0) - (this.downKeys.some((k) => k.isDown) ? 1 : 0);
@@ -343,8 +362,8 @@ export class PlayScene extends Phaser.Scene {
   private announceShops(): void {
     const shops = kindsFor(this.run.mode, this.run.wave);
     if (shops.length > this.shopsSeen) this.banner(`New shop: ${FLOORS[shops[shops.length - 1]!].name}`, '#7fd1e8');
-    // Both can happen at once: the second line then goes under the first.
-    if (this.run.maxFloors > this.capSeen) this.banner(`The tower can grow to ${this.run.maxFloors} floors`, '#ffe66d', shops.length > this.shopsSeen ? 205 : 150);
+    // Several can happen at once: banner() puts each under the one before.
+    if (this.run.maxFloors > this.capSeen) this.banner(`The tower can grow to ${this.run.maxFloors} floors`, '#ffe66d');
     this.shopsSeen = shops.length;
     this.capSeen = this.run.maxFloors;
   }
@@ -359,7 +378,20 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** A line of big text near the top of the scene, for what the player must not miss. */
-  private banner(text: string, color: string, y = 150): void { this.float(text, W / 2, y, 24, 2.6, 40, color); }
+  private banner(text: string, color: string): void {
+    // The tower can grow in the same update that shows this line, and the camera is only refitted at the top of the next one.
+    if (this.run.maxFloors !== this.fittedCap) this.fitCamera();
+    // Each line takes the first slot not in use, so lines from one event stack instead of printing over each other.
+    let slot = 0;
+    while ((this.bannerUntil[slot] ?? 0) > this.clock) slot++;
+    this.bannerUntil[slot] = this.clock + BANNER_TIME;
+    // Anchored to what the camera shows, not to the world: a tall tower is seen from further away and would put a fixed height on its floors.
+    // worldView is only refreshed when the camera renders, so the top comes from the midpoint, which moves at once.
+    const cam = this.cameras.main, zoom = view.wide ? cam.zoom / view.k : cam.zoom;
+    const top = cam.midPoint.y - cam.height / 2 / cam.zoom;
+    // The gap between lines is in world units, like the text, so it holds at any zoom; a banner pill is about this tall.
+    this.float(text, W / 2, top + (view.wide ? 56 : 150) / zoom + slot * BANNER_GAP, 24, BANNER_TIME, 40, color);
+  }
 
   private at(p: Point): { x: number; y: number } {
     return { x: enemyX(p.side, p.dist), y: p.air ? AIR_Y : FEET_Y - 26 };
@@ -448,7 +480,7 @@ export class PlayScene extends Phaser.Scene {
       const warn = waveAt(this.run, this.run.wave)?.warn;
       if (warn) {
         this.sfx.play('wave_warning');
-        if (!warn.startsWith('Boss')) this.banner(warn, '#ffe66d', 150); // a boss wave gets its own banner below
+        if (!warn.startsWith('Boss')) this.banner(warn, '#ffe66d'); // a boss wave gets its own banner below
       }
       this.announceShops();
       this.announceWave();

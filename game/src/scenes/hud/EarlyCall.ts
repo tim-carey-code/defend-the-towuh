@@ -18,7 +18,7 @@ export class EarlyCall {
     const ui = this.ui = new Ui(scene);
     const touch = isTouchUi();
     // In a fight the shop is gone, so its corner is free: the Start wave button's place on a phone, the top corner on a tablet.
-    const box = touch ? (view.wide ? { x: view.right - WIDE_COLUMN, y: 612, w: 496, h: 100, size: 40 } : { x: view.right - 330, y: 108, w: 320, h: 92, size: 28 }) : { x: 1012, y: 628, w: 248, h: 72, size: 20 };
+    const box = touch ? (view.wide ? { x: view.right - WIDE_COLUMN, y: 612, w: 496, h: 100, size: 40 } : { x: view.right - 300, y: 108, w: 290, h: 92, size: 26 }) : { x: 1012, y: 628, w: 248, h: 72, size: 20 };
     this.button = ui.button({ ...box, text: 'Next wave now', color: 'blue', key: touch ? undefined : 'G', onClick: () => { if (play.touchable) play.callEarly(); } });
     ui.show(false);
   }
@@ -28,6 +28,7 @@ export class EarlyCall {
     const { run } = this.play;
     const on = canCallEarly(run) && this.play.touchable;
     this.ui.show(on);
-    if (on) this.button.setText(`Next wave now  +$${Math.round(EARLY_CALL_BONUS * goldScale(run))}`);
+    // Calling again inside a called wave skips a second shop: simulated players who do it win about a third as often.
+    if (on) this.button.setText(`${run.calledEarly ? 'Skip another shop' : 'Next wave now'}  +$${Math.round(EARLY_CALL_BONUS * goldScale(run))}`).setColor(run.calledEarly ? 'red' : 'blue');
   }
 }

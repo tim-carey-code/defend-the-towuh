@@ -15,10 +15,16 @@ export function loadProgress(): Progress {
   }
   return current;
 }
-/** Adds a finished run. Call once per run. */
+// The progress as it was before a run first saved anything. A run is banked whenever the page is hidden, and the end
+// screen still has to tell whether the run beat what the player had before it, not what its own banks left behind.
+const before = new WeakMap<Run, Progress>();
+/** Adds a run. Safe to call more than once per run (the best value is kept). True when the run beat the progress from before it. */
 export function saveRun(run: Run): boolean {
-  const { progress, better } = recordRun(loadProgress(), run);
+  const start = before.get(run) ?? loadProgress();
+  before.set(run, start);
+  const { progress, better: grew } = recordRun(loadProgress(), run);
+  const { better } = recordRun(start, run);
   current = progress;
-  if (better && !keepStored) remember(PROGRESS_KEY, JSON.stringify(progress));
+  if (grew && !keepStored) remember(PROGRESS_KEY, JSON.stringify(progress));
   return better;
 }

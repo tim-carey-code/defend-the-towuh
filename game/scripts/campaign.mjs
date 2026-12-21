@@ -49,8 +49,8 @@ const free = builds.map((b) => {
   const run = createRun({ mode: 'campaign', difficulty });
   const leaked = {}; // health taken from the tower so far, entering each wave (repairs do not hide it)
   const total = (r) => Object.values(r.stats.leakDamage).reduce((t, v) => t + v, 0);
-  // Trade first, then max the tiers: otherwise the bot sells floors it never paid to upgrade and keeps the refund.
-  const tradeFree = (r) => { tradeAndUpgrade(r); for (const f of r.floors) f.tier = 3; leaked[r.wave] = total(r); };
+  // Reset the tiers before trading (so a refund counts nothing never paid), then max them again.
+  const tradeFree = (r) => { for (const f of r.floors) f.tier = 0; tradeForNextWave(r); for (const f of r.floors) f.tier = 3; leaked[r.wave] = total(r); };
   const r = playOn(run, b, 'moving', 0, tradeFree);
   return { leaked, end: total(r) };
 });
@@ -78,8 +78,8 @@ const checks = [
     spread.filter((s) => s.k === 'pizza' || s.k === 'laundry').every((s) => Number.isNaN(s.woRate) || s.woRate >= 0.5 * s.wRate)],
   [`free full upgrades still hurt at wave 10 and 15: health lost ${mean(lostAt10).toFixed(1)} and ${mean(lostAt15).toFixed(1)} (need 1+ and 2+)`, mean(lostAt10) >= 1 && mean(lostAt15) >= 2],
   [`the new shops are viable but not dominant (win rate with vs without): ${extraRows.map((x) => `${x.k} ${pct(x.has)} vs ${pct(x.hasnt)}`).join('; ')}`,
-    // Normal's band only: on Hard the Freezer wins 81% vs 25% (a real balance question, reported, not gated).
-    difficulty === 'hard' || extraRows.every((x) => x.has >= 0.6 * x.hasnt && x.has <= 1.4 * x.hasnt)],
+    // Normal's band only: on Hard the build-order split is Freezer 64.7% vs 24.3% (a real balance question, reported, not gated).
+    difficulty === 'hard' ? 'skip' : extraRows.every((x) => x.has >= 0.6 * x.hasnt && x.has <= 1.4 * x.hasnt)],
   [`late gold has a use: median gold left after shopping before wave 15 is $${median(lateGold)} (need under $250)`, median(lateGold) < 250],
 ];
 if (!quiet) {
@@ -90,5 +90,5 @@ if (!quiet) {
   console.log(`new shops by the finished tower (not gated, see winRateOf): ${Object.keys(EXTRA_KINDS).map((k) => `${k} ${pct(finishedWith(k, true))} vs ${pct(finishedWith(k, false))}`).join('; ')}`);
   console.log(`kind presence in smart winners: ${spread.map((s) => `${s.k} ${pct(wonSmart.filter((r) => r.floors.some((f) => f.kind === s.k)).length / Math.max(1, wonSmart.length))}`).join(', ')}`);
 }
-for (const [text, ok] of checks) console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`);
-process.exit(checks.every(([, ok]) => ok) ? 0 : 1);
+for (const [text, ok] of checks) console.log(`${ok === 'skip' ? 'skip' : ok ? 'ok  ' : 'FAIL'} ${text}`);
+process.exit(checks.every(([, ok]) => ok === 'skip' || ok) ? 0 : 1);

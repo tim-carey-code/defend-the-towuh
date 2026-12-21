@@ -5,9 +5,9 @@ import { BUILD } from '../../ui/build.ts';
 import { COLOR } from '../../ui/theme.ts';
 import { kindsFor } from '../../sim/config.ts';
 
-const keys = (shops: number): [string, string][] => [
+const keys = (shops: number, classic: boolean): [string, string][] => [
   ['Esc', 'this menu'], ['W  S', 'ride the elevator'], [shops > 1 ? `1 to ${shops}` : '1', 'build a floor'], ['Space', 'start the wave'], ['Enter', 'floor panel, between waves'],
-  ['U  X', 'upgrade, sell'], ['E  Q', 'move floor up, down'], ['F  R', 'speed, restart'], ['G', 'call the next wave early'],
+  ['U  X', 'upgrade, sell'], ['E  Q', 'move floor up, down'], ['F  R', 'speed, restart'], ...(classic ? [] : [['G', 'call the next wave early'] as [string, string]]),
   ['B  N', 'music back, next'], ['T  [  ]', 'music on or off, volume'], ['M  C', 'mute everything, credits'],
 ];
 
@@ -53,7 +53,7 @@ export function menuScreen(c: ScreenContext): Built {
   const b = (i: number, text: string, onClick: () => void) =>
     ui.button({ x: 300, y: 200 + i * 60, w: 260, h: 48, size: 20, text, color: i === 0 ? 'green' : 'purple', onClick });
   ui.text(620, 146, 22, 'Keys', { color: COLOR.gold });
-  keys(kindsFor(c.play.run.mode, c.play.run.wave).length).forEach(([k, what], i) => {
+  keys(kindsFor(c.play.run.mode, c.play.run.wave).length, c.play.run.mode === 'classic').forEach(([k, what], i) => {
     ui.text(620, 196 + i * 32, 18, k, { color: COLOR.gold });
     ui.text(720, 197 + i * 32, 16, what, { body: true });
   });

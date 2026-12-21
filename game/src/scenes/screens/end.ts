@@ -1,11 +1,11 @@
 // How the run went: the tower floor by floor, the totals and the best run so far.
 import type { Built, ScreenContext } from '../Screens.ts';
-import { BEST_KEY, gotIn, isBetter, parseBest, resultOf } from '../../best.ts';
+import { BEST_KEY, gotIn, isBetter, lesson, parseBest, resultOf } from '../../best.ts';
 import type { Best } from '../../best.ts';
 import { recall, remember } from '../../storage.ts';
 import { FLOORS, TOWER_HP, WAVES } from '../../sim/config.ts';
 import type { Run } from '../../sim/sim.ts';
-import { totalWaves } from '../../sim/sim.ts';
+import { floorStats, totalWaves } from '../../sim/sim.ts';
 import { bestLine } from '../../progress.ts';
 import { loadProgress, saveRun } from '../progressStore.ts';
 import { sized, view } from '../layout.ts';
@@ -61,7 +61,12 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
   const bars = ui.add(ui.scene.add.graphics(), 1);
   const count = run.floors.length;
   const bar = touch ? 38 : 28; // from the top of a row
-  const step = Math.min(z.step, Math.floor((z.panel[1] + z.panel[3] - 24 - z.rows) / Math.max(count, 1))); // nine floors must fit too
+  // Under the floors, after a loss to something the tower could not touch: the shop that would have stopped it.
+  const learn = lesson(run);
+  const note = learn ? ui.text(z.x1, 0, touch ? sized(22, 24) : 16, learn, { body: true, color: COLOR.gold, wrap: z.r1 - z.x1, oy: 1 }) : null;
+  const room = note ? note.height + (touch ? 22 : 14) : 0; // its lines and a gap above them
+  note?.setY(z.panel[1] + z.panel[3] - (touch ? 14 : 10));
+  const step = Math.min(z.step, Math.floor((z.panel[1] + z.panel[3] - 24 - z.rows - room) / Math.max(count, 1))); // nine floors must fit too
   // A tall tower squeezes the rows: the two right-hand figures shrink and close up so that rows do not overlap.
   const small = Math.min(z.small, Math.floor(step * 0.38));
   const under = Math.min(touch ? sized(32, 42) : 25, step - small - 6); // the damage figure, from the top of a row
@@ -69,10 +74,12 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
     const y = z.rows + i * step;
     ui.art(`icon_${f.kind}`, z.x1 + 28, y + 28);
     ui.text(z.x1 + 66, y + 2, z.name, `${FLOORS[f.kind].name}`);
-    ui.text(z.r1, y + 3, small, `${f.kills} stopped`, { body: true, ox: 1, color: COLOR.dim });
+    // The Gym fires nothing: it says what it does instead of showing nothing stopped.
+    const support = FLOORS[f.kind].support ? floorStats(f.kind, f.tier).supportRate : 0;
+    ui.text(z.r1, y + 3, small, support ? 'neighbors fire' : `${f.kills} stopped`, { body: true, ox: 1, color: COLOR.dim });
     for (let t = 0; t < f.tier; t++) ui.icon('star', z.x1 + (touch ? sized(250, 268) : 230) + t * 26, y + 13);
     bars.fillStyle(0x322b4e).fillRect(z.x1 + 66, y + bar, z.barW, 14).fillStyle(FLOORS[f.kind].color).fillRect(z.x1 + 66, y + bar, Math.round((z.barW * f.damage) / most / 2) * 2, 14);
-    ui.text(z.r1, y + under, small,`${Math.round(f.damage).toLocaleString('en-US')} dmg`, { body: true, ox: 1 });
+    ui.text(z.r1, y + under, small, support ? `${Math.round(100 * support)}% faster` : `${Math.round(f.damage).toLocaleString('en-US')} dmg`, { body: true, ox: 1 });
   });
   if (!count) ui.text(z.x1, z.stats, touch ? sized(22, 28) : 16, 'No floors were standing.', { body: true, color: COLOR.dim });
 

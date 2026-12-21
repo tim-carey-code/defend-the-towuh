@@ -1,7 +1,7 @@
 // Runs the built game in Cloudflare's own local server and checks that music can be fetched in pieces, as Safari needs.
 // Usage: npm run build && npm run smoke:hosting
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { unstable_dev } from 'wrangler';
 
 const tracks = readdirSync('dist/music').filter((f) => /\.(mp3|ogg)$/.test(f));
@@ -26,6 +26,12 @@ try {
   }
   assert.ok(Array.isArray((await (await get('/music/tracks.json')).json()).tracks ?? []), 'tracks.json loads');
   assert.equal((await get('/music/not-there.mp3')).status, 404);
-  assert.match(await (await get('/')).text(), /<title>Floored/);
+  const home = await get('/');
+  assert.equal((await get('/og-image.png')).headers.get('content-type'), 'image/png', 'the sharing picture is served');
+  assert.match(await home.text(), /<title>Floored/);
   console.log('[hosting] ok  music is served in pieces, and the rest of the game is unchanged');
+  // A preview build (FLOORED_PREVIEW=1) asks search engines to stay away, on the page and on every file; a release does not.
+  const preview = existsSync('dist/_headers');
+  for (const path of ['/', `/music/${encodeURIComponent(tracks[0])}`]) assert.equal((await get(path)).headers.get('x-robots-tag'), preview ? 'noindex' : null, `${path}: X-Robots-Tag`);
+  console.log(`[hosting] ok  ${preview ? 'a preview: kept out of search results' : 'a release: open to search engines'}`);
 } finally { await worker.stop(); }

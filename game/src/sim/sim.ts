@@ -44,6 +44,8 @@ export interface Stats {
   kills: number;
   leaks: number;
   earlyCalls: number;
+  /** Calls made while already in a called wave: each skips the shop again, and the tower falls behind. */
+  chainedCalls: number;
   /** Health taken from the tower, by the kind of enemy that got in. */
   leakDamage: Record<C.EnemyKind, number>;
 }
@@ -55,6 +57,7 @@ export interface Run {
   wave: number; // index into the mode's waves
   maxFloors: number; // grows as a campaign goes on
   bossRepairOwed: number; // health a called-early boss wave still owes, paid when its boss is dead
+  calledEarly: boolean; // this fight began with a call, not from the shop
   waveTime: number;
   gold: number;
   hp: number;
@@ -71,13 +74,13 @@ export interface Run {
 export function createRun(opts: { superEnabled?: boolean; mode?: C.Mode; difficulty?: C.Difficulty } = {}): Run {
   const mode = opts.mode ?? 'classic';
   return {
-    mode, difficulty: opts.difficulty ?? 'normal', maxFloors: C.floorCap(mode, 0), bossRepairOwed: 0,
+    mode, difficulty: opts.difficulty ?? 'normal', maxFloors: C.floorCap(mode, 0), bossRepairOwed: 0, calledEarly: false,
     phase: 'build', wave: 0, waveTime: 0, gold: C.START_GOLD, hp: C.TOWER_HP,
     floors: [], enemies: [], spawnQueue: [],
     elevator: { pos: 0, target: 0 },
     superEnabled: opts.superEnabled ?? true,
     nextId: 1,
-    stats: { fightTime: 0, rides: 0, firstRideAt: null, overchargeTime: 0, kills: 0, leaks: 0, earlyCalls: 0, leakDamage: Object.fromEntries(Object.keys(C.ENEMIES).map((k) => [k, 0])) as Record<EnemyKind, number> },
+    stats: { fightTime: 0, rides: 0, firstRideAt: null, overchargeTime: 0, kills: 0, leaks: 0, earlyCalls: 0, chainedCalls: 0, leakDamage: Object.fromEntries(Object.keys(C.ENEMIES).map((k) => [k, 0])) as Record<EnemyKind, number> },
     events: [],
   };
 }
@@ -295,6 +298,8 @@ export function callEarly(run: Run): boolean {
   run.maxFloors = Math.max(run.maxFloors, C.floorCap(run.mode, run.wave));
   queueWave(run, waveAt(run, run.wave)!, run.waveTime, run.wave);
   run.stats.earlyCalls++;
+  if (run.calledEarly) run.stats.chainedCalls++;
+  run.calledEarly = true;
   run.events.push({ type: 'called' });
   return true;
 }
@@ -333,6 +338,7 @@ export function step(run: Run, dt: number = C.STEP): void {
 
 function setPhase(run: Run, phase: Phase): void {
   run.phase = phase;
+  if (phase === 'build') run.calledEarly = false;
   run.events.push({ type: 'phase', phase });
 }
 

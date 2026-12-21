@@ -70,6 +70,23 @@ describe('saved progress', () => {
   });
 });
 
+describe('how many waves a run counts', () => {
+  it('does not count the wave that is still waiting to be started', () => {
+    const waiting = createRun({ mode: 'campaign' });
+    waiting.wave = 6; // phase is build
+    expect(recordRun(freshProgress(), waiting).progress.campaign.normal.bestWave).toBe(6);
+    const fighting = createRun({ mode: 'campaign' });
+    fighting.wave = 6; fighting.phase = 'fight';
+    expect(recordRun(freshProgress(), fighting).progress.campaign.normal.bestWave).toBe(7);
+  });
+  it('leaves the endless best at 0 for a run that never fought', () => {
+    const run = createRun({ mode: 'endless' });
+    const r = recordRun(freshProgress(), run);
+    expect(r.progress.endlessBest).toBe(0);
+    expect(r.better).toBe(false);
+  });
+});
+
 describe('a save from a newer build', () => {
   it('is recognised, so it can be left alone instead of replaced', () => {
     expect(isFromNewerBuild(JSON.stringify({ v: PROGRESS_VERSION + 1, endlessBest: 40 }))).toBe(true);
