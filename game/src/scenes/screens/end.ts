@@ -1,6 +1,6 @@
 // How the run went: the tower floor by floor, the totals and the best run so far.
 import type { Built, ScreenContext } from '../Screens.ts';
-import { BEST_KEY, gotIn, isBetter, parseBest, resultOf } from '../../best.ts';
+import { BEST_KEY, gotIn, isBetter, lesson, parseBest, resultOf } from '../../best.ts';
 import type { Best } from '../../best.ts';
 import { recall, remember } from '../../storage.ts';
 import { FLOORS, TOWER_HP, WAVES } from '../../sim/config.ts';
@@ -61,7 +61,11 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
   const bars = ui.add(ui.scene.add.graphics(), 1);
   const count = run.floors.length;
   const bar = touch ? 38 : 28; // from the top of a row
-  const step = Math.min(z.step, Math.floor((z.panel[1] + z.panel[3] - 24 - z.rows) / Math.max(count, 1))); // nine floors must fit too
+  // Under the floors, after a loss to something the tower could not touch: the shop that would have stopped it.
+  const learn = lesson(run);
+  const learnSize = touch ? sized(22, 28) : 16;
+  const room = learn ? learnSize * 2 + (touch ? 26 : 18) : 0; // two lines and a gap
+  const step = Math.min(z.step, Math.floor((z.panel[1] + z.panel[3] - 24 - z.rows - room) / Math.max(count, 1))); // nine floors must fit too
   // A tall tower squeezes the rows: the two right-hand figures shrink and close up so that rows do not overlap.
   const small = Math.min(z.small, Math.floor(step * 0.38));
   const under = Math.min(touch ? sized(32, 42) : 25, step - small - 6); // the damage figure, from the top of a row
@@ -75,6 +79,7 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
     ui.text(z.r1, y + under, small,`${Math.round(f.damage).toLocaleString('en-US')} dmg`, { body: true, ox: 1 });
   });
   if (!count) ui.text(z.x1, z.stats, touch ? sized(22, 28) : 16, 'No floors were standing.', { body: true, color: COLOR.dim });
+  if (learn) ui.text(z.x1, z.panel[1] + z.panel[3] - 24 - room + (touch ? 18 : 12), learnSize, learn, { body: true, color: COLOR.gold, wrap: z.r1 - z.x1 });
 
   ui.text(z.x2, ...z.head, 'This run', { color: COLOR.gold });
   const lines: [string, string][] = [

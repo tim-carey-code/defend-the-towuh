@@ -26,10 +26,31 @@ export function parseBest(raw: string | null): Best | null {
 }
 
 /** "9, mostly Movers": how many got in, and the kind that took the most health. */
-export function gotIn(run: Run): string {
+/** The kind of enemy that took the most health, or null when nothing got in. */
+export function worstLeak(run: Run): EnemyKind | null {
   const { leaks, leakDamage } = run.stats;
-  if (!leaks) return '0';
-  const worst = (Object.keys(leakDamage) as EnemyKind[]).reduce((a, b) => (leakDamage[b] > leakDamage[a] ? b : a));
+  if (!leaks) return null;
+  return (Object.keys(leakDamage) as EnemyKind[]).reduce((a, b) => (leakDamage[b] > leakDamage[a] ? b : a));
+}
+
+export function gotIn(run: Run): string {
+  const worst = worstLeak(run);
+  if (!worst) return '0';
   const { name, boss } = ENEMIES[worst];
-  return `${leaks}, mostly ${name}${boss ? '' : 's'}`; // there is only one of each boss
+  return `${run.stats.leaks}, mostly ${name}${boss ? '' : 's'}`; // there is only one of each boss
+}
+
+/**
+ * After a loss: what would have stopped the enemy that took the most health, when the tower had none of it.
+ * Flyers need a Pigeon Coop and armour wants a Bowling Alley. A new player who skipped the warnings learns it here.
+ */
+export function lesson(run: Run): string | null {
+  const worst = worstLeak(run);
+  if (run.phase !== 'lost' || !worst) return null;
+  const e = ENEMIES[worst];
+  const has = (kind: string) => run.floors.some((f) => f.kind === kind);
+  const who = e.boss ? e.name : `${e.name}s`;
+  if (e.air && !has('pigeon')) return `Next time: ${who} ${e.boss ? 'flies' : 'fly'}, and only a Pigeon Coop can hit ${e.boss ? 'it' : 'them'}.`;
+  if (e.armor > 0 && !has('bowling')) return `Next time: ${who} ${e.boss ? 'has' : 'have'} armor, and a Bowling Alley beats armor.`;
+  return null;
 }

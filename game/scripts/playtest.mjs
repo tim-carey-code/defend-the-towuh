@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { ART } from '../src/art/manifest.ts';
+import { lesson } from '../src/best.ts';
 import { bestFloor } from '../src/sim/bots.ts';
 import { FLOOR_KINDS, FLOORS, MAX_FLOORS, MAX_TIER, SELL_REFUND, START_GOLD, TOWER_HP, UPGRADE_COST_SHARE } from '../src/sim/config.ts';
 import { CUES, SOUNDS } from '../src/scenes/audio.ts';
@@ -603,11 +604,15 @@ try {
   await untilShowing('Floored.');
   await untilShowing('New best!');
   await checkLayout('lost');
+  // Two floors and no Bowling Alley or Pigeon Coop: the results say which shop would have stopped what got in
+  const learn = lesson(lost);
+  assert.ok(learn, 'a lesson for a tower with no counters');
+  await untilShowing(learn);
   await shot('05-lost');
   a = await audio();
   assert.ok(a.played.door_hit > 0, 'enemies reached the door: the door sound should have played');
   assert.ok(a.played.shot_laundry > 0 && a.played.shot_pizza > 0, 'floors fired');
-  log(`ok  lost on wave ${lost.wave + 1} without riding; sounds played: ${JSON.stringify(a.played)}`);
+  log(`ok  lost on wave ${lost.wave + 1} without riding ("${learn}"); sounds played: ${JSON.stringify(a.played)}`);
 
   // 6. Restart in the same tab. The run is over, so R does not ask
   await page.keyboard.press('r');
@@ -904,8 +909,12 @@ try {
     await page.keyboard.press('t');
     await untilMusic((m) => m.playing && m.enabled);
     const on = await musicNow();
-    assert.equal(on.trackId, at.trackId, 'back on at the same track');
-    assert.ok(on.position >= off.position - 0.1, 'and the same place, not the start');
+    // The stand-in tracks last 5 to 8 s. On a busy machine the fade-out can play most of what was left, and a track
+    // stopped in its last seconds rightly crossfades on to the next one when the music comes back.
+    if (off.duration - off.position > 3) {
+      assert.equal(on.trackId, at.trackId, 'back on at the same track');
+      assert.ok(on.position >= off.position - 0.1, 'and the same place, not the start');
+    } else log(`note: stopped ${(off.duration - off.position).toFixed(1)} s from the end of a stand-in track, so it moved on`);
     await untilMusic((m) => Math.abs(m.volume - 0.36) < 0.03, null, 6000);
     log('ok  T stops and resumes music in place; N is ignored while off');
 

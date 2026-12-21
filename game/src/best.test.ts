@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gotIn, isBetter, parseBest } from './best.ts';
-import { createRun } from './sim/sim.ts';
+import { gotIn, isBetter, lesson, parseBest } from './best.ts';
+import { addFloor, createRun } from './sim/sim.ts';
 import type { Best } from './best.ts';
 
 const b = (won: boolean, wave: number, hp: number, kills: number): Best => ({ won, wave, hp, kills });
@@ -27,5 +27,25 @@ describe('what got in, for the end screen', () => {
     expect(gotIn(run)).toBe('2, mostly Goons');
     Object.assign(run.stats, { leaks: 1, leakDamage: { goon: 0, landlord: 8 } });
     expect(gotIn(run)).toBe('1, mostly The Landlord');
+  });
+  it('after a loss, names the shop that stops what got in, when the tower had none', () => {
+    const run = createRun({ mode: 'campaign' });
+    run.gold = 1000;
+    addFloor(run, 'pizza');
+    Object.assign(run.stats, { leaks: 10, leakDamage: { goon: 2, drone: 18 } });
+    expect(lesson(run)).toBeNull(); // not over yet
+    run.phase = 'lost';
+    expect(lesson(run)).toBe('Next time: Drones fly, and only a Pigeon Coop can hit them.');
+    Object.assign(run.stats, { leaks: 1, leakDamage: { inspector: 8 } });
+    expect(lesson(run)).toBe('Next time: The Inspector flies, and only a Pigeon Coop can hit it.');
+    Object.assign(run.stats, { leaks: 4, leakDamage: { mover: 8 } });
+    expect(lesson(run)).toBe('Next time: Movers have armor, and a Bowling Alley beats armor.');
+    run.phase = 'build'; addFloor(run, 'bowling'); run.phase = 'lost';
+    expect(lesson(run)).toBeNull(); // it had one: something else went wrong
+    Object.assign(run.stats, { leaks: 6, leakDamage: { goon: 6 } });
+    expect(lesson(run)).toBeNull(); // nothing special stops goons
+    run.phase = 'won';
+    Object.assign(run.stats, { leaks: 3, leakDamage: { drone: 6 } });
+    expect(lesson(run)).toBeNull();
   });
 });

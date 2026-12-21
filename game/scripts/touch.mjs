@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { lesson } from '../src/best.ts';
 import { bestFloor } from '../src/sim/bots.ts';
 import { CARD, floorButton, floorY, WIDE_CARD } from '../src/scenes/layout.ts';
 import { FLOOR_KINDS } from '../src/sim/config.ts';
@@ -234,8 +235,10 @@ try {
   const second = await playOut(false);
   assert.equal(second.phase, 'lost');
   await untilTop('end'); await page.waitForTimeout(1200); await check('end-lost');
+  const learn = lesson(second);
+  if (learn) assert.ok((await texts()).some((t) => t.text === learn), `the results say "${learn}"`);
   await press('Title'); await untilTop('title');
-  log('ok  losing, and back to the title');
+  log(`ok  losing${lesson(second) ? ` ("${lesson(second)}")` : ''}, and back to the title`);
   }
   assert.deepEqual(problems, []);
   log('ok  no browser errors');

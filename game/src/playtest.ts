@@ -2,8 +2,8 @@
 // (PLAYTEST.md) happen, so a remote tester can paste them back and an observer in the room gets exact times.
 // It only watches: it reads the run, the open screen and the tip on show once a frame and keeps lines in memory.
 // Nothing is saved or sent anywhere; the log is gone when the tab closes.
-import { ENEMIES, FLOORS, TOWER_HP } from './sim/config.ts';
-import type { EnemyKind } from './sim/config.ts';
+import { gotIn } from './best.ts';
+import { FLOORS, TOWER_HP } from './sim/config.ts';
 import type { Run, SimEvent } from './sim/sim.ts';
 import { totalWaves } from './sim/sim.ts';
 
@@ -42,13 +42,8 @@ export const clock = (seconds: number): string => {
 const MODE: Record<string, string> = { classic: 'Classic', campaign: 'Campaign', endless: 'Endless' };
 const setupName = (run: Run) => `${MODE[run.mode] ?? run.mode}${run.mode === 'classic' ? '' : `, ${run.difficulty === 'hard' ? 'Hard' : 'Normal'}`}`;
 const floorName = (kind: string) => (FLOORS as Record<string, { name: string }>)[kind]?.name ?? kind;
-/** The enemy that took the most health, or null. */
-function worstLeak(run: Run): string | null {
-  const { leaks, leakDamage } = run.stats;
-  if (!leaks) return null;
-  const worst = (Object.keys(leakDamage) as EnemyKind[]).reduce((a, b) => (leakDamage[b] > leakDamage[a] ? b : a));
-  return `${leaks} got in, mostly ${ENEMIES[worst].name}${ENEMIES[worst].boss ? '' : 's'}`;
-}
+/** What got in, or null when nothing did. */
+const worstLeak = (run: Run): string | null => (run.stats.leaks ? `got in: ${gotIn(run)}` : null);
 
 export class PlaytestLog {
   private readonly now: () => number;
