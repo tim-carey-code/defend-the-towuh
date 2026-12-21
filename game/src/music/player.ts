@@ -16,7 +16,7 @@
 import { recall, remember } from '../storage.ts';
 import { PlayOrder, randomSeed, seededRng } from './shuffle.ts';
 import type { Rng } from './shuffle.ts';
-import { ampForStep, fileToPlay, MAX_STEP, parseOn, parseStep, parseTracks } from './tracks.ts';
+import { ampForStep, fileToPlay, MAX_STEP, parseFirst, parseOn, parseStep, parseTracks } from './tracks.ts';
 import type { Track } from './tracks.ts';
 
 export const ON_KEY = 'floored-music-on';
@@ -202,6 +202,7 @@ export class MusicPlayer {
     if (this.listLoading || this.gone || this.tracks.length > 0) return;
     this.listLoading = true;
     this.listAt = Infinity;
+    let first: string | null = null;
     try {
       const ctl = new AbortController();
       const timeout = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
@@ -212,6 +213,7 @@ export class MusicPlayer {
         json = await res.json();
       } finally { clearTimeout(timeout); }
       this.tracks = parseTracks(json);
+      first = parseFirst(json, this.tracks);
     } catch { this.tracks = []; }
     this.listLoading = false;
     if (this.gone) return;
@@ -220,7 +222,7 @@ export class MusicPlayer {
       this.listWait = Math.min(LIST_WAIT_MS.max, this.listWait * 2);
     }
     this.byId = new Map(this.tracks.map((t) => [t.id, t]));
-    this.order = new PlayOrder(this.tracks.map((t) => t.id), this.rng);
+    this.order = new PlayOrder(this.tracks.map((t) => t.id), this.rng, first);
     this.status = this.tracks.length > 0 ? 'ready' : 'none';
     this.tick();
   }

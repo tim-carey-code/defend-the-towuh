@@ -39,6 +39,12 @@ export function parseTracks(json: unknown): Track[] {
   return out;
 }
 
+/** The track that opens every session (`first` in tracks.json), or null when it is missing or names no listed track. */
+export function parseFirst(json: unknown, tracks: readonly Track[]): string | null {
+  const first = str((json as { first?: unknown } | null)?.first).trim();
+  return tracks.some((t) => t.id === first) ? first : null;
+}
+
 /** Every .ogg has an .mp3 beside it, for browsers that cannot play Ogg Vorbis (Safari before 18.4). */
 export const fileToPlay = (file: string, ogg: boolean): string => (ogg ? file : file.replace(/\.ogg$/i, '.mp3'));
 

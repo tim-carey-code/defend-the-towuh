@@ -2,6 +2,7 @@
 //
 // A "bag" is every playable track in a random order. The player takes from the bag until it is empty, then makes
 // a new one, so nothing repeats until every track has played. A new bag never starts with the track that just ended.
+// The list may name a first track: it opens the very first bag, and the rest of that bag is shuffled as usual.
 
 export type Rng = () => number;
 
@@ -37,9 +38,10 @@ export class Shuffler {
   private readonly ids: string[];
   private readonly rng: Rng;
 
-  constructor(ids: readonly string[], rng: Rng) {
+  constructor(ids: readonly string[], rng: Rng, first: string | null = null) {
     this.rng = rng;
     this.ids = [...new Set(ids)]; // a repeated id would play twice per bag
+    if (first !== null && this.ids.includes(first)) this.bag = [first, ...shuffled(this.ids.filter((id) => id !== first), rng)];
   }
 
   /** Tracks still allowed to play. */
@@ -93,7 +95,7 @@ export class PlayOrder {
   private readonly shuffler: Shuffler;
   private static readonly KEEP = 200;
 
-  constructor(ids: readonly string[], rng: Rng) { this.shuffler = new Shuffler(ids, rng); }
+  constructor(ids: readonly string[], rng: Rng, first: string | null = null) { this.shuffler = new Shuffler(ids, rng, first); }
 
   get current(): string | null { return this.cur; }
   get canBack(): boolean { return this.past.length > 0; }

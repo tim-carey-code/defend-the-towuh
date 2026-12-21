@@ -1098,9 +1098,9 @@ try {
     };
     await Promise.all([skipsBroken(), survivesDrop()]);
 
-    // 5. Fresh sessions shuffle differently
-    const sessions = await Promise.all([1, 2, 3, 4].map(async () => {
-      const { ctx, pg } = await freshPage();
+    // 5. Fresh sessions shuffle differently. A list that names a first track opens every session with it.
+    const playSession = async (opts) => {
+      const { ctx, pg } = await freshPage(opts);
       await untilMusic((m) => m.status === 'ready', null, 15000, pg);
       await pg.mouse.click(5, 400);
       await untilMusic((m) => m.playing, null, 15000, pg);
@@ -1108,11 +1108,20 @@ try {
       const order = (await musicNow(pg)).history;
       await ctx.close();
       return order;
-    }));
+    };
+    const opener = REAL_MUSIC ? 'dragged-through-hellfire' : 'stub3';
+    const [sessions, opened] = await Promise.all([
+      Promise.all([1, 2, 3, 4].map(() => playSession())),
+      Promise.all([1, 2, 3, 4].map(() => playSession({ tracksJson: { version: 1, first: opener, tracks: stubTracks } }))),
+    ]);
     for (const order of sessions) assert.deepEqual([...order].sort(), REAL_MUSIC ? [...order].sort() : stubIds, 'each session plays every track once');
     assert.ok(new Set(sessions.map((o) => o.join())).size >= 2, `four fresh sessions gave the same order: ${sessions[0]}`);
-    assert.ok(new Set(sessions.map((o) => o[0])).size >= 2, 'the first track varies between sessions');
+    if (REAL_MUSIC) assert.ok(sessions.every((o) => o[0] === opener), `every session opens with ${opener}: ${sessions.map((o) => o[0])}`);
+    else assert.ok(new Set(sessions.map((o) => o[0])).size >= 2, 'with no first track named, the first track varies between sessions');
+    for (const order of opened) assert.equal(order[0], opener, `a named first track opens the session: ${order}`);
+    if (!REAL_MUSIC) assert.ok(new Set(opened.map((o) => o[1])).size >= 2, `after the first track the shuffle varies: ${opened.map((o) => o.join('>')).join(' | ')}`);
     log(`ok  fresh sessions shuffle differently (${sessions.map((o) => o.join('>')).join(' | ')})`);
+    log(`ok  a named first track opens every session, then the shuffle takes over (${opened.map((o) => o.join('>')).join(' | ')})`);
   }
 
   if (part === 'credits') {

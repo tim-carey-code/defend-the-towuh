@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ampForStep, DEFAULT_STEP, MAX_STEP, parseOn, parseStep, parseTracks } from './tracks.ts';
+import { ampForStep, DEFAULT_STEP, MAX_STEP, parseFirst, parseOn, parseStep, parseTracks } from './tracks.ts';
+import list from '../../public/music/tracks.json';
 
 describe('parseTracks', () => {
   it('reads a good list', () => {
@@ -17,6 +18,20 @@ describe('parseTracks', () => {
   });
   it('never lets a file name leave the music folder', () => {
     expect(parseTracks({ tracks: [{ id: 'a', file: '../../secret.ogg' }] })[0]!.file).toBe('secret.ogg');
+  });
+});
+
+describe('parseFirst', () => {
+  const tracks = parseTracks({ tracks: [{ id: 'a' }, { id: 'b' }] });
+  it('names a listed track', () => {
+    expect(parseFirst({ first: 'b', tracks: [] }, tracks)).toBe('b');
+    expect(parseFirst({ first: ' a ' }, tracks)).toBe('a');
+  });
+  it('is null when missing, malformed or not in the list', () => {
+    for (const bad of [null, undefined, 5, {}, { first: 7 }, { first: '' }, { first: 'c' }]) expect(parseFirst(bad, tracks)).toBeNull();
+  });
+  it('the real list opens with Dragged Through Hellfire', () => {
+    expect(parseFirst(list, parseTracks(list))).toBe('dragged-through-hellfire');
   });
 });
 

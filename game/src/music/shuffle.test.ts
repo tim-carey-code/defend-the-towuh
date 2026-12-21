@@ -45,6 +45,31 @@ describe('Shuffler', () => {
     expect(got).not.toEqual(all);
   });
 
+  it('opens the first bag with the named first track, then shuffles', () => {
+    const all = ids(8);
+    const seconds = new Set<string | null>(), later = new Set<string | null>();
+    for (let seed = 1; seed <= 50; seed++) {
+      const s = new Shuffler(all, seededRng(seed), 't5');
+      expect(s.peek()).toBe('t5');
+      const bag = take(s, all.length);
+      expect(bag[0]).toBe('t5');
+      expect([...bag].sort()).toEqual([...all].sort());
+      seconds.add(bag[1]!);
+      later.add(s.next()); // the second bag is shuffled as usual
+    }
+    expect(seconds.size).toBeGreaterThan(3);
+    expect(later.size).toBeGreaterThan(3);
+  });
+
+  it('ignores a first track that is not in the list, and skips it if it fails', () => {
+    expect(take(new Shuffler(ids(4), seededRng(1), 'nope'), 4).sort()).toEqual(ids(4));
+    const s = new Shuffler(ids(4), seededRng(1), 't2');
+    s.fail('t2');
+    const got = take(s, 3);
+    expect(got).not.toContain('t2');
+    expect([...got].sort()).toEqual(['t0', 't1', 't3']);
+  });
+
   it('never opens a bag with the track that closed the last one', () => {
     for (const n of [2, 3, 5, 21]) {
       for (let seed = 1; seed <= 300; seed++) {

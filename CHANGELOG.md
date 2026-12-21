@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The music always opens with Dragged Through Hellfire (Zander Noriega) when the game is first loaded. It keeps playing into the first game, and the shuffle takes over after it. The opening track is `first` in `game/public/music/tracks.json`; leave it out to shuffle from the start.
+
 ## Release candidate 1 (2026-12-20, not published)
 
 **New to play**
