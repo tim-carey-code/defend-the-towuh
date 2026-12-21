@@ -28,7 +28,7 @@ describe('what got in, for the end screen', () => {
     Object.assign(run.stats, { leaks: 1, leakDamage: { goon: 0, landlord: 8 } });
     expect(gotIn(run)).toBe('1, mostly The Landlord');
   });
-  it('after a loss, names the shop that stops what got in, when the tower had none', () => {
+  it('after a loss, names the shop that stops what got in, or the floor to ride to', () => {
     const run = createRun({ mode: 'campaign' });
     run.gold = 1000;
     addFloor(run, 'pizza');
@@ -40,8 +40,10 @@ describe('what got in, for the end screen', () => {
     expect(lesson(run)).toBe('Next time: The Inspector flies, and only a Pigeon Coop can hit it.');
     Object.assign(run.stats, { leaks: 4, leakDamage: { mover: 8 } });
     expect(lesson(run)).toBe('Next time: Movers have armor, and a Bowling Alley beats armor.');
-    run.phase = 'build'; addFloor(run, 'bowling'); run.phase = 'lost';
-    expect(lesson(run)).toBeNull(); // it had one: something else went wrong
+    run.phase = 'build'; addFloor(run, 'bowling'); addFloor(run, 'pigeon'); run.phase = 'lost';
+    expect(lesson(run)).toBe('Next time: ride to the Bowling Alley when Movers come.'); // it had one: the Super was elsewhere
+    Object.assign(run.stats, { leaks: 1, leakDamage: { inspector: 8 } });
+    expect(lesson(run)).toBe('Next time: ride to the Pigeon Coop when The Inspector comes, or build another.');
     Object.assign(run.stats, { leaks: 6, leakDamage: { goon: 6 } });
     expect(lesson(run)).toBeNull(); // nothing special stops goons
     run.phase = 'won';

@@ -1,12 +1,12 @@
 // Tips: which one applies right now, and which are done. A tip is done when the player does the thing.
 import { recall, remember } from '../storage.ts';
-import { FLOORS, kindsFor } from '../sim/config.ts';
+import { ENEMIES, FLOORS, kindsFor } from '../sim/config.ts';
 import type { EnemyKind, FloorKind } from '../sim/config.ts';
 import type { Run } from '../sim/sim.ts';
 import { waveAt } from '../sim/sim.ts';
 
 export const TIPS_KEY = 'floored-tips';
-export const TIP_IDS = ['build', 'start', 'ride', 'manage', 'mover', 'drone', 'walkers', 'second'] as const;
+export const TIP_IDS = ['build', 'start', 'ride', 'manage', 'mover', 'drone', 'walkers', 'second', 'flyers'] as const;
 export type TipId = (typeof TIP_IDS)[number];
 /** Enemies that need one particular shop. Their tip names it before the wave, if it is missing. */
 const COUNTERS = { mover: 'bowling', drone: 'pigeon' } as const satisfies Partial<Record<EnemyKind, FloorKind>>;
@@ -51,6 +51,7 @@ export class Tips {
     if (this.advice) { if (selected) this.finish('manage'); return this.advice; }
     if (run.stats.rides > 0) this.finish('ride');
     if (selected) this.finish('manage');
+    if (this.flyers(run)) return 'flyers';
     const want: TipId | null = run.phase === 'fight' ? (run.floors.length > 1 ? 'ride' : null) : run.phase !== 'build' ? null : run.wave === 0 ? (run.floors.length ? 'start' : 'build') : run.floors.length ? 'manage' : null;
     return want && !this.done.has(want) ? want : null;
   }
@@ -65,6 +66,20 @@ export class Tips {
   private enemyTip(run: Run): EnemyTip | null {
     const coming = waveAt(run, run.wave)?.groups ?? [];
     return ENEMY_TIPS.find((e) => !this.done.has(e) && coming.some((g) => g.kind === e) && !run.floors.some((f) => f.kind === COUNTERS[e])) ?? null;
+  }
+  /**
+   * Flyers in the air, a shop with charge that hits them, and the Super somewhere else: ride there.
+   * Players who know to ride still sent it to the busiest floor and lost to Drones they had a Pigeon Coop for.
+   * Done once the player has the Super on that shop while flyers are about.
+   */
+  private flyers(run: Run): boolean {
+    if (run.phase !== 'fight' || this.done.has('flyers') || !run.enemies.some((e) => ENEMIES[e.kind].air)) return false;
+    const anti = run.floors.flatMap((f, level) => (FLOORS[f.kind].hits === 'air' ? [{ f, level }] : []));
+    if (anti.some((a) => a.level === run.elevator.target)) {
+      if (run.stats.rides > 0) this.finish('flyers'); // it was already there at the start: nothing learned yet
+      return false;
+    }
+    return anti.some((a) => a.f.charge > 0.1);
   }
   skip(): void { this.done = new Set(TIP_IDS); this.save(); }
   /** Brings the tips back. Returns true when they show now, false when they wait for the next run. */

@@ -41,8 +41,9 @@ export function gotIn(run: Run): string {
 }
 
 /**
- * After a loss: what would have stopped the enemy that took the most health, when the tower had none of it.
- * Flyers need a Pigeon Coop and armour wants a Bowling Alley. A new player who skipped the warnings learns it here.
+ * After a loss: what would have stopped the enemy that took the most health. Flyers need a Pigeon Coop and armour
+ * wants a Bowling Alley; a tower that had one was missing the Super on it. A new player who skipped the warnings
+ * or the fight tip learns it here.
  */
 export function lesson(run: Run): string | null {
   const worst = worstLeak(run);
@@ -50,7 +51,8 @@ export function lesson(run: Run): string | null {
   const e = ENEMIES[worst];
   const has = (kind: string) => run.floors.some((f) => f.kind === kind);
   const who = e.boss ? e.name : `${e.name}s`;
-  if (e.air && !has('pigeon')) return `Next time: ${who} ${e.boss ? 'flies' : 'fly'}, and only a Pigeon Coop can hit ${e.boss ? 'it' : 'them'}.`;
-  if (e.armor > 0 && !has('bowling')) return `Next time: ${who} ${e.boss ? 'has' : 'have'} armor, and a Bowling Alley beats armor.`;
+  const [is, them, come] = e.boss ? ['flies', 'it', 'comes'] : ['fly', 'them', 'come'];
+  if (e.air) return has('pigeon') ? `Next time: ride to the Pigeon Coop when ${who} ${come}, or build another.` : `Next time: ${who} ${is}, and only a Pigeon Coop can hit ${them}.`;
+  if (e.armor > 0) return has('bowling') ? `Next time: ride to the Bowling Alley when ${who} ${come}.` : `Next time: ${who} ${e.boss ? 'has' : 'have'} armor, and a Bowling Alley beats armor.`;
   return null;
 }

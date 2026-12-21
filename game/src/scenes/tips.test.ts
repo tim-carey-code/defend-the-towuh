@@ -152,4 +152,36 @@ describe('first-run tips', () => {
     addFloor(again, 'pizza');
     expect(tips.next(again, false)).toBeNull();
   });
+
+  it('sends the Super to the Pigeon Coop when flyers come and it is elsewhere, until the player does it once', () => {
+    const tips = new Tips('build,start,manage,drone,mover');
+    const run = createRun();
+    run.gold = 9999;
+    addFloor(run, 'pizza'); addFloor(run, 'laundry'); addFloor(run, 'pigeon');
+    startWave(run);
+    expect(tips.next(run, false)).toBe('ride'); // no flyers yet
+    const drone = () => run.enemies.push({ id: 99, kind: 'drone', side: 1, dist: 300, hp: 40, maxHp: 40, bounty: 6, slowFor: 0, slowFactor: 1 });
+    drone();
+    expect(tips.next(run, false)).toBe('flyers'); // ahead of the plain riding tip
+    run.floors[2]!.charge = 0;
+    expect(tips.next(run, false)).toBe('ride'); // a drained coop would not help
+    run.floors[2]!.charge = 1;
+    sendElevator(run, 1);
+    expect(tips.next(run, false)).toBe('flyers'); // riding somewhere else is not it
+    sendElevator(run, 2);
+    expect(tips.next(run, false)).toBeNull();
+    sendElevator(run, 0);
+    expect(tips.next(run, false)).toBeNull(); // learnt once is enough
+  });
+  it('does not count a Super that started on the coop', () => {
+    const tips = new Tips('build,start,manage,drone,mover');
+    const run = createRun();
+    run.gold = 9999;
+    addFloor(run, 'pigeon'); addFloor(run, 'pizza');
+    startWave(run);
+    run.enemies.push({ id: 99, kind: 'drone', side: 1, dist: 300, hp: 40, maxHp: 40, bounty: 6, slowFor: 0, slowFactor: 1 });
+    expect(tips.next(run, false)).toBe('ride');
+    run.stats.rides = 0; run.elevator.target = 1;
+    expect(tips.next(run, false)).toBe('flyers');
+  });
 });
