@@ -54,8 +54,13 @@ export class WaveBoard {
     const list = [...totals];
     // A boss or a new enemy is named here a wave ahead.
     const note = coming?.warn ?? '';
-    this.warn.setText(note).setY(this.board.bg.y + this.z.top + list.length * this.z.row);
-    this.board.resize(this.z.top + list.length * this.z.row + 8 + (note ? this.z.name + 12 : 0));
+    // The board must stop short of what sits under it: the Start wave button on a wide phone,
+    // the build cards on a touch screen, the street on a desktop.
+    const maxBottom = view.wide ? 604 : isTouchUi() ? 474 : 600;
+    const noteH = note ? this.z.name + 12 : 0;
+    const rowH = Math.max(52, Math.min(this.z.row, Math.floor((maxBottom - this.z.y - this.z.top - 8 - noteH) / Math.max(1, list.length))));
+    this.warn.setText(note).setY(this.board.bg.y + this.z.top + list.length * rowH + 4);
+    this.board.resize(this.z.top + list.length * rowH + 8 + noteH);
     this.rows.forEach((row, i) => {
       const entry = list[i];
       for (const o of [row.art, row.name, row.trait]) o.setVisible(!!entry);
@@ -69,7 +74,16 @@ export class WaveBoard {
       const safe = floors.length > 0 && !floors.some((f) => !FLOORS[f.kind].support && (FLOORS[f.kind].hits === 'air') === def.air);
       row.trait.setText(safe ? 'Nothing hits it yet!' : def.blurb).setColor(safe ? COLOR.bad : view.wide ? COLOR.text : COLOR.dim);
       for (const [o, n] of [[row.l, l], [row.r, r]] as const) o.setText(n ? String(n) : '-').setAlpha(n ? 1 : 0.4);
-      row.art.setTexture(def.look, animFrame(def.look, now / 1000)).setOrigin(0.5, def.air ? 0.5 : 1).setY(snap(row.y + (def.air ? 26 : 54)));
+      const y = this.z.y + this.z.top + i * rowH;
+      row.name.setY(y + 4);
+      row.trait.setY(y + this.z.name + 8);
+      row.l.setY(y + rowH / 2).setX(this.board.bg.x + this.z.l);
+      row.r.setY(y + rowH / 2).setX(this.board.bg.x + this.z.r);
+      // The portrait must stay inside its row: a boss is twice the height of a goon.
+      row.art.setTexture(def.look, animFrame(def.look, now / 1000));
+      // Whole or half steps only, so the pixel art keeps even pixels.
+      const fit = Math.max(0.5, Math.min(2, Math.floor(((rowH - 10) / row.art.height) * 2) / 2));
+      row.art.setScale(fit).setOrigin(0.5, 0.5).setY(snap(y + rowH / 2));
     });
   }
 }
