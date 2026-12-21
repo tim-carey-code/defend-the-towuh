@@ -30,5 +30,6 @@ export function gotIn(run: Run): string {
   const { leaks, leakDamage } = run.stats;
   if (!leaks) return '0';
   const worst = (Object.keys(leakDamage) as EnemyKind[]).reduce((a, b) => (leakDamage[b] > leakDamage[a] ? b : a));
-  return `${leaks}, mostly ${ENEMIES[worst].name}s`;
+  const { name, boss } = ENEMIES[worst];
+  return `${leaks}, mostly ${name}${boss ? '' : 's'}`; // there is only one of each boss
 }

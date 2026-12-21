@@ -62,14 +62,17 @@ export function endScreen({ ui, play, go, touch }: ScreenContext): Built {
   const count = run.floors.length;
   const bar = touch ? 38 : 28; // from the top of a row
   const step = Math.min(z.step, Math.floor((z.panel[1] + z.panel[3] - 24 - z.rows) / Math.max(count, 1))); // nine floors must fit too
+  // A tall tower squeezes the rows: the two right-hand figures shrink and close up so that rows do not overlap.
+  const small = Math.min(z.small, Math.floor(step * 0.38));
+  const under = Math.min(touch ? sized(32, 42) : 25, step - small - 6); // the damage figure, from the top of a row
   [...run.floors].reverse().forEach((f, i) => {
     const y = z.rows + i * step;
     ui.art(`icon_${f.kind}`, z.x1 + 28, y + 28);
     ui.text(z.x1 + 66, y + 2, z.name, `${FLOORS[f.kind].name}`);
-    ui.text(z.r1, y + 3, z.small, `${f.kills} stopped`, { body: true, ox: 1, color: COLOR.dim });
+    ui.text(z.r1, y + 3, small, `${f.kills} stopped`, { body: true, ox: 1, color: COLOR.dim });
     for (let t = 0; t < f.tier; t++) ui.icon('star', z.x1 + (touch ? sized(250, 268) : 230) + t * 26, y + 13);
     bars.fillStyle(0x322b4e).fillRect(z.x1 + 66, y + bar, z.barW, 14).fillStyle(FLOORS[f.kind].color).fillRect(z.x1 + 66, y + bar, Math.round((z.barW * f.damage) / most / 2) * 2, 14);
-    ui.text(z.r1, y + (touch ? sized(32, 42) : 25), z.small, `${Math.round(f.damage).toLocaleString('en-US')} dmg`, { body: true, ox: 1 });
+    ui.text(z.r1, y + under, small,`${Math.round(f.damage).toLocaleString('en-US')} dmg`, { body: true, ox: 1 });
   });
   if (!count) ui.text(z.x1, z.stats, touch ? sized(22, 28) : 16, 'No floors were standing.', { body: true, color: COLOR.dim });
 

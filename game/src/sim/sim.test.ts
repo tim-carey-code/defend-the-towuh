@@ -762,6 +762,17 @@ describe('campaign, endless and difficulty', () => {
       expect(run.hp).toBe(10 + C.REPAIR.campaign.wave + C.REPAIR.campaign.boss);
       expect(run.events).toContainEqual({ type: 'repaired', amount: C.REPAIR.campaign.boss });
     });
+    it('does not pay the owed repair to a tower that the boss has just brought down', () => {
+      const run = createRun({ mode: 'campaign' });
+      run.wave = 4; run.gold = 1000; run.hp = 4; addFloor(run, 'pizza'); startWave(run);
+      run.spawnQueue = []; enemy(run, 'landlord', 400);
+      callEarly(run);
+      run.spawnQueue = [];
+      run.enemies.find((e) => e.kind === 'landlord')!.dist = 0.01;
+      step(run, 0.1);
+      expect(run.phase).toBe('lost');
+      expect(run.hp).toBe(0);
+    });
     it('pays the clear bonus and the early bonus, and queues the next wave behind the one in progress', () => {
       const run = ready();
       run.waveTime = 30;

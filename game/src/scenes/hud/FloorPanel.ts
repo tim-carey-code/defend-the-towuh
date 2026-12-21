@@ -178,7 +178,8 @@ export class FloorPanel {
       const short = cost - run.gold;
       const step = UPGRADES[floor.kind][floor.tier]!;
       const more = `${Math.round(((step.damage ?? 0) + UPGRADE_DAMAGE_BONUS) * 100)}% more damage`;
-      const what = step.damage ? more : `${step.label}, ${more}`;
+      // A shop that never shoots gains no damage, so its note says what the step does instead.
+      const what = def.support ? `${step.label}: ${step.blurb}` : step.damage ? more : `${step.label}, ${more}`;
       this.up.setText(view.wide && short > 0 ? `Need $${short} more` : `Upgrade $${cost}`).setEnabled(short <= 0);
       this.upNote.setText(`${short > 0 && !view.wide ? `Need $${short} more.  ` : ''}${what}`);
     }

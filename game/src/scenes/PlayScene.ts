@@ -326,7 +326,8 @@ export class PlayScene extends Phaser.Scene {
   private announceShops(): void {
     const shops = kindsFor(this.run.mode, this.run.wave);
     if (shops.length > this.shopsSeen) this.banner(`New shop: ${FLOORS[shops[shops.length - 1]!].name}`, '#7fd1e8');
-    else if (this.run.maxFloors > this.capSeen) this.banner(`The tower can grow to ${this.run.maxFloors} floors`, '#ffe66d');
+    // Both can happen at once: the second line then goes under the first.
+    if (this.run.maxFloors > this.capSeen) this.banner(`The tower can grow to ${this.run.maxFloors} floors`, '#ffe66d', shops.length > this.shopsSeen ? 205 : 150);
     this.shopsSeen = shops.length;
     this.capSeen = this.run.maxFloors;
   }
@@ -341,7 +342,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** A line of big text near the top of the scene, for what the player must not miss. */
-  private banner(text: string, color: string): void { this.float(text, W / 2, 150, 24, 2.6, 40, color); }
+  private banner(text: string, color: string, y = 150): void { this.float(text, W / 2, y, 24, 2.6, 40, color); }
 
   private at(p: Point): { x: number; y: number } {
     return { x: enemyX(p.side, p.dist), y: p.air ? AIR_Y : FEET_Y - 26 };
@@ -587,6 +588,7 @@ export class PlayScene extends Phaser.Scene {
     const floor = run.floors[level];
     if (!floor) return;
     const def = FLOORS[floor.kind];
+    if (def.support) return; // a shop that never shoots has no reach to show
     const reach = floorRange(floor.kind, level);
     const y = def.hits === 'air' ? AIR_Y - 40 : GROUND - 66;
     const h = def.hits === 'air' ? 80 : 66;

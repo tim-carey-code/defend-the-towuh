@@ -25,5 +25,7 @@ describe('what got in, for the end screen', () => {
     expect(gotIn(run)).toBe('9, mostly Movers');
     Object.assign(run.stats, { leaks: 2, leakDamage: { goon: 2, scooter: 0, mover: 0, drone: 0 } });
     expect(gotIn(run)).toBe('2, mostly Goons');
+    Object.assign(run.stats, { leaks: 1, leakDamage: { goon: 0, landlord: 8 } });
+    expect(gotIn(run)).toBe('1, mostly The Landlord');
   });
 });

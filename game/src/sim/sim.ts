@@ -316,7 +316,8 @@ export function step(run: Run, dt: number = C.STEP): void {
   run.floors.forEach((_, level) => updateFloor(run, level, dt));
   moveEnemies(run, dt);
 
-  if (run.bossRepairOwed > 0 && !bossAlive(run)) { heal(run, run.bossRepairOwed); run.bossRepairOwed = 0; }
+  // Never to a tower that has fallen: a boss that got in the door is gone too, and must not be paid for first.
+  if (run.hp > 0 && run.bossRepairOwed > 0 && !bossAlive(run)) { heal(run, run.bossRepairOwed); run.bossRepairOwed = 0; }
 
   if (run.hp <= 0) {
     run.hp = 0;
