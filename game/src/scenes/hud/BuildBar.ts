@@ -163,7 +163,7 @@ export class BuildBar {
     if (g.many) {
       const parts = [
         ui.add(ui.slice(`ui_card_${kind}`, x, y, w, h, 0), 0), ui.art(`icon_${kind}`, x + 30, y + 54),
-        ui.text(x + 60, y + 24, 12, String(i + 1), { color: COLOR.dim }), ui.text(x + 62, y + 20, 15, name),
+        ui.text(x + 60, y + 24, 12, String(i + 1), { color: COLOR.dim }), ui.text(x + 72, y + 20, 15, name),
         ui.text(x + 60, y + 43, 19, `$${cost}`, { color: COLOR.gold }),
       ];
       return { kind, ring, parts, why: ui.text(x + 60, y + 67, 14, '', { body: true }) };

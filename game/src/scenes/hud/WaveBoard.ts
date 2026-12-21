@@ -58,7 +58,7 @@ export class WaveBoard {
     // the build cards on a touch screen, the street on a desktop.
     const maxBottom = view.wide ? 604 : isTouchUi() ? 474 : 600;
     const noteH = note ? this.z.name + 12 : 0;
-    const rowH = Math.max(56, Math.min(this.z.row, Math.floor((maxBottom - this.z.y - this.z.top - 8 - noteH) / Math.max(1, list.length))));
+    const rowH = Math.max(52, Math.min(this.z.row, Math.floor((maxBottom - this.z.y - this.z.top - 8 - noteH) / Math.max(1, list.length))));
     this.warn.setText(note).setY(this.board.bg.y + this.z.top + list.length * rowH + 4);
     this.board.resize(this.z.top + list.length * rowH + 8 + noteH);
     this.rows.forEach((row, i) => {
@@ -81,7 +81,8 @@ export class WaveBoard {
       row.r.setY(y + rowH / 2).setX(this.board.bg.x + this.z.r);
       // The portrait must stay inside its row: a boss is twice the height of a goon.
       row.art.setTexture(def.look, animFrame(def.look, now / 1000));
-      const fit = Math.min(2, (rowH - 10) / row.art.height);
+      // Whole or half steps only, so the pixel art keeps even pixels.
+      const fit = Math.max(0.5, Math.min(2, Math.floor(((rowH - 10) / row.art.height) * 2) / 2));
       row.art.setScale(fit).setOrigin(0.5, 0.5).setY(snap(y + rowH / 2));
     });
   }

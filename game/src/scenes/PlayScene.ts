@@ -14,7 +14,7 @@ import { MusicPlayer } from '../music/player.ts';
 import { animFrame, ART, artSprite, FLOOR_SLOTS, loadArt, pixelBolt, PX, snap } from '../art/index.ts';
 import type { ArtKey } from '../art/index.ts';
 import { SIGN } from '../ui/theme.ts';
-import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, ROOF_H, SHAFT_W, TOP_OF_TOWER, TOWER_L, TOWER_R, TOWER_W, sized, view, W, wallX, WORLD } from './layout.ts';
+import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, H, ROOF_H, SHAFT_W, TOP_OF_TOWER, TOWER_L, TOWER_R, TOWER_W, sized, view, W, wallX, WORLD } from './layout.ts';
 
 const PLATE = { x: 6, y: 2, w: 168, h: 26 }; // shop name on a wide phone, from the floor's top left corner
 
@@ -133,18 +133,17 @@ export class PlayScene extends Phaser.Scene {
    * The fit includes the roof itself (water tower and all), which is taller than a floor.
    */
   fitCamera(): void {
+    const SKY = 16;
     const cam = this.cameras?.main;
     if (!cam) return;
     const cap = this.run?.maxFloors ?? 6;
     if (cap > this.fittedCap && this.fittedCap !== 0) this.sfx?.play('tower_grows');
     this.fittedCap = cap;
-    // A little sky must stay visible over the roof top: eight pixels of it.
     const roofTop = GROUND - cap * FLOOR_H - ROOF_H;
-    const fits = Math.min(1, 604 / (612 - roofTop)); // the desktop fit, which keeps the pavement in view
-    const far = Math.min((view.wide ? 500 : 450) / (cap * FLOOR_H), fits); // 1 for up to six floors
+    const far = Math.min(1, (view.wide ? 500 : 450) / (cap * FLOOR_H)); // 1 for up to six floors; this zoom-out also keeps the roof in view
     if (view.wide) {
-      const zoom = Math.min(WORLD.zoom * far, (720 - 16) / (624 - roofTop));
-      cam.setSize(view.w * view.k, 720 * view.k).setZoom(zoom * view.k).centerOn(W / 2, 624 - 360 / zoom);
+      const zoom = Math.min(WORLD.zoom * far, (H - SKY) / (GROUND + 20 - roofTop)); // sixteen pixels of sky stay over the roof
+      cam.setSize(view.w * view.k, 720 * view.k).setZoom(zoom * view.k).centerOn(W / 2, GROUND + 20 - H / 2 / zoom);
       for (const label of this.labels) label.setResolution(view.k * zoom);
     } else {
       cam.setZoom(far).centerOn(W / 2, GROUND - (GROUND - 360) / far);
@@ -327,7 +326,7 @@ export class PlayScene extends Phaser.Scene {
     // Big banner text sits over the tower roof: a dark pill keeps it readable.
     let back: Phaser.GameObjects.Graphics | undefined;
     if (size > 30) {
-      back = this.add.graphics().setDepth(D.text - 1);
+      back = this.add.graphics().setDepth(D.text - 1).setPosition(x, y);
       const pad = 18;
       // Drawn around the object's own origin, so the rise moves the pill with the words.
       back.fillStyle(0x14101f, 0.62).fillRoundedRect(-label.width / 2 - pad, -label.height / 2 - 8, label.width + pad * 2, label.height + 16, 10);

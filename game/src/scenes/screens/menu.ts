@@ -6,7 +6,7 @@ import { COLOR } from '../../ui/theme.ts';
 import { kindsFor } from '../../sim/config.ts';
 
 const keys = (shops: number): [string, string][] => [
-  ['Esc', 'this menu'], ['W  S', 'ride the elevator'], [`1 to ${shops}`, 'build a floor'], ['Space', 'start the wave'], ['Enter', 'floor panel, between waves'],
+  ['Esc', 'this menu'], ['W  S', 'ride the elevator'], [shops > 1 ? `1 to ${shops}` : '1', 'build a floor'], ['Space', 'start the wave'], ['Enter', 'floor panel, between waves'],
   ['U  X', 'upgrade, sell'], ['E  Q', 'move floor up, down'], ['F  R', 'speed, restart'], ['G', 'call the next wave early'],
   ['B  N', 'music back, next'], ['T  [  ]', 'music on or off, volume'], ['M  C', 'mute everything, credits'],
 ];
