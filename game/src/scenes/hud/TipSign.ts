@@ -100,6 +100,7 @@ export class TipSign {
     this.ui?.destroy();
     this.ui = this.arrow = null;
     this.shown = tip;
+    this.play.tipShown = tip;
     this.text = text;
     if (!tip) return;
     const { x, y, w = W, h: tall, arrow } = this.signs[tip];
@@ -109,7 +110,7 @@ export class TipSign {
     ui.slice('ui_green', x, y, w, h, 5);
     ui.zone(x, y, w, h);
     ui.text(x + 16, y + h / 2 - 2, touch ? sized(21, 28) : 15, text, { body: true, oy: 0.5, gap: 3 });
-    ui.button({ ...(touch ? view.wide ? { x: x + w - 96, y: y + 2, w: 92, h: h - 6, size: 30 } : { x: x + w - 128, y: y + 2, w: 124, h: 94, size: 22 } : { x: x + w - 84, y: y + 12, w: 72, h: 34, size: 15 }), text: view.wide ? 'Skip' : 'Skip tips', onClick: () => this.play.tips.skip() });
+    ui.button({ ...(touch ? view.wide ? { x: x + w - 96, y: y + 2, w: 92, h: h - 6, size: 30 } : { x: x + w - 128, y: y + 2, w: 124, h: 94, size: 22 } : { x: x + w - 84, y: y + 12, w: 72, h: 34, size: 15 }), text: view.wide ? 'Skip' : 'Skip tips', onClick: () => { this.play.playtest?.note(`Pressed Skip tips on the "${tip}" tip`); this.play.tips.skip(); } });
     if (arrow) this.arrow = ui.icon(arrow[2], arrow[0], arrow[1]);
   }
 }

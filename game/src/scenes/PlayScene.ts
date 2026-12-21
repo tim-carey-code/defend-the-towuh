@@ -8,7 +8,9 @@ import { reduceMotion } from '../prefs.ts';
 import { FONT_FILE } from '../ui/theme.ts';
 import { ScreenStack } from '../ui/stack.ts';
 import type { ScreenId } from './Screens.ts';
-import { Tips } from './tips.ts';
+import { Tips, TIPS_KEY } from './tips.ts';
+import { isPlaytest, PlaytestLog } from '../playtest.ts';
+import { recall } from '../storage.ts';
 import { Sfx, SOUNDS } from './audio.ts';
 import { MusicPlayer } from '../music/player.ts';
 import { animFrame, ART, artSprite, FLOOR_SLOTS, loadArt, pixelBolt, PX, snap } from '../art/index.ts';
@@ -45,6 +47,10 @@ export class PlayScene extends Phaser.Scene {
   /** Open screens. While there is one, the game stands still and nothing below it reacts. */
   readonly screens = new ScreenStack<ScreenId>();
   readonly tips = new Tips();
+  /** The tip sign on show, set by the HUD. The playtest recorder reads it. */
+  tipShown: string | null = null;
+  /** Notes playtest moments with `?playtest` in the address; null otherwise. */
+  readonly playtest = isPlaytest(location.search) ? new PlaytestLog(() => performance.now() / 1000, (recall(TIPS_KEY) ?? '').split(',').filter(Boolean)) : null;
   /** Id of the floor whose panel is open, or null. Build phase only. */
   selected: number | null = null;
   private builtAt = -1e9; // when the last wave was cleared (performance.now)
@@ -281,7 +287,9 @@ export class PlayScene extends Phaser.Scene {
       const dt = real * this.speed;
       this.clock += dt;
       this.ageFx(dt);
-      for (const ev of this.run.events.splice(0)) this.show(ev);
+      const events = this.run.events.splice(0);
+      this.playtest?.observe(this.snapshot, events);
+      for (const ev of events) this.show(ev);
       this.syncEnemies();
       for (const side of [-1, 1] as Side[]) this.doorFlash[side] = Math.max(0, this.doorFlash[side] - dt);
     }
@@ -290,8 +298,11 @@ export class PlayScene extends Phaser.Scene {
     const { x, y } = this.cameras.main.getWorldPoint(p.x, p.y);
     if (x < TOWER_L || x > TOWER_R || y < TOP_OF_TOWER || y > GROUND) this.hovered = -1;
     if (this.run.phase !== 'build' || this.selectedLevel < 0) this.selected = null;
+    if (this.paused) this.playtest?.observe(this.snapshot);
     this.draw();
   }
+
+  private get snapshot() { return { run: this.run, screen: this.screens.top, tip: this.tipShown, panel: this.selected !== null, speed: this.speed }; }
 
   private holdToRide(dt: number): void {
     const dir = (this.upKeys.some((k) => k.isDown) ? 1 : 0) - (this.downKeys.some((k) => k.isDown) ? 1 : 0);

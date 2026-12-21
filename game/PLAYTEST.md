@@ -7,7 +7,8 @@ The questions come from `BRIEF.md`: **keep the game if** the player rides the el
 ## Before
 
 - Use the build you want judged, on the device they would really use. Also try one session on a phone, standing in landscape, because phone play has only been tested in an emulator.
-- Clear the game's saved data in the browser so the first-run tips show.
+- Clear the game's saved data in the browser so the first-run tips show. (The playtest log's first lines say which tips that device had already seen.)
+- Add `?playtest` to the address, for example `https://<the game's address>/?playtest`. The game then keeps a log of the moments below, with times (see "The playtest log").
 - Turn on a screen recording if they agree. It is easier than notes.
 - Sound on, music on. Say nothing about controls.
 
@@ -50,3 +51,20 @@ Also note where they stopped and stared, mis-clicked, or asked a question. Each 
 - Count how many of the "keep" and "rethink" tests it passed, per person. One person is a story, three to five is a pattern.
 - File each finding with the time and the person's own words.
 - Treat "didn't notice the elevator" as the most serious result.
+
+## The playtest log
+
+With `?playtest` in the address, a **Playtest log** button shows in the top left corner while the pause menu or the results are up (never during a fight). It opens a text log to copy: when the first floor was built, when Start wave was pressed, the first elevator ride and how many seconds into the fight it came, whether the ride tip was up, the first ride with no tip on show, leaving a floor whose charge ran out, panels opened, upgrades, moves, sells, waves started, how each run ended and what got in. It also gives the build, the layout (desktop, touch or wide phone) and the browser.
+
+The log is kept in the page's memory only. Nothing is stored or sent, and it is gone when the tab closes, so copy it before then.
+
+What it cannot see, so still watch for it: whether they read the "Coming next" board or the charge bar, where they hesitate or mis-click, and what they say.
+
+## Remote playtests
+
+When you cannot sit beside them:
+
+1. Send the link with `?playtest` on the end, and only this: **"Play this for about 20 minutes. If you can, record your screen and talk out loud while you play. When you stop, press Esc (or the Menu button), tap Playtest log, Copy, and paste it into a reply. Then answer the five questions below."** Add the five questions from "Questions at the end".
+2. Do not explain the elevator, the shops or the keys, as in person.
+3. Fill the "What to watch" table from the log and the recording. A remote session with no recording counts for the timed moments only.
+

@@ -1,6 +1,6 @@
 // Plays the real game in Chromium through clicks and key presses. Game state is only ever read;
 // the one thing set directly is the clock speed, so whole runs finish quickly.
-// Usage: npm run playtest [controls|sell|upgrade|shift|lose|win|campaign|small|music|music2|credits|screens|tips]   (no argument runs them all at once)
+// Usage: npm run playtest [controls|sell|upgrade|shift|lose|win|campaign|small|music|music2|credits|screens|tips|recorder]   (no argument runs them all at once)
 // Screenshots and reports go to playtest-out/.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -15,7 +15,7 @@ import { CUES, SOUNDS } from '../src/scenes/audio.ts';
 import { CARD, floorY, PANEL } from '../src/scenes/layout.ts';
 import { routeStubs, stubTracks } from './music-stubs.mjs';
 
-const PARTS = ['controls', 'win', 'sell', 'upgrade', 'shift', 'lose', 'campaign', 'small', 'music', 'music2', 'credits', 'screens', 'tips'];
+const PARTS = ['controls', 'win', 'sell', 'upgrade', 'shift', 'lose', 'campaign', 'small', 'music', 'music2', 'credits', 'screens', 'tips', 'recorder'];
 const REAL_MUSIC = process.env.MUSIC_REAL === '1'; // run against public/music instead of the stand-in tones
 const part = process.argv[2];
 if (!part) {
@@ -56,7 +56,7 @@ try {
   page.on('requestfailed', (r) => { if (!(new URL(r.url()).pathname.startsWith('/music/') && r.failure()?.errorText === 'net::ERR_ABORTED')) problems.push(`request failed: ${r.url()}`); });
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()}: ${r.url()}`); });
   const askedMusic = REAL_MUSIC ? [] : await routeStubs(page); // every part gets the same short stand-in tones
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(server.resolvedUrls.local[0] + (part === 'recorder' ? '?playtest' : ''));
   await page.waitForFunction(() => window.game?.scene?.isActive?.('play') && window.game.scene.isActive('hud'));
 
   // Every picture loaded, at the size the manifest promises. The dev server answers a missing file
@@ -1448,6 +1448,44 @@ try {
     await page.waitForTimeout(150);
     await only(null);
     log('ok  tips can be brought back and skipped');
+  }
+
+  if (part === 'recorder') {
+    const button = page.locator('#playtest-log-button'), panel = page.locator('#playtest-log');
+    assert.equal(await button.isVisible(), false, 'the log button stays away mid-game');
+    await card('laundry'); await until((r) => r.floors.length === 1);
+    await card('pizza'); await until((r) => r.floors.length === 2);
+    await startWave();
+    await page.waitForTimeout(400);
+    await page.keyboard.press('w'); await until((r) => r.stats.rides === 1);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('s'); await until((r) => r.stats.rides === 2);
+    assert.equal(await button.isVisible(), false, 'the log button stays away mid-fight');
+    await page.keyboard.press('Escape'); await untilTop('menu');
+    await button.waitFor({ state: 'visible', timeout: 2000 });
+    await button.click();
+    assert.equal(await top(), 'menu', 'pressing the log button leaves the pause menu up');
+    const text = await panel.locator('textarea').inputValue();
+    for (const line of ['Run 1 started: Classic', 'Built the first floor: Laundromat', 'Pressed Start wave for the first time', 'First elevator ride', '(the ride tip was up)', 'Rode again with no tip on show', 'Opened the pause menu', 'rides 2 (1 with no tip on show)', 'desktop layout']) {
+      assert.ok(text.includes(line), `the log says "${line}":\n${text}`);
+    }
+    // Keys typed in the panel stay there: Escape would close the pause menu underneath.
+    await panel.locator('textarea').press('Escape');
+    await page.waitForTimeout(150);
+    assert.equal(await top(), 'menu', 'a key in the log panel did not reach the game');
+    await shot('70-playtest-log');
+    await panel.getByRole('button', { name: 'Close' }).click();
+    assert.equal(await panel.isVisible(), false);
+    await button.waitFor({ state: 'visible', timeout: 2000 });
+    await page.keyboard.press('Escape'); await untilTop(null);
+    await button.waitFor({ state: 'hidden', timeout: 2000 });
+    log('ok  the playtest log notes the sheet\'s moments and shows only on the pause menu and results');
+    const plain = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await plain.goto(server.resolvedUrls.local[0]); await ready(plain);
+    await plain.waitForTimeout(500);
+    assert.equal(await plain.locator('#playtest-log-button').count(), 0, 'no recorder without ?playtest');
+    await plain.close();
+    log('ok  no recorder without ?playtest');
   }
 
   assert.deepEqual(problems, []);
