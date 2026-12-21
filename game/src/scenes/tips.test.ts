@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addFloor, createRun, sellFloor, sendElevator, startWave, waveAt } from '../sim/sim.ts';
+import { addFloor, callEarly, createRun, sellFloor, sendElevator, startWave, step, waveAt } from '../sim/sim.ts';
 import { canBuildMore, shopsFor, Tips } from './tips.ts';
 
 describe('canBuildMore, which decides whether the start tip suggests another shop', () => {
@@ -183,5 +183,33 @@ describe('first-run tips', () => {
     expect(tips.next(run, false)).toBe('ride');
     run.stats.rides = 0; run.elevator.target = 1;
     expect(tips.next(run, false)).toBe('flyers');
+  });
+  const lastWalker = () => {
+    const tips = new Tips('build,start,manage,drone,mover,ride,flyers');
+    const run = createRun({ mode: 'campaign' });
+    addFloor(run, 'pizza'); addFloor(run, 'laundry');
+    startWave(run);
+    run.spawnQueue = [];
+    run.enemies.push({ id: 99, kind: 'goon', side: 1, dist: 300, hp: 40, maxHp: 40, bounty: 6, slowFor: 0, slowFactor: 1 });
+    return { tips, run };
+  };
+  it('explains Next wave now the first time it is up, until the player calls', () => {
+    const { tips, run } = lastWalker();
+    expect(tips.next(run, false)).toBe('early');
+    callEarly(run);
+    run.spawnQueue = [];
+    expect(tips.next(run, false)).toBeNull(); // the red button warns about a second call from here
+  });
+  it('explains Next wave now for one wave only, if the player lets it go', () => {
+    const { tips, run } = lastWalker();
+    expect(tips.next(run, false)).toBe('early');
+    run.enemies = [];
+    step(run);
+    expect(run.phase).toBe('build');
+    tips.next(run, false);
+    startWave(run);
+    run.spawnQueue = [];
+    run.enemies.push({ id: 98, kind: 'goon', side: 1, dist: 300, hp: 40, maxHp: 40, bounty: 6, slowFor: 0, slowFactor: 1 });
+    expect(tips.next(run, false)).toBeNull();
   });
 });

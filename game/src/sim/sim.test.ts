@@ -803,6 +803,18 @@ describe('campaign, endless and difficulty', () => {
       expect(run.spawnQueue.length).toBe(C.CAMPAIGN[1]!.groups.reduce((t, g) => t + g.count, 0));
       expect(canCallEarly(run)).toBe(false);
     });
+    it('counts a call made inside a called wave as chained, and forgets the call once the shop opens', () => {
+      const run = ready();
+      callEarly(run);
+      expect(run.calledEarly).toBe(true);
+      run.spawnQueue = [];
+      expect(callEarly(run)).toBe(true);
+      expect(run.stats).toMatchObject({ earlyCalls: 2, chainedCalls: 1 });
+      run.spawnQueue = []; run.enemies = [];
+      step(run);
+      expect(run.phase).toBe('build');
+      expect(run.calledEarly).toBe(false);
+    });
   });
 });
 

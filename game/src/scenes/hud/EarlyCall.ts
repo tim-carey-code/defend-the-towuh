@@ -28,6 +28,7 @@ export class EarlyCall {
     const { run } = this.play;
     const on = canCallEarly(run) && this.play.touchable;
     this.ui.show(on);
-    if (on) this.button.setText(`Next wave now  +$${Math.round(EARLY_CALL_BONUS * goldScale(run))}`);
+    // Calling again inside a called wave skips a second shop: simulated players who do it win about a third as often.
+    if (on) this.button.setText(`${run.calledEarly ? 'Skip another shop' : 'Next wave now'}  +$${Math.round(EARLY_CALL_BONUS * goldScale(run))}`).setColor(run.calledEarly ? 'red' : 'blue');
   }
 }

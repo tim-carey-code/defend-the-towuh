@@ -34,6 +34,7 @@ const SIGNS: Record<TipId, Sign> = {
   start: { x: 816, y: 520, text: start('Build more if you can afford it,\nthen start the wave.', 'No gold for another shop.\nStart the wave!'), arrow: [1136, 598, 'down'] },
   ride: { x: 420, y: 636, text: 'Click a floor, or press W and S, to ride.\nIt fires 2.5x faster until its bar runs out.' },
   flyers: { x: 420, y: 636, text: flyers((who, them) => `${who}! Click the Pigeon Coop to ride\nthere: only it can hit ${them}.`) },
+  early: { x: 540, y: 636, text: 'Next wave now pays, but skips the shop.\nTwice in a row and the tower falls behind.', arrow: [996, 667, 'right'] },
   manage: { x: 24, y: 520, text: 'Click a floor to upgrade, move or sell it.', arrow: [484, 551, 'right'] },
   mover: { x: 24, y: 520, text: mover },
   drone: { x: 24, y: 520, text: drone },
@@ -48,6 +49,7 @@ const TOUCH_SIGNS: Record<TipId, Sign> = {
   start: { x: TOUCH_TIP_X, y: 482, w: TOUCH_TIP_W, text: start('Add more if you can pay,\nthen start the wave.', 'No gold for another shop.\nStart the wave!'), arrow: [1136, 596, 'down'] },
   ride: { x: 300, y: 108, w: 680, text: 'Tap a floor below to send the Super.\nIt fires 2.5x faster until its bar runs out.' },
   flyers: { x: 300, y: 108, w: 680, text: flyers((who, them) => `${who}! Send the Super to the Pigeon\nCoop below: only it can hit ${them}.`) },
+  early: { x: 300, y: 108, w: 660, text: 'Next wave now pays, but skips the shop.\nTwice in a row and the tower falls behind.' },
   // Mid-build tips live on the right, beside the tower: the "Coming next" board on the left grows
   // with the wave list and would be covered (a tablet shows waves 1 to 15).
   manage: { x: TOUCH_TIP_X, y: 482, w: TOUCH_TIP_W, text: 'Tap a floor to upgrade,\nmove or sell it.' },
@@ -65,6 +67,7 @@ const wideSigns = (): Record<TipId, Sign> => {
     start: { x, y: 484, w, text: start('Add more shops, then\nstart the wave.', 'No gold for another shop.\nStart the wave!'), arrow: [view.right - 140, 596, 'down'] },
     ride: { x, y: 108, w, h: 140, text: 'Tap a floor to send the\nSuper. It fires 2.5x faster\nuntil its bar runs out.' },
     flyers: { x, y: 108, w, h: 140, text: flyers((who, them) => `${who}! Send the Super\nto the Pigeon Coop: only\nit can hit ${them}.`) },
+    early: { x, y: 460, w, h: 140, text: 'Next wave now pays,\nbut skips the shop.\nNot twice in a row!' },
     manage: { x, y: 484, w, text: 'Tap a floor to upgrade,\nmove or sell it.' },
     mover: { x, y: 508, w, h: 98, text: mover },
     drone: { x, y: 508, w, h: 98, text: drone },

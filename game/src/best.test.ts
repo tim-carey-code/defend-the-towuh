@@ -46,6 +46,9 @@ describe('what got in, for the end screen', () => {
     expect(lesson(run)).toBe('Next time: ride to the Pigeon Coop when The Inspector comes, or build another.');
     Object.assign(run.stats, { leaks: 6, leakDamage: { goon: 6 } });
     expect(lesson(run)).toBeNull(); // nothing special stops goons
+    run.stats.chainedCalls = 1;
+    expect(lesson(run)).toBe('Next time: call waves early one at a time. Each call skips the shop, and the tower falls behind.');
+    run.stats.chainedCalls = 0;
     run.phase = 'won';
     Object.assign(run.stats, { leaks: 3, leakDamage: { drone: 6 } });
     expect(lesson(run)).toBeNull();

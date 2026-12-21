@@ -46,8 +46,11 @@ export function gotIn(run: Run): string {
  * or the fight tip learns it here.
  */
 export function lesson(run: Run): string | null {
+  if (run.phase !== 'lost') return null;
+  // Simulated players who call into a called wave win about a third as often: the tower never gets its shops.
+  if (run.stats.chainedCalls > 0) return 'Next time: call waves early one at a time. Each call skips the shop, and the tower falls behind.';
   const worst = worstLeak(run);
-  if (run.phase !== 'lost' || !worst) return null;
+  if (!worst) return null;
   const e = ENEMIES[worst];
   const has = (kind: string) => run.floors.some((f) => f.kind === kind);
   const who = e.boss ? e.name : `${e.name}s`;

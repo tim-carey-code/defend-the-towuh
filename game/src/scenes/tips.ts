@@ -3,10 +3,10 @@ import { recall, remember } from '../storage.ts';
 import { ENEMIES, FLOORS, kindsFor } from '../sim/config.ts';
 import type { EnemyKind, FloorKind } from '../sim/config.ts';
 import type { Run } from '../sim/sim.ts';
-import { waveAt } from '../sim/sim.ts';
+import { canCallEarly, waveAt } from '../sim/sim.ts';
 
 export const TIPS_KEY = 'floored-tips';
-export const TIP_IDS = ['build', 'start', 'ride', 'manage', 'mover', 'drone', 'walkers', 'second', 'flyers'] as const;
+export const TIP_IDS = ['build', 'start', 'ride', 'manage', 'mover', 'drone', 'walkers', 'second', 'flyers', 'early'] as const;
 export type TipId = (typeof TIP_IDS)[number];
 /** Enemies that need one particular shop. Their tip names it before the wave, if it is missing. */
 const COUNTERS = { mover: 'bowling', drone: 'pigeon' } as const satisfies Partial<Record<EnemyKind, FloorKind>>;
@@ -31,6 +31,7 @@ export class Tips {
   private advice: TipId | null = null; // the tip about what to build that is up
   /** Reset asked for mid-run: the current run already did those things, so the tips wait for the next run. */
   private pending = false;
+  private earlyShown = false;
   constructor(saved: string | null = recall(TIPS_KEY)) { this.done = new Set(TIP_IDS.filter((t) => (saved ?? '').split(',').includes(t))); }
 
   /** Marks what the player has just done and returns the tip to show, if any. */
@@ -41,6 +42,7 @@ export class Tips {
       this.done.clear(); this.save();
     }
     if (run.floors.length > 0) this.finish('build');
+    if (run.stats.earlyCalls > 0 || (this.earlyShown && run.phase === 'build')) this.finish('early');
     if (run.phase === 'fight') {
       this.finish('start');
       if (this.advice) this.finish(this.advice);
@@ -53,7 +55,17 @@ export class Tips {
     if (selected) this.finish('manage');
     if (this.flyers(run)) return 'flyers';
     const want: TipId | null = run.phase === 'fight' ? (run.floors.length > 1 ? 'ride' : null) : run.phase !== 'build' ? null : run.wave === 0 ? (run.floors.length ? 'start' : 'build') : run.floors.length ? 'manage' : null;
-    return want && !this.done.has(want) ? want : null;
+    if (want && !this.done.has(want)) return want;
+    return this.early(run) ? 'early' : null;
+  }
+  /**
+   * The Next wave now button, the first time it is up: what it costs. Simulated players who call into a called
+   * wave win about a third as often. Done once the player calls, or once a wave they saw it in is over.
+   */
+  private early(run: Run): boolean {
+    if (this.done.has('early') || !canCallEarly(run)) return false;
+    this.earlyShown = true;
+    return true;
   }
   /** Wave 1 is all walkers, and one shop alone can let a lot of them through. */
   private firstShops(run: Run): TipId | null {
