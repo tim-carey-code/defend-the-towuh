@@ -738,6 +738,20 @@ describe('campaign, endless and difficulty', () => {
       const wrongPhase = ready(); wrongPhase.phase = 'build';
       expect(callEarly(wrongPhase)).toBe(false);
     });
+    it('is never allowed in the classic game', () => {
+      const run = ready(); run.mode = 'classic';
+      expect(canCallEarly(run)).toBe(false);
+      expect(callEarly(run)).toBe(false);
+    });
+    it('keeps the health a campaign run ends on: no repair after the last wave', () => {
+      const run = createRun({ mode: 'campaign' });
+      run.wave = 14; run.hp = 5; addFloor(run, 'pizza'); run.gold = 1000; startWave(run);
+      run.spawnQueue = []; run.enemies = []; run.events = [];
+      step(run, 0.1);
+      expect(run.phase).toBe('won');
+      expect(run.hp).toBe(5);
+      expect(run.events.some((e) => e.type === 'repaired')).toBe(false);
+    });
     it('pays the boss repair only once the boss is dead, and says that a wave was called', () => {
       const alive = createRun({ mode: 'campaign' });
       alive.wave = 4; alive.gold = 1000; alive.hp = 10; addFloor(alive, 'pizza'); startWave(alive);

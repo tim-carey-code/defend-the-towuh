@@ -7,7 +7,7 @@
 - Endless mode: the campaign's waves, then waves that keep scaling. Best wave saved.
 - Two new shops, Cold Storage (slows enemies) and the Gym (boosts the floors beside it), unlocked at waves 6 and 9 of the campaign. A third upgrade tier in the campaign and endless mode.
 - A new enemy, the Scrapper, which heals.
-- Call the next wave early (key `G`, or the button) for a bonus. It is a gamble: the enemies still walking keep walking. Campaign and endless only.
+- Call the next wave early (key `G`, or the button) for a bonus. It is a gamble: the enemies still walking keep walking, and you skip the shop before that wave (no building, upgrades or trades). Campaign and endless only.
 - Choose-your-game screen, saved progress with stars, a wave line for 15 waves with boss notches, boss and new-shop banners.
 - Classic (the original five waves) is kept. Classic is a little harder than before: waves 1 and 2 are denser (wave 1 has 28 goons, not 18), so a player who never rides now loses health, and old best-run records are not comparable. Waves 1 and 2 now pressure a player who never rides, and the end screen says what got in and how much gold was left.
 - 20 new sound effects (16 play, 4 are spare for now), 11 new sprites (two floors, four enemies, icons, cards, a shot). Reduce motion setting; the mixed-up pigeon sound option was removed.

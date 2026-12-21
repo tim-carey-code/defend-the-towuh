@@ -19,6 +19,8 @@ import { AIR_Y, enemyX, FEET_Y, FLOOR_H, floorY, FONT, GROUND, SHAFT_W, TOP_OF_T
 const PLATE = { x: 6, y: 2, w: 168, h: 26 }; // shop name on a wide phone, from the floor's top left corner
 
 type Sprite = Phaser.GameObjects.Sprite;
+const BANNER_TIME = 2.6;
+
 /** A short effect on the game's clock. `draw` gets 0 to 1; its objects are destroyed when it ends. */
 interface Fx { age: number; time: number; draw: (t: number) => void; objects: Phaser.GameObjects.GameObject[]; then?: () => void }
 /** What is on screen for one enemy. `enemy` stays readable after the sim drops it. */
@@ -51,6 +53,8 @@ export class PlayScene extends Phaser.Scene {
   music!: MusicPlayer;
   private bank = 0;
   private clock = 0;
+  /** When each banner slot, from the top, is free again. */
+  private bannerUntil: number[] = [];
   private fx: Fx[] = [];
   private views = new Map<Enemy, View>();
   private doorFlash: Record<Side, number> = { [-1]: 0, 1: 0 };
@@ -185,6 +189,7 @@ export class PlayScene extends Phaser.Scene {
     if (setup) this.setup = { ...setup };
     this.run = createRun(this.setup);
     this.speed = 1;
+    this.bannerUntil = [];
     this.shopsSeen = kindsFor(this.run.mode, this.run.wave).length;
     this.capSeen = this.run.maxFloors;
     this.selected = null;
@@ -327,8 +332,8 @@ export class PlayScene extends Phaser.Scene {
   private announceShops(): void {
     const shops = kindsFor(this.run.mode, this.run.wave);
     if (shops.length > this.shopsSeen) this.banner(`New shop: ${FLOORS[shops[shops.length - 1]!].name}`, '#7fd1e8');
-    // Both can happen at once: the second line then goes under the first.
-    if (this.run.maxFloors > this.capSeen) this.banner(`The tower can grow to ${this.run.maxFloors} floors`, '#ffe66d', shops.length > this.shopsSeen ? 205 : 150);
+    // Several can happen at once: banner() puts each under the one before.
+    if (this.run.maxFloors > this.capSeen) this.banner(`The tower can grow to ${this.run.maxFloors} floors`, '#ffe66d');
     this.shopsSeen = shops.length;
     this.capSeen = this.run.maxFloors;
   }
@@ -343,7 +348,15 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** A line of big text near the top of the scene, for what the player must not miss. */
-  private banner(text: string, color: string, y = 150): void { this.float(text, W / 2, y, 24, 2.6, 40, color); }
+  private banner(text: string, color: string): void {
+    // Each line takes the first slot not in use, so lines from one event stack instead of printing over each other.
+    let slot = 0;
+    while ((this.bannerUntil[slot] ?? 0) > this.clock) slot++;
+    this.bannerUntil[slot] = this.clock + BANNER_TIME;
+    // Anchored to what the camera shows, not to the world: a tall tower is seen from further away and would put a fixed height on its floors.
+    const cam = this.cameras.main, zoom = view.wide ? cam.zoom / view.k : cam.zoom;
+    this.float(text, W / 2, cam.worldView.top + (view.wide ? 56 : 150) / zoom + slot * 55 / zoom, 24, BANNER_TIME, 40, color);
+  }
 
   private at(p: Point): { x: number; y: number } {
     return { x: enemyX(p.side, p.dist), y: p.air ? AIR_Y : FEET_Y - 26 };
@@ -432,7 +445,7 @@ export class PlayScene extends Phaser.Scene {
       const warn = waveAt(this.run, this.run.wave)?.warn;
       if (warn) {
         this.sfx.play('wave_warning');
-        if (!warn.startsWith('Boss')) this.banner(warn, '#ffe66d', 150); // a boss wave gets its own banner below
+        if (!warn.startsWith('Boss')) this.banner(warn, '#ffe66d'); // a boss wave gets its own banner below
       }
       this.announceShops();
       this.announceWave();
