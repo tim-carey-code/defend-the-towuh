@@ -81,7 +81,7 @@ export class WaveBoard {
       row.r.setY(y + rowH / 2).setX(this.board.bg.x + this.z.r);
       // The portrait must stay inside its row: a boss is twice the height of a goon.
       row.art.setTexture(def.look, animFrame(def.look, now / 1000));
-      // Whole or half steps only, so the pixel art keeps even pixels.
+      // Whole or half steps only, so the pixels stay close to even (a half step is exact only where the screen is 2x).
       const fit = Math.max(1, Math.min(2, Math.floor(((rowH - 10) / row.art.height) * 2) / 2));
       row.art.setScale(fit).setOrigin(0.5, 0.5).setY(snap(y + rowH / 2));
     });
