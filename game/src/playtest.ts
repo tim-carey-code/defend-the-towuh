@@ -2,7 +2,7 @@
 // (PLAYTEST.md) happen, so a remote tester can paste them back and an observer in the room gets exact times.
 // It only watches: it reads the run, the open screen and the tip on show once a frame and keeps lines in memory.
 // Nothing is saved or sent anywhere; the log is gone when the tab closes.
-import { gotIn } from './best.ts';
+import { gotIn, lesson } from './best.ts';
 import { FLOORS, TOWER_HP } from './sim/config.ts';
 import type { Run, SimEvent } from './sim/sim.ts';
 import { totalWaves } from './sim/sim.ts';
@@ -107,6 +107,7 @@ export class PlaytestLog {
       if (tiers > prev.tiers && run.floors.length >= prev.floors.length) { log.upgrades += tiers - prev.tiers; this.first('upgrade', 'Upgraded a floor'); }
       if (s.panel && !prev.panel) { log.panels++; this.first('panel', "Opened a floor's panel"); }
       if (run.stats.earlyCalls > prev.earlyCalls) this.first('early', `Called a wave early (wave ${run.wave + 1})`);
+      if (run.stats.earlyCalls > prev.earlyCalls && run.stats.chainedCalls > 0) this.first('chained', `Called again on the red Skip another shop button (wave ${run.wave + 1})`);
       if (prev.phase === 'build' && run.phase === 'fight') {
         this.first('start', 'Pressed Start wave for the first time');
         this.add(`Wave ${run.wave + 1} started, health ${run.hp}/${TOWER_HP}`);
@@ -165,8 +166,8 @@ export class PlaytestLog {
       return [
         `Run ${r.n}: ${setupName(run)}, ${how}, wave ${run.wave + 1}${Number.isFinite(total) ? ` of ${total}` : ''}, ${clock(end - r.started)} long, health ${run.hp}/${TOWER_HP}`,
         `  rides ${s.rides} (${free} with no tip on show), first ride ${s.firstRideAt === null ? 'never' : `${s.firstRideAt.toFixed(1)} s into the first fight`}, boosted ${Math.round((100 * s.overchargeTime) / Math.max(1, s.fightTime))}% of the fight`,
-        `  left an empty floor ${r.drainedLeaves} times; panels opened ${r.panels}, upgrades ${r.upgrades}, moves ${r.moves}, sells ${r.sells}, early calls ${s.earlyCalls}`,
-        `  ${worstLeak(run) ?? 'nothing got in'}; gold left $${run.gold}`,
+        `  left an empty floor ${r.drainedLeaves} times; panels opened ${r.panels}, upgrades ${r.upgrades}, moves ${r.moves}, sells ${r.sells}, early calls ${s.earlyCalls} (${s.chainedCalls} on the red button)`,
+        `  ${worstLeak(run) ?? 'nothing got in'}; gold left $${run.gold}${lesson(run) ? `; the results said "${lesson(run)}"` : ''}`,
       ].join('\n');
     });
     const screens = [...this.screens].filter(([id]) => id !== 'title' && id !== 'end').map(([id, n]) => `${id} ${n}`).join(', ');

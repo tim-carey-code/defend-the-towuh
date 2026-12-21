@@ -33,6 +33,8 @@ Write the time next to each one (the game's clock is fine, or the recording).
 | Reads the "Coming next" board before a wave | |
 | Opens a floor's panel, upgrades, moves or sells a floor | |
 | Loses a wave: do they say why? (what beat them) | |
+| After a loss, reads the "Next time" line on the results, and does it in the next run | |
+| Campaign: calls a wave early ("Next wave now"), and whether they call again on the red "Skip another shop" button | |
 | Asks to play again, or starts again | |
 | Says something confused, frustrated or delighted | |
 

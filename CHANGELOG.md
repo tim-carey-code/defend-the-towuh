@@ -11,6 +11,8 @@
 - Choose-your-game screen, saved progress with stars, a wave line for 15 waves with boss notches, boss and new-shop banners.
 - Classic (the original five waves) is kept. Classic is a little harder than before: waves 1 and 2 are denser (wave 1 has 28 goons, not 18), so a player who never rides now loses health, and old best-run records are not comparable. Waves 1 and 2 now pressure a player who never rides, and the end screen says what got in and how much gold was left.
 - 20 new sound effects (16 play, 4 are spare for now), 11 new sprites (two floors, four enemies, icons, cards, a shot). Reduce motion setting; the mixed-up pigeon sound option was removed.
+- From an automated newcomer playthrough: after a loss, the results say what would have stopped what got in ("Next time: ride to the Pigeon Coop when The Inspector comes, or build another."); a fight tip sends the Super to the Pigeon Coop the first time flyers come; the Gym's results row says what it does instead of "0 stopped".
+- `?playtest` in the address adds a Playtest log (pause menu and results) for outside testers to copy; `game/PLAYTEST.md` says how to run a test.
 
 **Under the hood**
 - The game moved from `prototypes/elevator/` to `game/`, and the npm package is now `floored`: it is past being a prototype.
