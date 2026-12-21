@@ -20,6 +20,7 @@ const PLATE = { x: 6, y: 2, w: 168, h: 26 }; // shop name on a wide phone, from 
 
 type Sprite = Phaser.GameObjects.Sprite;
 const BANNER_TIME = 2.6;
+const BANNER_GAP = 70; // world units between stacked banner lines
 
 /** A short effect on the game's clock. `draw` gets 0 to 1; its objects are destroyed when it ends. */
 interface Fx { age: number; time: number; draw: (t: number) => void; objects: Phaser.GameObjects.GameObject[]; then?: () => void }
@@ -349,13 +350,18 @@ export class PlayScene extends Phaser.Scene {
 
   /** A line of big text near the top of the scene, for what the player must not miss. */
   private banner(text: string, color: string): void {
+    // The tower can grow in the same update that shows this line, and the camera is only refitted at the top of the next one.
+    if (this.run.maxFloors !== this.fittedCap) this.fitCamera();
     // Each line takes the first slot not in use, so lines from one event stack instead of printing over each other.
     let slot = 0;
     while ((this.bannerUntil[slot] ?? 0) > this.clock) slot++;
     this.bannerUntil[slot] = this.clock + BANNER_TIME;
     // Anchored to what the camera shows, not to the world: a tall tower is seen from further away and would put a fixed height on its floors.
+    // worldView is only refreshed when the camera renders, so the top comes from the midpoint, which moves at once.
     const cam = this.cameras.main, zoom = view.wide ? cam.zoom / view.k : cam.zoom;
-    this.float(text, W / 2, cam.worldView.top + (view.wide ? 56 : 150) / zoom + slot * 55 / zoom, 24, BANNER_TIME, 40, color);
+    const top = cam.midPoint.y - cam.height / 2 / cam.zoom;
+    // The gap between lines is in world units, like the text, so it holds at any zoom; a banner pill is about this tall.
+    this.float(text, W / 2, top + (view.wide ? 56 : 150) / zoom + slot * BANNER_GAP, 24, BANNER_TIME, 40, color);
   }
 
   private at(p: Point): { x: number; y: number } {
