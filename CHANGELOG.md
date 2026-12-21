@@ -16,10 +16,10 @@
 - The game moved from `prototypes/elevator/` to `game/`, and the npm package is now `floored`: it is past being a prototype.
 - Modes, difficulty, bosses, regeneration, slow and support floors are rules in `src/sim`, with tests; simulated players (`src/sim/bots.ts`) drive two balance gates.
 - Saves are versioned and migrate the old best-run record; a corrupt save starts fresh.
-- Public page: no longer hidden from search, real title, description and sharing tags.
+- Public page: no longer hidden from search, real title, description and sharing tags. A sharing picture (`game/public/og-image.png`, 1200x630). `npm run deploy:preview` publishes a preview that search engines are asked to skip; `npm run deploy` with `FLOORED_URL` set publishes the release with full sharing tags.
 
 **Known limits**
 - Only the owner has played it so far: no outside playtest yet. The balance gates and playtests are automated. The new art, sounds and names were approved by the owner (see `game/TASTE-REVIEW.md`).
 - Only one new regular enemy was added (the plan allowed 3 or 4), besides the three bosses.
 - Phone checks are Chromium emulation, not a real iPhone.
-- Sharing previews need an image at an absolute address; add `og:image` once the final domain is known.
+- Sharing previews show the picture only when the release is built with `FLOORED_URL` (its full address), which waits for the final domain.

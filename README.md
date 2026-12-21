@@ -23,7 +23,7 @@ All commands run in `game`.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server |
-| `npm run build` | Type-check and production build to `dist/` |
+| `npm run build` | Type-check and production build to `dist/` (`npm run build:preview` for a preview hidden from search, see Releasing) |
 | `npm test` | Rule checks and simulated players (Vitest) |
 | `npm run playtest` | Automated browser run (about 5 minutes), screenshots in `playtest-out/` |
 | `npm run playtest:touch` | The touch layouts, played with taps only |
@@ -42,7 +42,14 @@ The game collects nothing and sends nothing anywhere. It stores only your settin
 
 ## Hosting
 
-The game is static files plus one small Cloudflare Worker that serves the music in pieces (`worker/`). Cloudflare's Workers Free plan allows 100,000 requests a day (checked 2026-12-20); a Cloudflare preview page says static asset requests are free and unlimited, which I could not confirm on the main pricing page. Each music track is fetched in a few ranged requests, so a few thousand players a day is the rough ceiling before music requests would hit that cap. Publishing is done by the owner with `npm run deploy`.
+The game is static files plus one small Cloudflare Worker that serves the music in pieces (`worker/`). Cloudflare's Workers Free plan allows 100,000 requests a day (checked 2026-12-20); a Cloudflare preview page says static asset requests are free and unlimited, which I could not confirm on the main pricing page. Each music track is fetched in a few ranged requests, so a few thousand players a day is the rough ceiling before music requests would hit that cap.
+
+## Releasing
+
+Publishing is done by the owner, from `game`. Both commands run the tests and both smoke checks before uploading.
+
+- **A preview** that search engines should leave alone: `npm run deploy:preview`. The page gets a `robots` `noindex` tag and every file an `X-Robots-Tag: noindex` header (`dist/_headers`). Anyone with the link can still play it.
+- **The release:** `FLOORED_URL=https://the-real-address/ npm run deploy`. Without `FLOORED_PREVIEW` the page is open to search engines. `FLOORED_URL` is where the game will live: sharing previews need the full address of the picture (`public/og-image.png`, 1200x630), so the `og:image` and large Twitter card tags are only written when it is set. The build warns when it is missing.
 
 ## Credits and licences
 

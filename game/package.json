@@ -16,7 +16,9 @@
     "perf": "node scripts/frames.mjs",
     "smoke": "node scripts/smoke-build.mjs",
     "smoke:hosting": "node scripts/smoke-hosting.mjs",
-    "deploy": "npm test && npm run build && npm run smoke && npm run smoke:hosting && wrangler deploy"
+    "build:preview": "FLOORED_PREVIEW=1 npm run build",
+    "deploy": "npm test && npm run build && npm run smoke && npm run smoke:hosting && wrangler deploy",
+    "deploy:preview": "npm test && npm run build:preview && npm run smoke && npm run smoke:hosting && wrangler deploy"
   },
   "dependencies": {
     "phaser": "4.3"
