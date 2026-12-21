@@ -185,8 +185,9 @@ export class FloorPanel {
     }
     this.higher.setEnabled(level < run.floors.length - 1);
     this.lower.setEnabled(level > 0);
-    this.captions[0]?.setAlpha(level > 0 ? 1 : 0.35);
-    this.captions[1]?.setAlpha(level < run.floors.length - 1 ? 1 : 0.35);
+    // A shop that never shoots gains neither damage nor range by moving, so it gets no caption promising them.
+    this.captions[0]?.setAlpha(def.support ? 0 : level > 0 ? 1 : 0.35);
+    this.captions[1]?.setAlpha(def.support ? 0 : level < run.floors.length - 1 ? 1 : 0.35);
     const sure = this.sure;
     const can = canSell(run, level);
     this.sellBtn.setEnabled(can).setColor(sure ? 'red' : 'purple')

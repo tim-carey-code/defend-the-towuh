@@ -54,6 +54,9 @@ export function isFromNewerBuild(raw: string | null): boolean {
   try { const v = (JSON.parse(raw) as { v?: unknown } | null)?.v; return typeof v === 'number' && v > PROGRESS_VERSION; } catch { return false; }
 }
 
+/** Waves the run has started: between waves, the one waiting to be started does not count yet. */
+const wavesReached = (run: Run): number => (run.phase === 'build' ? run.wave : run.wave + 1);
+
 /** The progress after a finished run. Returns a new object and whether anything got better. */
 export function recordRun(p: Progress, run: Run): { progress: Progress; better: boolean } {
   const next: Progress = { ...p, campaign: { normal: { ...p.campaign.normal }, hard: { ...p.campaign.hard } } };
@@ -62,10 +65,10 @@ export function recordRun(p: Progress, run: Run): { progress: Progress; better: 
   if (run.mode === 'classic') {
     if (won && !p.classicWon) { next.classicWon = true; better = true; }
   } else if (run.mode === 'campaign') {
-    const c = next.campaign[run.difficulty], wave = Math.min(run.wave + 1, totalWaves(run));
+    const c = next.campaign[run.difficulty], wave = Math.min(wavesReached(run), totalWaves(run));
     if (won && (!c.cleared || run.hp > c.bestHp)) { c.cleared = true; c.bestHp = run.hp; better = true; }
     if (wave > c.bestWave) { c.bestWave = wave; better = true; }
-  } else if (run.wave + 1 > p.endlessBest) { next.endlessBest = run.wave + 1; better = true; }
+  } else if (wavesReached(run) > p.endlessBest) { next.endlessBest = wavesReached(run); better = true; }
   return { progress: next, better };
 }
 

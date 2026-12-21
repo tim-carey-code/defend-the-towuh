@@ -49,6 +49,8 @@ export class Screens {
   constructor(scene: Phaser.Scene, play: PlayScene) {
     this.scene = scene; this.play = play; this.sync();
     window.addEventListener('pagehide', () => this.bankProgress()); // closing the tab mid-run still counts how far it got
+    // Phones often skip pagehide when an app is swiped away, but they do tell the page it was hidden. Saving twice is harmless.
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.bankProgress(); });
   }
 
   get top(): ScreenId | null { return this.play.screens.top; }

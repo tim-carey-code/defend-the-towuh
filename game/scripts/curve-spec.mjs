@@ -1,6 +1,6 @@
 // Prints the campaign as a spec for the tower-defense skill's curve checker:
 //   node scripts/curve-spec.mjs > /tmp/campaign-curve.json
-//   python3 .claude/skills/tower-defense/scripts/td_curve_check.py /tmp/campaign-curve.json
+//   python3 ../.claude/skills/tower-defense/scripts/td_curve_check.py /tmp/campaign-curve.json
 // The reference tower is one average shop (100 gold, 20 damage a second). Units are pixels and seconds, so kill_zone is a
 // shop's range. Armor is the share of a hit an armored enemy shrugs off, counting that a Bowling Alley ignores it.
 import { CAMPAIGN, ENEMIES, MODE_GOLD, START_GOLD } from '../src/sim/config.ts';

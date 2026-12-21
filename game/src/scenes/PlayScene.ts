@@ -184,6 +184,7 @@ export class PlayScene extends Phaser.Scene {
   restart(setup?: { mode: Mode; difficulty: Difficulty }): void {
     if (setup) this.setup = { ...setup };
     this.run = createRun(this.setup);
+    this.speed = 1;
     this.shopsSeen = kindsFor(this.run.mode, this.run.wave).length;
     this.capSeen = this.run.maxFloors;
     this.selected = null;
@@ -428,6 +429,11 @@ export class PlayScene extends Phaser.Scene {
     } else if (ev.type === 'called') {
       // The next wave started while the last was still walking: it still gets its warnings.
       this.sfx.play('early_call');
+      const warn = waveAt(this.run, this.run.wave)?.warn;
+      if (warn) {
+        this.sfx.play('wave_warning');
+        if (!warn.startsWith('Boss')) this.banner(warn, '#ffe66d', 150); // a boss wave gets its own banner below
+      }
       this.announceShops();
       this.announceWave();
     } else if (ev.type === 'drained') {

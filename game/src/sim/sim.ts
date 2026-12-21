@@ -272,6 +272,8 @@ function heal(run: Run, amount: number): void {
 function clearWave(run: Run, index: number): void {
   const wave = waveAt(run, index)!;
   run.gold += Math.round(wave.clearBonus * goldScale(run, index));
+  // The last wave ends the run: healing now would be counted in the health the win is saved with.
+  if (index >= totalWaves(run) - 1) return;
   const repair = C.REPAIR[run.mode];
   // Calling the next wave early must not pay for a boss that is still walking: that part is owed until it dies.
   const boss = wave.groups.some((g) => C.ENEMIES[g.kind].boss);
@@ -281,7 +283,7 @@ function clearWave(run: Run, index: number): void {
 
 /** True while the last enemy of this wave has spawned and there is a next wave to call. */
 export function canCallEarly(run: Run): boolean {
-  return run.phase === 'fight' && run.spawnQueue.length === 0 && run.wave < totalWaves(run) - 1 && run.enemies.length > 0;
+  return run.mode !== 'classic' && run.phase === 'fight' && run.spawnQueue.length === 0 && run.wave < totalWaves(run) - 1 && run.enemies.length > 0;
 }
 
 /** Brings the next wave in now, for its clear bonus and a little extra. The enemies still walking keep walking. */
