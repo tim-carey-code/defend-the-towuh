@@ -82,6 +82,20 @@ describe('two tabs of the game', () => {
     expect(b.loadProgress().campaign.normal.cleared).toBe(true);
   });
 
+  it('picks up another tab\'s save from the storage event, before this tab saves anything', async () => {
+    const page = new EventTarget(); // this tab's window: the store listens to it for other tabs' saves
+    vi.stubGlobal('window', page);
+    try {
+      const b = await openTab();
+      expect(b.loadProgress().campaign.normal.cleared).toBe(false);
+      vi.stubGlobal('window', undefined); // the other tab has its own window
+      const a = await openTab();
+      a.saveRun(ended('campaign', 14, true));
+      page.dispatchEvent(Object.assign(new Event('storage'), { key: 'floored-progress' }));
+      expect(b.loadProgress().campaign.normal.cleared).toBe(true); // the mode screen reads this every frame: Hard shows as open
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('does not write over a save from a newer build that appeared after this tab opened', async () => {
     const a = await openTab();
     a.loadProgress();
