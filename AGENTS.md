@@ -6,8 +6,13 @@ Several Claude Code sessions may work on this repo at the same time. Each job ha
 
 | Folder | Branch | Job |
 | --- | --- | --- |
-| `defend-the-towuh` | `feature/sell-floors-splat-pixel-art` | PR #1, merged 2026-12-19. Free for the next job on a new branch from `main` |
-| `defend-the-towuh-phone` | `feature/phone-layout` | Phone, touch, hosting and tips (PR #2) |
+| `defend-the-towuh` | `main` | Free for the next job on a new branch from `main` (PR #1 and #2 merged) |
+| `defend-the-towuh-m0` | `feature/m0-quick-fixes` | M0 quick fixes, now part of PR #3 |
+| `defend-the-towuh-m1` | `feature/m1-teach-the-mechanic` | M1 teach the mechanic, now part of PR #3 |
+| `defend-the-towuh-m2` | `feature/m2-campaign-engine` | M2 campaign engine, now part of PR #3 |
+| `defend-the-towuh-m3` | `feature/m3-new-content` | PR #3: M0-M6, campaign, endless, new shops, `game/` move |
+| `defend-the-towuh-ui-cleanup` | `feature/ui-cleanup` | PR #4: UI cleanup (wave board, tips, camera fit). Stacked on PR #3. Dev port 5175 |
+| `defend-the-towuh-phone` | `feature/phone-layout` | Phone, touch, hosting and tips (PR #2, merged) |
 | `defend-the-towuh-<job>` | `feature/<job>` | Any other job |
 
 - One session per folder, one branch per folder. For a new job, run `git worktree add ../defend-the-towuh-<job> -b feature/<job> <base>`, then `npm install` in `game`. Add a row above.

@@ -14,7 +14,7 @@ npm install
 npm run dev        # http://127.0.0.1:5173
 ```
 
-Controls: `1` to `6` (or a click on a card) build a floor, click a floor between waves to upgrade, move or sell it. `W`/`S` (or a click) ride the elevator. `Space` starts the wave, `G` calls the next wave early for a bonus, a gamble: the old wave is still walking, `Esc` opens the menu, which lists every key. `B` and `N` go back and forward a music track. Phones and tablets get a touch layout.
+Controls: `1` to `6` (or a click on a card) build a floor, click a floor between waves to upgrade, move or sell it. `W`/`S` (or a click) ride the elevator. `Space` starts the wave, `G` calls the next wave early for a bonus (campaign and endless only), a gamble: you skip the shop before that wave and the old wave is still walking, `Esc` opens the menu, which lists every key. `B` and `N` go back and forward a music track. Phones and tablets get a touch layout.
 
 ## Develop
 
